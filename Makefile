@@ -1,4 +1,4 @@
-.PHONY: app dev stop restart test audit-selftest push pull sync
+.PHONY: app dev stop restart test audit-selftest audit push pull sync
 
 # App (http://127.0.0.1:5317), production build: smooth preview; studio/src edits rebuild (~2 s) and offer a reload.
 app:
@@ -23,6 +23,9 @@ test:
 
 audit-selftest:
 	node app/server/audit-run.selftest.ts
+
+audit:
+	python3 tools/audit.py $(P)
 
 # Google Drive media sync (tools/sync.sh). Preview first with: make push ARGS=--dry-run
 push:
