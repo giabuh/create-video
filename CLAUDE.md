@@ -1,25 +1,24 @@
 # create-video — rules for Claude
 
-Course-promo videos: student footage + VieNeu-TTS voice + Remotion motion graphics. Vertical 1080x1920 by default;
-template `explainer` may be landscape 1920x1080 (one format per video, storyboard `video`).
-Spec: docs/superpowers/specs/2026-11-18-reel-pipeline-design.md. Talk to the user in Vietnamese.
-Start a reel with the `/make-reel` skill.
+Course-promo ads and knowledge videos: real footage + web media + VieNeu-TTS voice + Remotion scene components. Vertical 1080x1920 by default (template `free`); template `explainer` may be landscape 1920x1080 (one format per video, storyboard `video`).
+Specs: `docs/superpowers/specs/2026-11-18-reel-pipeline-design.md` and `docs/superpowers/specs/2026-11-29-scene-kit-and-quality-gate-design.md`. Talk to the user in Vietnamese.
+Start a video with `/make-reel` (Codex: read `.claude/skills/make-reel/SKILL.md` and follow it).
 
 ## Commands (run from repo root)
-- Ingest: `python3 tools/ingest.py`. Then describe each new file in `library/media-index.json`
-  (description, tags, goodRanges) by viewing `library/thumbs/<name>.jpg`; more than 5 files -> delegate to a subagent.
-- Usage (least-used first): `python3 tools/usage.py` (media); `python3 tools/usage.py --motion` (motion component/variant + last project's combo).
+- Ingest: `python3 tools/ingest.py` (reads optional `<file>.license.json` sidecar; rejects NC/ND). Then describe each new file in `library/media-index.json` (`description`, `tags`, `goodRanges`, `visibleText`) by viewing `library/thumbs/<name>.jpg` (full file for images, 6-frame sheet via `look.py` for videos); more than 5 files -> delegate to a subagent.
+- Usage (least-used first): `python3 tools/usage.py` (media, incl. layer props); `python3 tools/usage.py --motion` (motion component/variant + last project's combo).
 - Prepare: `VieNeu-TTS/.venv/bin/python tools/prepare.py projects/<slug>`
+- Audit: `python3 tools/audit.py projects/<slug>` (measures rendered DOM, checks layout/facts/credits/footage text, writes `audit.json` and `CREDITS.md`; exit 1 on errors).
 - Still: `cd studio && npx remotion still Reel ../projects/<slug>/preview/<id>.png --frame=<n> --props=../projects/<slug>/render-props.json`
 - Render: `cd studio && npx remotion render Reel ../projects/<slug>/reel-v<N>.mp4 --props=../projects/<slug>/render-props.json`
   (skips the app's audio peak limiter: renders for the client go through the app, Editor -> Render.)
 - Preview UI for the user: `cd studio && npx remotion studio`
 - Voice audition: `VieNeu-TTS/.venv/bin/python tools/voice_try.py --voice phuong --text "..." --variants '[{"speed":1.05},{"temperature":0.6}]'`
 - Sync media with Google Drive: `tools/sync.sh push|pull` (rclone remote in config.json `sync.remote`).
-- Word timings for motion `at` (optional, once per machine): `node tools/whisper/setup.mjs` (builds whisper.cpp into `.whisper/`).
+- Word timings for motion `at`/`itemsAt` (optional, once per machine): `node tools/whisper/setup.mjs` (builds whisper.cpp into `.whisper/`).
 - App (visual UI for the user): `cd app && npm start`  → http://127.0.0.1:5317 (production build; `studio/src` edits rebuild
   and the app offers "Tải lại"). Working on the app's own code: `npm run dev` (HMR, API auto-restart).
-  Or from repo root: `make app` / `make restart` (kills whatever holds ports 5316/5317, then starts the app) / `make dev` / `make stop` / `make test` / `make push|pull|sync` (Drive, `ARGS=--dry-run` to preview).
+  Or from repo root: `make app` / `make restart` / `make dev` / `make stop` / `make test` / `make audit P=projects/<slug>` / `make audit-selftest` / `make push|pull|sync` (Drive, `ARGS=--dry-run` to preview).
 - Tests: `uv run --with pytest python -m pytest tools/tests -q`, `cd studio && npx tsc --noEmit`, `cd app && npm test && npx tsc --noEmit` (E2E: `cd app && npm run e2e`, `cd app && npm run e2e:chat`).
 
 ## Rules
@@ -31,19 +30,21 @@ Start a reel with the `/make-reel` skill.
 3. "Lưu thiết lập này làm mặc định" -> copy the resolved values from `projects/<slug>/timings.json` into `config.json`.
 4. `say` = spoken text: spell numbers, prices, phone numbers and English words the way they must be read.
    `caption` = displayed text with normal spelling.
-5. Real footage is the backbone; motion explains on top of it or beside it (no numeric target). Keep pure-motion pages
-   short, only for what footage can't show, and log the missing shot in `brands/<brand>/wishlist.md`.
-   Write one scene per spoken idea (several `media` in it) so the voice is not split mid-thought.
-   Time key motion on the voice with `at`/`until` (a word of `say` or `caption`) instead of guessing seconds; use the
-   video-wide track (top-level `motion`) for things that span scenes. Full layer reference: spec "Storyboard format".
-6. Motion graphics: reuse `studio/src/motion/*`, or write a new `studio/src/motion/<Name>.tsx` exporting `<Name>` and
-   `<Name>Schema` (zod via the helpers in `motion/schema.ts`, Vietnamese `title`s), and register it in `registry.ts` with
-   `defineMotion`. Draw content only (use `brand` colors, `layerSeconds` if it needs its length); placement, enter/exit,
-   keyframes and colors come from the layer. Be creative per video: a new component is fine when the built-ins don't fit.
-   Template `explainer`: write new components each video under `studio/src/videos/<slug>/` (see its README); the
-   style bar is `docs/style/paper.md` (default `look.style: "paper"`; `"clean"` = old look, `docs/style/explainer.md`).
-7. Before every draft: render one still per scene and look at it (overflow, covered faces, wrong shot), then get a fresh
-   `worker-sonnet` expert review of the storyboard + still sheet against `docs/style/expert-review.md` and fix its findings.
+5. Footage stays the proof material for ads, while scene form is free: a scene may be full-screen footage, footage with
+   information on top, footage framed inside a designed layout (`<Footage>`), or a full-stage motion scene wherever it
+   explains better (log missing classroom shots in `brands/<brand>/wishlist.md`). Write one scene per spoken idea so the
+   voice is not split mid-thought. Time reveals on spoken words with `at`/`until`/`itemsAt`; use the video-wide `motion`
+   track for elements spanning scenes. Full layer reference: spec "Storyboard format".
+6. New videos (template `free`): build per-video components in `studio/src/videos/<slug>/` on `studio/src/kit` (read
+   `studio/src/kit/CATALOG.md`, not the source) following `docs/style/scene-kit.md` (write `STYLE.md` + `style.ts` first,
+   render a style frame before building scenes). Existing shared cards in `studio/src/motion/*` remain available as
+   existing building blocks (`<Name>` + `<Name>Schema` via `motion/schema.ts`, Vietnamese `title`s, `defineMotion`).
+   Template `explainer`: write per-video components under `studio/src/videos/<slug>/` against `docs/style/paper.md`
+   (default `look.style: "paper"`, set `captions.safe: true` on new explainers; `"clean"` = `docs/style/explainer.md`).
+7. Before every draft: run `python3 tools/audit.py projects/<slug>`, fix every error, answer every warning, and show
+   every waiver (`audit.allow`) with its reason to the user. Then render one still per scene and look at it (overflow,
+   covered faces, wrong shot), then get a fresh `worker-sonnet` expert review of the storyboard + still sheet + `audit.json`
+   against `docs/style/expert-review.md` and fix its findings.
    Landscape videos use `--platform youtube` / `--safe youtube` below instead of tiktok.
    After every render: `python3 .claude/skills/ffmpeg-skill/scripts/check.py <mp4> --platform tiktok` and
    `python3 .claude/skills/ffmpeg-skill/scripts/look.py <mp4> --safe tiktok -o projects/<slug>/preview/safe.png`;
@@ -53,4 +54,5 @@ Start a reel with the `/make-reel` skill.
 10. When the app is running, tell the user to check the result in the app (Editor / Bản render) instead of describing frames.
 11. Learning files: append on the spot when the user says something that belongs there, and say so in one line:
    `brands/<brand>/taste.md` (praise/rejections), `brands/<brand>/pronounce.md` (TTS fixes), `docs/style/concepts.md`
-   (visual concepts + verdict), `brands/<brand>/wishlist.md` (missing shots). Read them all at the start of `/make-reel`.
+   (visual concepts + verdict), `brands/<brand>/wishlist.md` (missing shots), `docs/style/scene-kit.md` (banned defaults).
+   Read them all at the start of `/make-reel`.

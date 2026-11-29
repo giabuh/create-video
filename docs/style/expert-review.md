@@ -7,5 +7,6 @@ Mục đích: góc nhìn giám đốc sáng tạo / performance marketer quảng
 3. **Xem không tiếng**: thông điệp vẫn rõ khi tắt tiếng (caption bật, chữ chính trên màn hình đủ đọc).
 4. **Bằng chứng**: học viên thật và số liệu thật hơn hiệu ứng. Thiếu cảnh học viên nói/nhận xét thì ghi vào `brands/demo/wishlist.md`.
 5. **Chính sách quảng cáo**: không cam kết ("cam kết 100%", "đảm bảo đậu"), không before/after phóng đại. Kiểm tra trên kịch bản trước khi render.
+6. **Audit**: đã đọc `audit.json` (0 lỗi); mọi cảnh báo đã có giải thích hợp lý; mọi mục miễn (`audit.allow`) đều được thẩm định xem lý do có chính đáng không.
 
 Mỗi finding: mức độ (nghiêm trọng / quan trọng / nhỏ), cảnh nào, sửa thế nào.
