@@ -285,3 +285,14 @@ def test_max_cards_own_their_exit_and_look_passes_through():
     look = {"grain": 0.2, "scanlines": 0, "logo": False, "vignette": 0.5, "grade": True, "progress": True}
     assert build_render_props(sb, {**SETTINGS, "look": look}, BRAND, {})["look"] == look
     assert build_render_props(sb, SETTINGS, BRAND, {})["look"] == {"grain": 0, "scanlines": 0, "logo": False}
+
+
+def test_props_carry_safe():
+    p = build_render_props(SB, SETTINGS, BRAND, AUDIO)
+    assert p["platform"] == "tiktok"
+    assert p["safe"] == {"top": 0.10, "bottom": 0.22, "left": 0.05, "right": 0.14}
+    assert p["captionBand"] == 0.12
+    assert "safe" not in p["captions"]
+    p2 = build_render_props({**SB, "platform": "reels"}, {**SETTINGS, "captions": {**SETTINGS["captions"], "safe": True}}, BRAND, AUDIO)
+    assert p2["platform"] == "reels"
+    assert p2["captions"]["safe"] is True

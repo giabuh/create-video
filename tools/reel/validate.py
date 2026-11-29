@@ -4,6 +4,7 @@ import unicodedata
 from pathlib import Path
 
 from .config import apply_template, pick, resolve_names, resolve_scene_voice
+from .platform import platform_for
 from .videos_index import video_motion_keys
 
 EFFECTS = {"none", "zoom-in", "zoom-out", "pan-left", "pan-right", "glitch"}
@@ -26,6 +27,34 @@ def validate(storyboard: dict, config: dict, root) -> list[str]:
         errs.append(f"template: studio/src/templates/{template} not found")
     if not (root / "brands" / brand / "brand.json").is_file():
         errs.append(f"brand: brands/{brand}/brand.json not found")
+    if "platform" in storyboard and storyboard["platform"] is not None:
+        plat = storyboard["platform"]
+        if not isinstance(plat, str):
+            errs.append(f"platform: must be a platform name string, got {type(plat).__name__}")
+        else:
+            try:
+                platform_for(1080, 1920, plat)
+            except ValueError as e:
+                errs.append(f"platform: {e}")
+    if template == "free" and storyboard.get("cta") is not None:
+        errs.append("cta: template 'free' has no built-in CTA card — design the CTA as a scene")
+    if "audit" in storyboard and storyboard["audit"] is not None:
+        audit = storyboard["audit"]
+        if not isinstance(audit, dict):
+            errs.append("audit: must be an object")
+        elif "allow" in audit and audit["allow"] is not None:
+            allow = audit["allow"]
+            if not isinstance(allow, list):
+                errs.append("audit.allow: must be a list of {rule, match, reason}")
+            else:
+                for i, entry in enumerate(allow):
+                    if not isinstance(entry, dict):
+                        errs.append(f"audit.allow[{i}]: must be an object with rule, match, reason")
+                        continue
+                    for k in ("rule", "match", "reason"):
+                        v = entry.get(k)
+                        if not isinstance(v, str) or not v.strip():
+                            errs.append(f"audit.allow[{i}].{k}: must be a non-empty string")
     music = storyboard.get("music")
     if music is not None:
         if not music.get("file"):

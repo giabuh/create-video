@@ -3,6 +3,7 @@ from pathlib import Path
 
 from .align import estimate_words, find_word
 from .captions import chunk_caption
+from .platform import platform_for
 
 # Cards that animate their own exit (registered with ownsExit: true in studio/src/motion/registry.ts): no default fade.
 OWNS_EXIT = {"Ribbon", "TwoTier", "Callout", "PinLabel", "GlossyPill", "GiantText", "OfferCard", "Stamp",
@@ -261,13 +262,16 @@ def build_render_props(storyboard: dict, settings: dict, brand: dict, audio: dic
         raise AnchorError(problems)
     music = settings["music"]
     video = settings["video"]
+    plat = platform_for(video["width"], video["height"], storyboard.get("platform"))
     return {
         "template": settings["template"],
         "fps": video["fps"], "width": video["width"], "height": video["height"],
+        "platform": plat["platform"], "safe": plat["safe"], "captionBand": plat["captionBand"],
         "brand": {"name": brand.get("name", ""),
                   "logo": f"brands/{settings['brand']}/{brand['logo']}" if brand.get("logo") else None,
                   "colors": brand["colors"]},
-        "captions": {**{k: cap[k] for k in ("font", "size", "color", "highlightColor")}, "box": bool(cap.get("box")), **({"hide": True} if cap.get("hide") else {})},
+        "captions": {**{k: cap[k] for k in ("font", "size", "color", "highlightColor")}, "box": bool(cap.get("box")),
+                     **({"hide": True} if cap.get("hide") else {}), **({"safe": True} if cap.get("safe") else {})},
         "look": settings.get("look") or {"grain": 0, "scanlines": 0, "logo": False},
         "music": None if music is None else {"src": f"music/{music['file']}", "volume": music["volume"],
                                              "duckTo": music["duckTo"], "fadeOut": music["fadeOut"], "drops": sorted(drops)},

@@ -172,3 +172,28 @@ def test_new_transitions_mix_and_leak(root, cfg):
     assert errs(mediaTransition="slide") == []
     assert errs(leak=True) == []
     assert any("leak" in e for e in errs(leak="yes"))
+
+
+def test_validate_platform_unknown(root, cfg):
+    errs = validate({"platform": "nope", "scenes": GOOD}, cfg, root)
+    assert len(errs) == 1 and "platform" in errs[0]
+    assert validate({"platform": "reels", "scenes": GOOD}, cfg, root) == []
+
+
+def test_validate_audit_allow(root, cfg):
+    ok = {"scenes": GOOD, "audit": {"allow": [{"rule": "text_load", "match": "abc", "reason": "short list"}]}}
+    assert validate(ok, cfg, root) == []
+    no_reason = {"scenes": GOOD, "audit": {"allow": [{"rule": "text_load", "match": "abc"}]}}
+    errs1 = validate(no_reason, cfg, root)
+    assert errs1 and all("audit.allow" in e for e in errs1)
+    empty_match = {"scenes": GOOD, "audit": {"allow": [{"rule": "text_load", "match": "  ", "reason": "ok"}]}}
+    errs2 = validate(empty_match, cfg, root)
+    assert errs2 and all("audit.allow" in e for e in errs2)
+
+
+def test_validate_free_rejects_cta(root, cfg):
+    (root / "studio/src/templates/free").mkdir(parents=True, exist_ok=True)
+    sb = {"template": "free", "scenes": GOOD, "cta": {"title": "Đăng ký"}}
+    errs = validate(sb, cfg, root)
+    assert any("design the CTA as a scene" in e for e in errs)
+    assert validate({"template": "free", "scenes": GOOD}, cfg, root) == []
