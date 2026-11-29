@@ -21,6 +21,60 @@ IMAGE = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"}
 SCALE = "scale='if(lt(iw,ih),min(1080,iw),-2)':'if(lt(iw,ih),-2,min(1080,ih))'"
 TONEMAP = ("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,"
            "zscale=t=bt709:m=bt709:r=tv,format=yuv420p")
+LICENSE_REQUIRED = ("source_url", "author", "license")
+LICENSE_OPTIONAL = ("license_url", "retrieved")
+_NC_ND = re.compile(r"(?:^|[^a-z])(?:nc|nd)(?:$|[^a-z])", re.I)
+_ACCEPTED_LICENSES = (
+    re.compile(r"^cc0(?:\b|$)", re.I),
+    re.compile(r"^public\s+domain(?:\b|$)", re.I),
+    re.compile(r"^cc\s+by(?:-sa)?\s+\d+\.\d+(?:\b|$)", re.I),
+    re.compile(r"^pexels\s+license(?:\b|$)", re.I),
+    re.compile(r"^pixabay\s+content\s+license(?:\b|$)", re.I),
+)
+
+
+class LicenseError(ValueError):
+    """Sidecar licence file is unreadable, incomplete, or names a disallowed licence."""
+
+
+def _sidecar_path(media: Path) -> Path | None:
+    p1 = media.with_name(f"{media.name}.license.json")
+    if p1.is_file():
+        return p1
+    p2 = media.with_suffix(".license.json")
+    return p2 if p2.is_file() else None
+
+
+def read_license(media: Path) -> dict | None:
+    """Read and validate an adjacent .license.json sidecar, or None if none exists."""
+    sc = _sidecar_path(media)
+    if sc is None:
+        return None
+    try:
+        raw = json.loads(sc.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise LicenseError(f"{sc.name}: invalid JSON ({e})") from e
+    if not isinstance(raw, dict):
+        raise LicenseError(f"{sc.name}: must be a JSON object")
+    out: dict[str, str] = {}
+    for k in LICENSE_REQUIRED:
+        v = raw.get(k)
+        if not isinstance(v, str) or not v.strip():
+            raise LicenseError(f"{sc.name}: missing or empty '{k}'")
+        out[k] = v.strip()
+    for k in LICENSE_OPTIONAL:
+        v = raw.get(k)
+        if v is not None:
+            if not isinstance(v, str):
+                raise LicenseError(f"{sc.name}: '{k}' must be a string")
+            if v.strip():
+                out[k] = v.strip()
+    lic = out["license"]
+    if _NC_ND.search(lic):
+        raise LicenseError(f"{sc.name}: NC/ND licence is not allowed ({lic!r})")
+    if not any(pat.match(lic) for pat in _ACCEPTED_LICENSES):
+        raise LicenseError(f"{sc.name}: unsupported licence ({lic!r})")
+    return out
 
 
 def slugify(name: str) -> str:
@@ -93,14 +147,25 @@ def ingest(inbox: Path, library: Path) -> list[str]:
     inbox.mkdir(parents=True, exist_ok=True)
     for src in sorted(p for p in inbox.iterdir() if p.is_file()):
         ext = src.suffix.lower()
+        if ext == ".json":
+            continue
         kind = "video" if ext in VIDEO else "image" if ext in IMAGE else None
         if kind is None:
             print(f"skip (unsupported): {src.name}")
             continue
+        sidecar = _sidecar_path(src)
+        try:
+            lic = read_license(src)
+        except LicenseError as e:
+            print(f"FAILED {src.name}: {e}")
+            continue
         dst = unique(library, slugify(src.stem), ".mp4" if kind == "video" else ".jpg")
         try:
             (normalize_video if kind == "video" else normalize_image)(src, dst)
-            index[dst.name] = entry(dst, kind)
+            ent = entry(dst, kind)
+            if lic:
+                ent.update(lic)
+            index[dst.name] = ent
             thumb(dst, kind, index[dst.name]["duration"] or 0, library / "thumbs" / f"{dst.stem}.jpg")
         except Exception as e:  # leave the original in inbox, drop partial output
             dst.unlink(missing_ok=True)
@@ -110,6 +175,8 @@ def ingest(inbox: Path, library: Path) -> list[str]:
         write_json(index_path, index)
         done.mkdir(exist_ok=True)
         shutil.move(str(src), unique(done, src.stem, src.suffix))
+        if sidecar is not None and sidecar.exists():
+            shutil.move(str(sidecar), unique(done, sidecar.stem, sidecar.suffix))
         added.append(dst.name)
         print(f"ok: {src.name} -> library/{dst.name}")
     return added
@@ -117,5 +184,5 @@ def ingest(inbox: Path, library: Path) -> list[str]:
 
 if __name__ == "__main__":
     names = ingest(ROOT / "inbox", ROOT / "library")
-    print(f"{len(names)} new file(s). Next: describe them in library/media-index.json from library/thumbs/.")
+    print(f"{len(names)} new file(s). Next: describe description, tags, goodRanges and visibleText in library/media-index.json from library/thumbs/.")
     sys.exit(0)

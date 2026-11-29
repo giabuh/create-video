@@ -43,3 +43,90 @@ def test_ingest_normalizes_and_indexes(tmp_path):
     ff("-f", "lavfi", "-i", "testsrc=size=720x1280:rate=30", "-t", "1", "-c:v", "libx264", str(inbox / "doc.mp4"))
     assert ingest(inbox, lib) == ["doc-2.mp4"]  # name collision -> suffix; old entry untouched
     assert json.loads((lib / "media-index.json").read_text(encoding="utf-8"))["doc.mp4"]["description"] == "kept"
+
+
+def _tiny_jpg(path: Path):
+    ff("-f", "lavfi", "-i", "gradients=size=320x240", "-frames:v", "1", str(path))
+
+
+def test_ingest_sidecar_fields(tmp_path):
+    inbox, lib = tmp_path / "inbox", tmp_path / "library"
+    inbox.mkdir()
+    img = inbox / "photo.png"
+    _tiny_jpg(img)
+    sidecar = inbox / "photo.png.license.json"
+    sidecar.write_text(json.dumps({
+        "source_url": "https://commons.wikimedia.org/wiki/File:Example.jpg",
+        "author": "Jane Doe",
+        "license": "CC BY 2.0",
+        "license_url": "https://creativecommons.org/licenses/by/2.0",
+        "retrieved": "2026-11-29",
+        "extra_ignored": "nope",
+    }), encoding="utf-8")
+
+    names = ingest(inbox, lib)
+    assert names == ["photo.jpg"]
+    idx = json.loads((lib / "media-index.json").read_text(encoding="utf-8"))
+    ent = idx["photo.jpg"]
+    assert ent["license"] == "CC BY 2.0"
+    assert ent["author"] == "Jane Doe"
+    assert ent["source_url"] == "https://commons.wikimedia.org/wiki/File:Example.jpg"
+    assert ent["license_url"] == "https://creativecommons.org/licenses/by/2.0"
+    assert ent["retrieved"] == "2026-11-29"
+    assert "extra_ignored" not in ent
+    assert "visibleText" not in ent
+    assert not sidecar.exists() and (inbox / "_done" / "photo.png.license.json").is_file()
+
+
+def test_ingest_rejects_nc(tmp_path, capsys):
+    inbox, lib = tmp_path / "inbox", tmp_path / "library"
+    inbox.mkdir()
+    _tiny_jpg(inbox / "bad.png")
+    (inbox / "bad.png.license.json").write_text(json.dumps({
+        "source_url": "https://example.org/bad.jpg",
+        "author": "Author",
+        "license": "CC BY-NC 4.0",
+    }), encoding="utf-8")
+    _tiny_jpg(inbox / "good.png")
+    (inbox / "good.png.license.json").write_text(json.dumps({
+        "source_url": "https://example.org/good.jpg",
+        "author": "Author",
+        "license": "CC0 1.0",
+    }), encoding="utf-8")
+
+    names = ingest(inbox, lib)
+    out = capsys.readouterr().out
+    assert names == ["good.jpg"]
+    assert (inbox / "bad.png").is_file() and (inbox / "bad.png.license.json").is_file()
+    idx = json.loads((lib / "media-index.json").read_text(encoding="utf-8"))
+    assert "bad.jpg" not in idx and "good.jpg" in idx
+    assert "skip (unsupported)" not in out
+
+
+def test_ingest_bad_sidecar(tmp_path):
+    inbox, lib = tmp_path / "inbox", tmp_path / "library"
+    inbox.mkdir()
+    _tiny_jpg(inbox / "broken.png")
+    (inbox / "broken.png.license.json").write_text("{not valid json", encoding="utf-8")
+    _tiny_jpg(inbox / "noauthor.png")
+    (inbox / "noauthor.png.license.json").write_text(json.dumps({
+        "source_url": "https://example.org/x.jpg",
+        "license": "CC BY 4.0",
+    }), encoding="utf-8")
+    _tiny_jpg(inbox / "ok.png")
+
+    names = ingest(inbox, lib)
+    assert names == ["ok.jpg"]
+    assert (inbox / "broken.png").is_file() and (inbox / "broken.png.license.json").is_file()
+    assert (inbox / "noauthor.png").is_file() and (inbox / "noauthor.png.license.json").is_file()
+    idx = json.loads((lib / "media-index.json").read_text(encoding="utf-8"))
+    assert list(idx.keys()) == ["ok.jpg"]
+
+
+def test_ingest_plain_file_unchanged(tmp_path):
+    inbox, lib = tmp_path / "inbox", tmp_path / "library"
+    inbox.mkdir()
+    _tiny_jpg(inbox / "plain.png")
+    assert ingest(inbox, lib) == ["plain.jpg"]
+    idx = json.loads((lib / "media-index.json").read_text(encoding="utf-8"))
+    assert set(idx["plain.jpg"].keys()) == {"type", "duration", "width", "height", "orientation", "description", "tags", "goodRanges"}
