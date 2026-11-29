@@ -35,7 +35,9 @@ export type Scene = {
 export type Brand = {name: string; logo: string | null; colors: {primary: string; accent: string; text: string; background: string; accent2?: string; surface?: string}};
 export type FullBrand = Omit<Brand, 'colors'> & {colors: Required<Brand['colors']>};
 export const BRAND_COLOR_DEFAULTS = {accent2: '#E11D2E', surface: '#FFFFFF'};
-export type CaptionStyle = {font: string; size: number; color: string; highlightColor: string; box?: boolean; hide?: boolean};
+export type SafeFractions = {top: number; bottom: number; left: number; right: number};
+export type MediaMeta = {type: 'video' | 'image'; width: number; height: number; author?: string; license?: string; sourceUrl?: string};
+export type CaptionStyle = {font: string; size: number; color: string; highlightColor: string; box?: boolean; hide?: boolean; safe?: boolean};
 export type Music = {src: string; volume: number; duckTo: number; fadeOut: number; drops?: [number, number, number][]};
 export type Cta = {title: string; logoSize?: number; phone?: string; fanpage?: string; address?: string; duration: number};
 export type RenderProps = {
@@ -46,4 +48,9 @@ export type RenderProps = {
   transitionSeconds?: number; // crossfade/slide length for scene and clip transitions
   sfx?: {src: string; start: number; volume: number; until?: number}[]; // sound effects; start is absolute seconds
   overlays?: MotionItem[]; // video-wide motion track; start is absolute (seconds from the beginning)
+  platform?: string;
+  safe?: SafeFractions;
+  captionBand?: number;
+  mediaMeta?: Record<string, MediaMeta>;
+  audit?: boolean;
 };
