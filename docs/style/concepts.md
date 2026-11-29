@@ -24,3 +24,13 @@ Mục đích: mỗi concept đã dùng (video, component, phản hồi của use
 | 2026-11-24-tin-hoc-van-phong-giay | Cùng bảng tính thu nhỏ sang cạnh footage, ô âm tự tô đỏ (giữ liên tục vật thể) | 2026-11-24-tin-hoc-van-phong-giay/SheetMock | v1 "tạm ổn" |
 | 2026-11-24-tin-hoc-van-phong-giay | Trang văn bản: tiêu đề lộn xộn thành đều nhau, mục lục tự dựng | 2026-11-24-tin-hoc-van-phong-giay/DocMock (toc) | v1 "tạm ổn" |
 | 2026-11-24-tin-hoc-van-phong-giay | Thư mẫu ô «Tên» xoè thành chồng thư có tên riêng + bộ đếm ×50 | 2026-11-24-tin-hoc-van-phong-giay/DocMock (merge) | v1 "tạm ổn" |
+| 2026-11-29-spike-engine | Chữ kính + chip vàng bật đúng từ đang đọc, trên footage toàn màn hình | Slab | bản A: "rất tốt, ưng ý" (chốt 2026-11-29) |
+| 2026-11-29-spike-engine | Thẻ địa điểm có ghim trên footage lớp học | PlaceCard | bản A: "rất tốt, ưng ý" |
+| 2026-11-29-spike-engine | Sân khấu motion 3 bước: thanh tiến trình + tiêu đề đổi theo lời + hình minh họa từng bước | ProcessBoard | bản A: "rất tốt, ưng ý" |
+| 2026-11-29-spike-engine | Ba thẻ kính lần lượt hiện trên footage + thanh 3 bước | ClassStep | bản A: "rất tốt, ưng ý" |
+| 2026-11-29-spike-engine | CTA tự dựng: số điện thoại là nhân vật chính, chip địa điểm | CtaPhone | bản A: "rất tốt, ưng ý" |
+| 2026-11-29-spike-aplus | Một vật dẫn xuyên video: vòng bút dạ vàng khoanh từ khóa, đi qua các cảnh cắt, thành vòng chọn khách hàng rồi khoanh số điện thoại | MarkerRing (per-video) | A+: "tốt hơn A, chốt" (2026-11-29) |
+| 2026-11-29-spike-aplus | Sân khấu bản vẽ kỹ thuật: mỗi bước là một mock tự làm việc (khoanh chọn người, gõ mẫu quảng cáo, cột đổi theo thanh ngân sách) | per-video | A+: "tốt hơn A, chốt" |
+| 2026-11-29-spike-aplus | Chữ poster hiện theo đúng từ đang đọc trên footage phủ kín màn hình có máy quay đẩy chậm | per-video | A+: "tốt hơn A, chốt" |
+| 2026-11-29-spike-kien-thuc | Huy hiệu phán quyết ở góc: vòng nét đứt, đóng dấu X đỏ khi nêu lỗi, lật thành tích xanh khi nêu cách sửa, cuối video thành điện thoại | per-video | "ok được, sau này cải thiện thêm" (2026-11-29) |
+| 2026-11-29-spike-kien-thuc | Mẫu quảng cáo giả: dòng vi phạm bị gạch rồi gõ lại dòng đúng | per-video | "ok được, sau này cải thiện thêm" |
