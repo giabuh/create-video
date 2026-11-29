@@ -1,0 +1,404 @@
+{
+  "template": "free",
+  "brand": "demo",
+  "voice": "phuong",
+  "targetSeconds": 30,
+  "tts": {
+    "speed": 1,
+    "pauseAfter": 0.25
+  },
+  "captions": {
+    "size": 52,
+    "maxWords": 6,
+    "box": true
+  },
+  "music": {
+    "file": "Close Up - Michael Ramir C.mp3",
+    "volume": 0.24,
+    "duckTo": 0.05,
+    "fadeOut": 1.25
+  },
+  "sfx": {
+    "volume": 0.2,
+    "minGap": 0,
+    "scene": "none",
+    "cut": "none",
+    "media": "none",
+    "cta": "none",
+    "hold": [],
+    "motion": {
+      "default": "none"
+    }
+  },
+  "scenes": [
+    {
+      "id": "mo-lop",
+      "say": "Bạn muốn tự chạy quảng cáo Phây Búc cho sản phẩm mình bán?",
+      "caption": "Bạn muốn tự chạy quảng cáo Facebook cho sản phẩm mình bán?",
+      "highlight": ["Facebook"],
+      "media": [
+        {
+          "src": "video-doc-hoc-vien-nu-hoc-tren-laptop-ghi-chep.mp4",
+          "from": 0.5,
+          "effect": "zoom-in",
+          "fit": "cover",
+          "focus": [0.5, 0.55]
+        }
+      ],
+      "transition": "cut",
+      "motion": [
+        {
+          "component": "2026-11-29-facebook-thuc-chien-aplus/Open",
+          "props": {
+            "itemsAt": ["tự", "chạy", "quảng", "cáo", "Phây"]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "2026-11-29-facebook-thuc-chien-aplus/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "click-select-click.mp3",
+          "at": "tự",
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-facebook-thuc-chien-aplus/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "quảng",
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-facebook-thuc-chien-aplus/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-hard-pop-click.mp3",
+          "at": "Phây",
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-facebook-thuc-chien-aplus/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "sparkle-magic-sparkle-touch.mp3",
+          "at": {"word": "Phây", "offset": 0.35},
+          "duration": 0.3
+        }
+      ]
+    },
+    {
+      "id": "lop-binh-duong",
+      "say": "Tại Bình Dương, Tin học Sao Việt khai giảng lớp quảng cáo Phây Búc cho người mới bắt đầu.",
+      "caption": "Tại Bình Dương, Tin Học Sao Việt khai giảng lớp quảng cáo Facebook cho người mới bắt đầu.",
+      "highlight": ["Bình Dương", "Tin Học Sao Việt"],
+      "media": [
+        {
+          "src": "sv-facebook-giang-vien-trinh-bay.jpg",
+          "effect": "zoom-in",
+          "duration": 2.55,
+          "fit": "cover",
+          "focus": [0.17, 0.45]
+        },
+        {
+          "src": "video-doc-hoc-vien-thuc-hanh-tai-phong-may-tuong-xanh.mp4",
+          "from": 3.9,
+          "effect": "zoom-in",
+          "fit": "cover",
+          "focus": [0.5, 0.5]
+        }
+      ],
+      "mediaTransition": "cut",
+      "transition": "cut",
+      "motion": [
+        {
+          "component": "2026-11-29-facebook-thuc-chien-aplus/Place",
+          "props": {
+            "itemsAt": ["Bình", "Dương", "cho", "người", "mới"]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "2026-11-29-facebook-thuc-chien-aplus/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "whoosh-fast-small-sweep-transition.mp3",
+          "at": {"word": "Bình", "offset": -0.1},
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-facebook-thuc-chien-aplus/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "Dương",
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-facebook-thuc-chien-aplus/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-message-pop-alert.mp3",
+          "at": "người",
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-facebook-thuc-chien-aplus/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "sparkle-magic-sparkle-touch.mp3",
+          "at": "mới",
+          "duration": 0.3
+        }
+      ]
+    },
+    {
+      "id": "quy-trinh",
+      "say": "Bạn sẽ chọn nhóm khách hàng, viết mẫu quảng cáo, rồi đọc báo cáo để điều chỉnh ngân sách.",
+      "caption": "Bạn sẽ chọn nhóm khách hàng, viết mẫu quảng cáo, rồi đọc báo cáo để điều chỉnh ngân sách.",
+      "highlight": ["khách hàng", "ngân sách"],
+      "media": [
+        {
+          "src": "video-doc-hoc-vien-thuc-hanh-tai-phong-may-tuong-xanh.mp4",
+          "from": 5.95,
+          "effect": "zoom-out",
+          "fit": "cover",
+          "focus": [0.5, 0.5]
+        }
+      ],
+      "transition": "cut",
+      "motion": [
+        {
+          "component": "2026-11-29-facebook-thuc-chien-aplus/Steps",
+          "props": {
+            "previewMedia": "sv-facebook-hoc-vien-thuc-hanh.jpg",
+            "itemsAt": ["chọn", "viết", "đọc", "điều"]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "2026-11-29-facebook-thuc-chien-aplus/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "whoosh-quick-swoosh-accent.mp3",
+          "start": 0,
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-facebook-thuc-chien-aplus/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "click-select-click.mp3",
+          "at": {"word": "khách", "offset": 0.2},
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-facebook-thuc-chien-aplus/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "click-modern-click-box-check.mp3",
+          "at": {"word": "viết", "offset": 0.3},
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-facebook-thuc-chien-aplus/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "ting-confirmation-tone.mp3",
+          "at": {"word": "đọc", "offset": 0.1},
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-facebook-thuc-chien-aplus/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "click-modern-technology-select.mp3",
+          "at": {"word": "điều", "offset": 0.4},
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-facebook-thuc-chien-aplus/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "whoosh-cinematic-whoosh-fast-transition.mp3",
+          "at": {"word": "ngân", "offset": 0.45},
+          "duration": 0.3
+        }
+      ]
+    },
+    {
+      "id": "tai-lop",
+      "say": "Mang sản phẩm hoặc dịch vụ của mình đến lớp, bạn sẽ cùng giảng viên lên kế hoạch và thử một chiến dịch thực tế.",
+      "caption": "Mang sản phẩm hoặc dịch vụ của mình đến lớp, bạn sẽ cùng giảng viên lên kế hoạch và thử một chiến dịch thực tế.",
+      "highlight": ["giảng viên", "chiến dịch thực tế"],
+      "media": [
+        {
+          "src": "video-doc-lop-hoc-dong-hoc-vien-tai-phong-may.mp4",
+          "from": 4.0,
+          "effect": "zoom-in",
+          "duration": 2.4,
+          "fit": "cover",
+          "focus": [0.5, 0.5]
+        },
+        {
+          "src": "sv-facebook-hoc-vien-thuc-hanh.jpg",
+          "effect": "zoom-in",
+          "fit": "cover",
+          "focus": [0.5, 0.5]
+        }
+      ],
+      "mediaTransition": "cut",
+      "transition": "cut",
+      "motion": [
+        {
+          "component": "2026-11-29-facebook-thuc-chien-aplus/Class",
+          "props": {
+            "itemsAt": ["sản", "phẩm", "cùng", "giảng", "viên", "thử", "chiến", "thực"]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "2026-11-29-facebook-thuc-chien-aplus/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "whoosh-air-woosh.mp3",
+          "start": 0,
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-facebook-thuc-chien-aplus/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-bubble-pop-up-alert.mp3",
+          "at": {"word": "sản", "offset": 0.4},
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-facebook-thuc-chien-aplus/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-message-pop-alert.mp3",
+          "at": "cùng",
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-facebook-thuc-chien-aplus/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "ting-positive-notification.mp3",
+          "at": "thử",
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-facebook-thuc-chien-aplus/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "sparkle-magic-sparkle-touch.mp3",
+          "at": {"word": "thử", "offset": 0.4},
+          "duration": 0.3
+        }
+      ]
+    },
+    {
+      "id": "lich-khai-giang",
+      "say": "Gọi Sao Việt để chọn ca học phù hợp với bạn.",
+      "caption": "Gọi Sao Việt để chọn ca học phù hợp với bạn.",
+      "highlight": ["Sao Việt"],
+      "pauseAfter": 3.05,
+      "media": [
+        {
+          "src": "video-doc-nhieu-hoc-vien-thuc-hanh-tin-hoc-van-phong.mp4",
+          "from": 3,
+          "effect": "zoom-in",
+          "fit": "cover",
+          "focus": [0.5, 0.5]
+        }
+      ],
+      "transition": "cut",
+      "motion": [
+        {
+          "component": "2026-11-29-facebook-thuc-chien-aplus/Cta",
+          "props": {
+            "phone": "0876 929 145",
+            "itemsAt": ["Gọi", "với"]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "2026-11-29-facebook-thuc-chien-aplus/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "ting-attention-bell-ding.mp3",
+          "at": {"word": "Gọi", "offset": 0.1},
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-facebook-thuc-chien-aplus/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "sparkle-fairy-magic-sparkle.mp3",
+          "at": "với",
+          "duration": 0.3
+        }
+      ]
+    }
+  ]
+}
