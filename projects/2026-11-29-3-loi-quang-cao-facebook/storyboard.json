@@ -1,0 +1,555 @@
+{
+  "template": "free",
+  "brand": "demo",
+  "voice": "phuong",
+  "targetSeconds": 48,
+  "tts": {
+    "speed": 1,
+    "pauseAfter": 0.25
+  },
+  "captions": {
+    "size": 50,
+    "maxWords": 6,
+    "box": true
+  },
+  "music": {
+    "file": "Raising Me Higher - Ahjay Stelino.mp3",
+    "volume": 0.1,
+    "duckTo": 0.03,
+    "fadeOut": 1.5
+  },
+  "sfx": {
+    "volume": 0.12,
+    "minGap": 0,
+    "scene": "none",
+    "cut": "none",
+    "media": "none",
+    "cta": "none",
+    "hold": [],
+    "motion": {
+      "default": "none"
+    }
+  },
+  "scenes": [
+    {
+      "id": "s1",
+      "notes": "Hook (<= 8 từ, tình huống thực tế của người chạy quảng cáo mới)",
+      "say": "Quảng cáo vừa đăng đã bị từ chối?",
+      "caption": "Quảng cáo vừa đăng đã bị từ chối?",
+      "transition": "cut",
+      "pauseAfter": 0.9,
+      "motion": [
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Hook",
+          "props": {
+            "photo": "hook-woman-stressed-laptop.jpg",
+            "itemsAt": ["bị", "từ", "chối"]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "từ",
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "click-modern-click-box-check.mp3",
+          "at": {"word": "chối", "offset": 0.1},
+          "duration": 0.3
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "notes": "Mở khung danh sách 3 lỗi (khớp C1, C2, C3)",
+      "say": "Người mới hay vấp ba lỗi này.",
+      "caption": "3 lỗi người mới hay vấp",
+      "transition": "cut",
+      "pauseAfter": 0.6,
+      "motion": [
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Checklist",
+          "props": {
+            "mode": "open",
+            "itemsAt": ["ba", "lỗi"]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "ba",
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-message-pop-alert.mp3",
+          "at": "lỗi",
+          "duration": 0.3
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "notes": "Claim C1 (Meta Personal Attributes): không hỏi hay ngụ ý đặc điểm cá nhân của người xem",
+      "say": "Lỗi một: hỏi chuyện riêng của người xem, như Bạn có bị tiểu đường không?",
+      "caption": "Lỗi 1: hỏi chuyện riêng của người xem",
+      "transition": "cut",
+      "pauseAfter": 1.2,
+      "motion": [
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/AdMock",
+          "props": {
+            "mode": "strike",
+            "itemsAt": ["một", "Bạn", "có", "bị", "tiểu", "đường", "không"]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "whoosh-quick-swoosh-accent.mp3",
+          "at": "Lỗi",
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "Bạn",
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "click-modern-click-box-check.mp3",
+          "at": {"word": "không", "offset": 0.25},
+          "duration": 0.3
+        }
+      ]
+    },
+    {
+      "id": "s4",
+      "notes": "Claim C1 (ví dụ đúng của Meta): mô tả hoặc cho xem sản phẩm, dịch vụ",
+      "say": "Hãy tả sản phẩm của bạn, đừng đoán về người xem.",
+      "caption": "Hãy tả sản phẩm, đừng đoán về người xem",
+      "transition": "cut",
+      "pauseAfter": 0.7,
+      "motion": [
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/AdMock",
+          "props": {
+            "mode": "swap",
+            "itemsAt": ["tả", "sản", "phẩm", "đừng"]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-message-pop-alert.mp3",
+          "at": "tả",
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "ting-confirmation-tone.mp3",
+          "at": {"word": "phẩm", "offset": 0.2},
+          "duration": 0.3
+        }
+      ]
+    },
+    {
+      "id": "s5",
+      "notes": "Claim C2 (Meta Health & Wellness): không ảnh trước/sau cạnh nhau cho giảm cân hoặc trị nhăn",
+      "say": "Lỗi hai: ảnh trước và sau cạnh nhau, cho giảm cân hay trị nhăn.",
+      "caption": "Lỗi 2: ảnh trước/sau cạnh nhau (giảm cân, trị nhăn)",
+      "transition": "cut",
+      "pauseAfter": 1.3,
+      "motion": [
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Pair",
+          "props": {
+            "itemsAt": ["hai", "trước", "sau", "giảm", "trị", "nhăn"]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "whoosh-quick-swoosh-accent.mp3",
+          "at": "Lỗi",
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "trước",
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "sau",
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "click-modern-click-box-check.mp3",
+          "at": {"word": "nhăn", "offset": 0.25},
+          "duration": 0.3
+        }
+      ]
+    },
+    {
+      "id": "s6",
+      "notes": "Lời khuyên thực hành của người viết (không gắn cho Meta)",
+      "say": "Hãy chỉ cho xem chính sản phẩm.",
+      "caption": "Chỉ cho xem chính sản phẩm",
+      "transition": "cut",
+      "pauseAfter": 0.8,
+      "motion": [
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Showcase",
+          "props": {
+            "mode": "jar",
+            "itemsAt": ["chỉ", "chính", "sản"]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "whoosh-air-woosh.mp3",
+          "at": "Hãy",
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "ting-confirmation-tone.mp3",
+          "at": {"word": "sản", "offset": 0.25},
+          "duration": 0.3
+        }
+      ]
+    },
+    {
+      "id": "s7",
+      "notes": "Claim C3 (Meta Intellectual Property / Third-Party Infringement): không dùng logo hay nhạc bên thứ ba khi chưa có phép",
+      "say": "Lỗi ba: dùng logo hay nhạc của người khác khi chưa có phép.",
+      "caption": "Lỗi 3: dùng logo, nhạc của người khác khi chưa có phép",
+      "transition": "cut",
+      "pauseAfter": 1.0,
+      "motion": [
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Lock",
+          "props": {
+            "itemsAt": ["ba", "logo", "nhạc", "người", "chưa", "phép"]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "whoosh-quick-swoosh-accent.mp3",
+          "at": "Lỗi",
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "logo",
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "nhạc",
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "click-modern-click-box-check.mp3",
+          "at": {"word": "chưa", "offset": 0.25},
+          "duration": 0.3
+        }
+      ]
+    },
+    {
+      "id": "s8",
+      "notes": "Claim C3 (nhạc phải có giấy phép) + lời khuyên tự chụp ảnh của người viết",
+      "say": "Hãy dùng ảnh tự chụp và nhạc có giấy phép.",
+      "caption": "Dùng ảnh tự chụp, nhạc có giấy phép",
+      "transition": "cut",
+      "pauseAfter": 1.0,
+      "motion": [
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Showcase",
+          "props": {
+            "photo": "phone-photo-table.jpg",
+            "mode": "phone",
+            "itemsAt": ["ảnh", "chụp", "nhạc", "giấy", "phép"]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "whoosh-air-woosh.mp3",
+          "at": "Hãy",
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-message-pop-alert.mp3",
+          "at": "chụp",
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "nhạc",
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "ting-confirmation-tone.mp3",
+          "at": "phép",
+          "duration": 0.3
+        }
+      ]
+    },
+    {
+      "id": "s9",
+      "notes": "Recap 3 nguyên tắc (C1, C2, C3)",
+      "say": "Nhớ: tả sản phẩm, không ảnh trước sau, không mượn của người khác.",
+      "caption": "Nhớ: tả sản phẩm, không trước/sau, không mượn của người khác",
+      "transition": "cut",
+      "pauseAfter": 0.9,
+      "motion": [
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Checklist",
+          "props": {
+            "mode": "close",
+            "itemsAt": ["tả", "trước", "mượn"]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "ting-confirmation-tone.mp3",
+          "at": {"word": "tả", "offset": 0.25},
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "ting-confirmation-tone.mp3",
+          "at": {"word": "trước", "offset": 0.25},
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "ting-confirmation-tone.mp3",
+          "at": {"word": "mượn", "offset": 0.25},
+          "duration": 0.3
+        }
+      ]
+    },
+    {
+      "id": "s10",
+      "notes": "Closing action: Tin Học Sao Việt + hotline đã xác nhận 0876 929 145 trên footage lớp học của trung tâm",
+      "say": "Muốn thực hành quảng cáo Phây Búc? Hãy đến Tin học Sao Việt. Gọi không tám bảy sáu, chín hai chín, một bốn năm.",
+      "caption": "Học thực hành quảng cáo Facebook tại Tin Học Sao Việt. Gọi 0876 929 145",
+      "transition": "cut",
+      "pauseAfter": 1.6,
+      "media": [
+        {
+          "src": "video-doc-nhieu-hoc-vien-thuc-hanh-tin-hoc-van-phong.mp4",
+          "from": 2,
+          "effect": "zoom-in",
+          "fit": "cover",
+          "focus": [0.5, 0.5]
+        }
+      ],
+      "motion": [
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Cta",
+          "props": {
+            "brandLabel": "Tin Học Sao Việt",
+            "phone": "0876 929 145",
+            "actionLabel": "Gọi tư vấn khóa học",
+            "itemsAt": ["Tin", "Sao", "Việt", "Gọi", "không", "chín", "một"]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-message-pop-alert.mp3",
+          "at": "Sao",
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "ting-attention-bell-ding.mp3",
+          "at": {"word": "Gọi", "offset": 0.1},
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "chín",
+          "duration": 0.3
+        },
+        {
+          "component": "2026-11-29-3-loi-quang-cao-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "một",
+          "duration": 0.3
+        }
+      ]
+    }
+  ]
+}
