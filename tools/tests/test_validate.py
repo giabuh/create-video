@@ -197,3 +197,24 @@ def test_validate_free_rejects_cta(root, cfg):
     errs = validate(sb, cfg, root)
     assert any("design the CTA as a scene" in e for e in errs)
     assert validate({"template": "free", "scenes": GOOD}, cfg, root) == []
+
+
+def test_validate_prop_media_missing(root, cfg):
+    import json
+    (root / "library/media-index.json").write_text(json.dumps({"known.jpg": {"type": "image", "width": 100, "height": 100}}))
+    bad = {"scenes": [{"id": "s1", "duration": 2, "motion": [{"component": "CountUp", "props": {"photo": "missing.jpg"}}]}]}
+    errs = validate(bad, cfg, root)
+    assert any('media "missing.jpg" is not in the library' in e for e in errs)
+    ok = {"scenes": [{"id": "s1", "duration": 2, "motion": [{"component": "CountUp", "props": {"photo": "known.jpg"}}]}]}
+    assert validate(ok, cfg, root) == []
+
+
+def test_validate_web_media_in_scene_media(root, cfg):
+    import json
+    (root / "library/web.jpg").write_bytes(b"x")
+    (root / "library/media-index.json").write_text(json.dumps({
+        "web.jpg": {"type": "image", "width": 800, "height": 600, "source_url": "https://commons.wikimedia.org/a", "author": "A", "license": "CC0"},
+    }))
+    sb = {"scenes": [{"id": "s1", "duration": 2, "media": [{"src": "web.jpg"}]}]}
+    errs = validate(sb, cfg, root)
+    assert any("web-sourced media must be placed with the kit Footage primitive (it draws the credit)" in e for e in errs)

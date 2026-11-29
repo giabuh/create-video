@@ -18,11 +18,20 @@ CHARS_PER_SECOND = 14
 SFX_EXTS = {".mp3", ".wav", ".m4a", ".ogg", ".aac"}
 
 
-def _media_sizes() -> dict[str, tuple[int, int]]:
-    """{library file: (width, height)} from library/media-index.json; missing or unreadable -> {} (framed media then assume a square)."""
+def _media_index() -> dict:
+    """library/media-index.json; missing or unreadable -> {}."""
     try:
-        return {k: (v["width"], v["height"]) for k, v in load_json(ROOT / "library" / "media-index.json").items()}
-    except (OSError, ValueError, KeyError, TypeError):
+        return load_json(ROOT / "library" / "media-index.json")
+    except (OSError, ValueError):
+        return {}
+
+
+def _media_sizes(index: dict | None = None) -> dict[str, tuple[int, int]]:
+    """{library file: (width, height)} from library/media-index.json; missing or unreadable -> {} (framed media then assume a square)."""
+    idx = _media_index() if index is None else index
+    try:
+        return {k: (v["width"], v["height"]) for k, v in idx.items() if "width" in v and "height" in v}
+    except (KeyError, TypeError):
         return {}
 
 
@@ -141,8 +150,9 @@ def prepare(proj: Path, get_model=None, synth: bool = True, on_progress=None) ->
             engines[sc["id"]] = f"estimate (whisper failed: {e})"
     try:
         sfx_files = sorted(f.name for f in (ROOT / "sfx").glob("*") if f.suffix.lower() in SFX_EXTS)
+        idx = _media_index()
         props = build_render_props({**sb, "scenes": scenes}, settings, brand, audio, words, sfx_files,
-                                   _sfx_peaks(sfx_files) if settings.get("sfx") else None, _media_sizes())
+                                   _sfx_peaks(sfx_files) if settings.get("sfx") else None, _media_sizes(idx), idx)
         _warn_sfx(sb, settings.get("sfx"), sfx_files)
     except AnchorError as e:
         return {"ok": False, "stage": "anchor", "errors": e.problems, "stale": stale, "totalSeconds": None,
@@ -157,7 +167,14 @@ def prepare(proj: Path, get_model=None, synth: bool = True, on_progress=None) ->
 
 def _anchored_scenes(sb: dict) -> set:
     """Scene ids that some motion layer is anchored to by a spoken word."""
-    out = {sc["id"] for sc in sb["scenes"] if any(m.get("at") not in (None, "") or m.get("until") not in (None, "") for m in sc.get("motion") or [])}
+    out = {
+        sc["id"]
+        for sc in sb["scenes"]
+        if any(
+            m.get("at") not in (None, "") or m.get("until") not in (None, "") or bool((m.get("props") or {}).get("itemsAt"))
+            for m in sc.get("motion") or []
+        )
+    }
     for m in sb.get("motion") or []:
         for k in ("start", "end"):
             v = m.get(k)

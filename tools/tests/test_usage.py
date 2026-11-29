@@ -50,3 +50,16 @@ def test_unused_components_and_transition_counts(tmp_path):
     # every known kind is listed, unused ones at 0, so new transitions get picked
     assert list(transition_counts(tmp_path).items()) == [
         ("clockWipe", 0), ("cube", 0), ("flip", 0), ("push", 0), ("slide", 0), ("wipe", 0), ("mix", 1), ("fade", 2), ("cut", 3)]
+
+
+def test_usage_counts_prop_media(tmp_path):
+    (tmp_path / "library").mkdir()
+    (tmp_path / "library/media-index.json").write_text(json.dumps({"a.mp4": {}, "b.jpg": {}, "c.jpg": {}}))
+    d = tmp_path / "projects/p1"
+    d.mkdir(parents=True)
+    sb = {
+        "scenes": [{"id": "s1", "media": [{"src": "a.mp4"}], "motion": [{"component": "Hero", "props": {"img": "b.jpg"}}]}],
+        "motion": [{"component": "Badge", "props": {"items": [{"photo": "c.jpg"}]}}],
+    }
+    (d / "storyboard.json").write_text(json.dumps(sb))
+    assert counts(tmp_path) == {"a.mp4": 1, "b.jpg": 1, "c.jpg": 1}

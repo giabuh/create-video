@@ -296,3 +296,22 @@ def test_props_carry_safe():
     p2 = build_render_props({**SB, "platform": "reels"}, {**SETTINGS, "captions": {**SETTINGS["captions"], "safe": True}}, BRAND, AUDIO)
     assert p2["platform"] == "reels"
     assert p2["captions"]["safe"] is True
+
+
+def test_props_media_meta():
+    sb = {"scenes": [
+        {"id": "s1", "duration": 2, "media": [{"src": "local.mp4"}],
+         "motion": [{"component": "Hero", "props": {"photo": "web.jpg"}}]},
+    ]}
+    idx = {
+        "local.mp4": {"type": "video", "width": 1080, "height": 1920},
+        "web.jpg": {"type": "image", "width": 1600, "height": 1200, "author": "Shixart", "license": "CC BY 2.0", "source_url": "https://example.org/w.jpg"},
+        "unused.jpg": {"type": "image", "width": 100, "height": 100},
+    }
+    p = build_render_props(sb, SETTINGS, BRAND, {}, media_index=idx)
+    assert p["mediaMeta"]["local.mp4"] == {"type": "video", "width": 1080, "height": 1920}
+    assert p["mediaMeta"]["web.jpg"] == {
+        "type": "image", "width": 1600, "height": 1200,
+        "author": "Shixart", "license": "CC BY 2.0", "sourceUrl": "https://example.org/w.jpg",
+    }
+    assert "unused.jpg" not in p["mediaMeta"]

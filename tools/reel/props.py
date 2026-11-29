@@ -3,12 +3,12 @@ from pathlib import Path
 
 from .align import estimate_words, find_word
 from .captions import chunk_caption
+from .media_refs import IMAGE_EXTS, media_uses
 from .platform import platform_for
 
 # Cards that animate their own exit (registered with ownsExit: true in studio/src/motion/registry.ts): no default fade.
 OWNS_EXIT = {"Ribbon", "TwoTier", "Callout", "PinLabel", "GlossyPill", "GiantText", "OfferCard", "Stamp",
             "MaxKinetic", "MaxOffer", "MaxPhone", "MaxSteps", "FeedPhone"}
-IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
 
 
 def _media(items: list[dict], scene_dur: float, sizes: dict | None = None) -> list[dict]:
@@ -210,8 +210,31 @@ def _scene_transition(t: str, i: int) -> str:
     return t if t != "mix" else "cut" if i == 0 else MIX[(i - 1) % len(MIX)]
 
 
+def _media_meta(storyboard: dict, media_index: dict | None) -> dict:
+    if not media_index:
+        return {}
+    out: dict = {}
+    for use in media_uses(storyboard):
+        src = use["src"]
+        if src in out:
+            continue
+        ent = media_index.get(src)
+        if not ent:
+            continue
+        meta: dict = {"type": ent["type"], "width": ent["width"], "height": ent["height"]}
+        if ent.get("author"):
+            meta["author"] = ent["author"]
+        if ent.get("license"):
+            meta["license"] = ent["license"]
+        if ent.get("source_url"):
+            meta["sourceUrl"] = ent["source_url"]
+        out[src] = meta
+    return out
+
+
 def build_render_props(storyboard: dict, settings: dict, brand: dict, audio: dict, words: dict | None = None,
-                       sfx_files: list[str] | None = None, sfx_peaks: dict[str, float] | None = None, media_sizes: dict[str, tuple[int, int]] | None = None) -> dict:
+                       sfx_files: list[str] | None = None, sfx_peaks: dict[str, float] | None = None,
+                       media_sizes: dict[str, tuple[int, int]] | None = None, media_index: dict | None = None) -> dict:
     """`sfx_files`: audio file names in sfx/ (none -> no sound effects are emitted); `sfx_peaks`: {file: seconds to its loudest moment}. `media_sizes`: {library file: (width, height)}, gives media their `aspect` (framed media). `words`: {scene id: word timings} from align.py; spoken scenes without an entry use the estimate.
     Raises AnchorError when an `at`/`until`/track anchor cannot be resolved."""
     cap = settings["captions"]
@@ -263,10 +286,12 @@ def build_render_props(storyboard: dict, settings: dict, brand: dict, audio: dic
     music = settings["music"]
     video = settings["video"]
     plat = platform_for(video["width"], video["height"], storyboard.get("platform"))
+    meta = _media_meta(storyboard, media_index)
     return {
         "template": settings["template"],
         "fps": video["fps"], "width": video["width"], "height": video["height"],
         "platform": plat["platform"], "safe": plat["safe"], "captionBand": plat["captionBand"],
+        **({"mediaMeta": meta} if meta else {}),
         "brand": {"name": brand.get("name", ""),
                   "logo": f"brands/{settings['brand']}/{brand['logo']}" if brand.get("logo") else None,
                   "colors": brand["colors"]},

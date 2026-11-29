@@ -3,7 +3,8 @@ import re
 import unicodedata
 from pathlib import Path
 
-from .config import apply_template, pick, resolve_names, resolve_scene_voice
+from .config import apply_template, load_json, pick, resolve_names, resolve_scene_voice
+from .media_refs import prop_media
 from .platform import platform_for
 from .videos_index import video_motion_keys
 
@@ -65,6 +66,12 @@ def validate(storyboard: dict, config: dict, root) -> list[str]:
     if not scenes:
         return errs + ["scenes: storyboard has no scenes"]
 
+    idx_path = root / "library/media-index.json"
+    try:
+        media_index = load_json(idx_path) if idx_path.is_file() else {}
+    except (OSError, ValueError):
+        media_index = {}
+
     seen = set()
     for i, sc in enumerate(scenes):
         sid = sc.get("id") or f"#{i + 1}"
@@ -109,8 +116,11 @@ def validate(storyboard: dict, config: dict, root) -> list[str]:
                     errs.append(f"{sid}: trimSilence must be true or false")
 
         for m in sc.get("media") or []:
-            if not (root / "library" / m.get("src", "")).is_file():
+            src = m.get("src", "")
+            if not (root / "library" / src).is_file():
                 errs.append(f"{sid}: library/{m.get('src')} not found")
+            elif (media_index.get(src) or {}).get("source_url"):
+                errs.append(f"{sid}: web-sourced media must be placed with the kit Footage primitive (it draws the credit)")
             if m.get("effect", "none") not in EFFECTS:
                 errs.append(f"{sid}: effect '{m.get('effect')}' not in {sorted(EFFECTS)}")
             if m.get("frame", "full") not in ("full", "card"):
@@ -121,7 +131,7 @@ def validate(storyboard: dict, config: dict, root) -> list[str]:
             if not (isinstance(f, list) and len(f) == 2 and all(isinstance(x, (int, float)) and 0 <= x <= 1 for x in f)):
                 errs.append(f"{sid}: focus must be [x, y] with both in 0..1")
         for i, mo in enumerate(sc.get("motion") or []):
-            errs += _layer_errors(mo, f"{sid}: motion[{i}]", root)
+            errs += _layer_errors(mo, f"{sid}: motion[{i}]", root, media_index)
             for k in ("at", "until"):
                 if mo.get(k) not in (None, ""):
                     errs += _word_ref_errors(mo[k], f"{sid}: motion[{i}].{k}")
@@ -149,7 +159,7 @@ def validate(storyboard: dict, config: dict, root) -> list[str]:
     ids = {sc.get("id") for sc in scenes}
     for i, mo in enumerate(storyboard.get("motion") or []):
         where = f"motion track[{i}]"
-        errs += _layer_errors(mo, where, root)
+        errs += _layer_errors(mo, where, root, media_index)
         for k in ("start", "end"):
             v = mo.get(k)
             if v is None or isinstance(v, (int, float)) and not isinstance(v, bool) or (k == "end" and v == "video"):
@@ -188,7 +198,7 @@ def _word_ref_errors(v, where: str) -> list[str]:
     return [f"{where}: a word/phrase, or {{\"word\", \"occurrence\"?, \"offset\"?}}"]
 
 
-def _layer_errors(mo: dict, where: str, root: Path) -> list[str]:
+def _layer_errors(mo: dict, where: str, root: Path, media_index: dict | None = None) -> list[str]:
     errs = []
     comp = mo.get("component", "")
     if "/" in comp:
@@ -231,4 +241,9 @@ def _layer_errors(mo: dict, where: str, root: Path) -> list[str]:
         errs.append(f"{where}: sfx must be a group name, a file name or null")
     if mo.get("props") is not None and not isinstance(mo.get("props"), dict):
         errs.append(f"{where}: props must be an object")
+    elif isinstance(mo.get("props"), dict):
+        idx = media_index or {}
+        for src in prop_media(mo["props"]):
+            if src not in idx:
+                errs.append(f'{where}: media "{src}" is not in the library')
     return errs

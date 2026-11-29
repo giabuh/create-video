@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 from reel.config import load_json
+from reel.media_refs import media_uses
 
 
 def iter_storyboards(root: Path):
@@ -16,9 +17,8 @@ def counts(root: Path) -> dict[str, int]:
     index = load_json(root / "library/media-index.json")
     used: dict[str, set[str]] = {n: set() for n in index}
     for sb, data in iter_storyboards(root):
-        for scene in data.get("scenes", []):
-            for m in scene.get("media", []):
-                used.setdefault(m["src"], set()).add(sb.parent.name)
+        for u in media_uses(data):
+            used.setdefault(u["src"], set()).add(sb.parent.name)
     return {n: len(p) for n, p in sorted(used.items(), key=lambda kv: len(kv[1]))}
 
 
