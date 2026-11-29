@@ -78,7 +78,7 @@ export const ReelFrame: React.FC<{
                   </Sequence>
                 ))}
                 {sc.overlay && <Overlay overlay={sc.overlay} brand={p.brand} />}
-                {captions(sc)}
+                {!p.captions.hide && captions(sc)}
                 {sc.voice && <Audio src={staticFile(sc.voice.src)} />}
               </Sequence>
             </SceneTransition>

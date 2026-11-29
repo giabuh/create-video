@@ -3,7 +3,7 @@ export type Effect = 'none' | 'zoom-in' | 'zoom-out' | 'pan-left' | 'pan-right' 
 export type Transition = 'cut' | 'fade' | 'slide' | 'push' | 'cube' | 'wipe' | 'flip' | 'clockWipe';
 export type CaptionChunk = {text: string; start: number; end: number; times?: number[]};
 export type MediaItem = {src: string; type: 'video' | 'image'; from: number; start: number; duration: number; effect: Effect;
-  aspect?: number; frame?: MediaFrame}; // aspect = width/height from library/media-index.json; frame overrides look.mediaFrame
+  aspect?: number; frame?: MediaFrame; fit?: 'cover'; focus?: [number, number]}; // aspect = width/height from library/media-index.json; frame overrides look.mediaFrame
 export type MediaFrame = 'full' | 'card';
 // Placement: 'full' = the component lays itself out on the whole frame; top/center/bottom = preset bands;
 // 'free' = `box` (percent of the frame: x/y = top-left corner, w/h = size).
@@ -35,7 +35,7 @@ export type Scene = {
 export type Brand = {name: string; logo: string | null; colors: {primary: string; accent: string; text: string; background: string; accent2?: string; surface?: string}};
 export type FullBrand = Omit<Brand, 'colors'> & {colors: Required<Brand['colors']>};
 export const BRAND_COLOR_DEFAULTS = {accent2: '#E11D2E', surface: '#FFFFFF'};
-export type CaptionStyle = {font: string; size: number; color: string; highlightColor: string; box?: boolean};
+export type CaptionStyle = {font: string; size: number; color: string; highlightColor: string; box?: boolean; hide?: boolean};
 export type Music = {src: string; volume: number; duckTo: number; fadeOut: number; drops?: [number, number, number][]};
 export type Cta = {title: string; logoSize?: number; phone?: string; fanpage?: string; address?: string; duration: number};
 export type RenderProps = {

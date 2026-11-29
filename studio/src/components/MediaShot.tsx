@@ -49,6 +49,12 @@ export const MediaShot: React.FC<{item: MediaItem; card?: boolean; light?: boole
     const k = Math.max(c.width / w, c.height / h);
     ctx.drawImage(f, (c.width - w * k) / 2, (c.height - h * k) / 2, w * k, h * k);
   }, []);
+  // opt-in cover-fit: fill the frame, the crop window centred on item.focus; the push-in zooms toward that point
+  const cover = item.fit === 'cover';
+  const [fx, fy] = item.focus ?? [0.5, 0.5];
+  const win = (f: number, v: number) => (v >= 1 ? 50 : (Math.min(1 - v, Math.max(0, f - v / 2)) / (1 - v)) * 100); // object-position % that centres a window of fraction v on f
+  const ar = item.aspect ?? width / height, vis = ar > width / height ? [width / height / ar, 1] : [1, ar / (width / height)];
+  const coverStyle: React.CSSProperties = cover ? {objectPosition: `${win(fx, vis[0])}% ${win(fy, vis[1])}%`, transformOrigin: `${fx * 100}% ${fy * 100}%`} : {};
   const layer = (fit: 'contain' | 'cover', style: React.CSSProperties, onVideoFrame?: OnVideoFrame) =>
     item.type === 'image'
       ? <Img src={src} style={{...full, objectFit: fit, ...style}} />
@@ -62,7 +68,7 @@ export const MediaShot: React.FC<{item: MediaItem; card?: boolean; light?: boole
   const picture = (
     <>
       <AbsoluteFill style={g.split > 0 ? {filter: `url(#${fid})`, transform: `translate(${g.dx}px, ${g.dy}px)`} : undefined}>
-        {layer('contain', {transform: effectTransform(item.effect, p), filter: gradeCss || undefined}, env.isRendering && !card ? drawBg : undefined)}
+        {layer(cover ? 'cover' : 'contain', {...coverStyle, transform: effectTransform(item.effect, p), filter: gradeCss || undefined}, env.isRendering && !card && !cover ? drawBg : undefined)}
       </AbsoluteFill>
       {g.split > 0 && (
         // R shifted +split, G+B shifted -split, summed: split 0 would equal the original picture
@@ -116,7 +122,7 @@ export const MediaShot: React.FC<{item: MediaItem; card?: boolean; light?: boole
   }
   return (
     <AbsoluteFill>
-      <AbsoluteFill style={{filter: 'blur(40px) brightness(0.7)', transform: 'scale(1.2)'}}>{bg}</AbsoluteFill>
+      {!cover && <AbsoluteFill style={{filter: 'blur(40px) brightness(0.7)', transform: 'scale(1.2)'}}>{bg}</AbsoluteFill>}
       {picture}
     </AbsoluteFill>
   );

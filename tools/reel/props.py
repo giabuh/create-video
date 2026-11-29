@@ -25,6 +25,7 @@ def _media(items: list[dict], scene_dur: float, sizes: dict | None = None) -> li
             "duration": round(d, 3),
             "effect": m.get("effect", "none"),
             **({"frame": m["frame"]} if "frame" in m else {}),
+            **({"fit": m["fit"], "focus": [float(x) for x in m.get("focus", (0.5, 0.5))]} if m.get("fit") == "cover" else {}),  # opt-in cover-fit; focus = (x, y) in 0..1
             **({"aspect": round(sizes[m["src"]][0] / sizes[m["src"]][1], 4)} if (sizes or {}).get(m["src"], (0, 0))[1] else {}),
         })
         t += d
@@ -266,7 +267,7 @@ def build_render_props(storyboard: dict, settings: dict, brand: dict, audio: dic
         "brand": {"name": brand.get("name", ""),
                   "logo": f"brands/{settings['brand']}/{brand['logo']}" if brand.get("logo") else None,
                   "colors": brand["colors"]},
-        "captions": {**{k: cap[k] for k in ("font", "size", "color", "highlightColor")}, "box": bool(cap.get("box"))},
+        "captions": {**{k: cap[k] for k in ("font", "size", "color", "highlightColor")}, "box": bool(cap.get("box")), **({"hide": True} if cap.get("hide") else {})},
         "look": settings.get("look") or {"grain": 0, "scanlines": 0, "logo": False},
         "music": None if music is None else {"src": f"music/{music['file']}", "volume": music["volume"],
                                              "duckTo": music["duckTo"], "fadeOut": music["fadeOut"], "drops": sorted(drops)},
