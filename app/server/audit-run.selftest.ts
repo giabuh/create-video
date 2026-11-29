@@ -105,7 +105,35 @@ try {
   assert.equal(creditBlk.creditFor, '_smoke.jpg');
   assert.ok(creditBlk.text.startsWith('Ảnh:'), `credit text should start with Ảnh:, got ${creditBlk.text}`);
 
-  console.log('audit-run.selftest: PASS');
+  console.log('audit-run.selftest: audit-fixture PASS');
 } finally {
   rmSync(measurePath, {force: true});
+}
+
+// Second fixture: template "free" with two-line caption on the platform safe bottom
+const freeDir = path.join(root, 'studio/fixtures/audit-fixture-free');
+const freeMeasurePath = path.join(freeDir, 'audit-measure.json');
+try {
+  execFileSync('node', [path.join(root, 'app/server/audit-run.ts'), freeDir, '--step', '6'], {
+    cwd: root,
+    stdio: 'inherit',
+  });
+  const freeData = JSON.parse(readFileSync(freeMeasurePath, 'utf8')) as AuditMeasure;
+  const f = freeData.frames.find(x => x.frame === 18)!;
+  assert.ok(f, 'free fixture missing frame 18');
+  const cap = f.blocks.find(b => b.role === 'caption');
+  assert.ok(cap, 'free fixture caption must carry role="caption"');
+  const safeLeft = 1080 * 0.05;
+  const safeRight = 1080 * (1 - 0.14);
+  const safeBottom = 1920 * (1 - 0.22);
+  const bandTop = 1920 * (1 - 0.22 - 0.12);
+  assert.ok(cap.x >= safeLeft - 1, `caption x ${cap.x} < safeLeft ${safeLeft}`);
+  assert.ok(cap.x + cap.w <= safeRight + 1, `caption x+w ${cap.x + cap.w} > safeRight ${safeRight}`);
+  assert.ok(cap.y >= bandTop - 1, `caption y ${cap.y} < bandTop ${bandTop}`);
+  assert.ok(cap.y + cap.h <= safeBottom + 1, `caption bottom ${cap.y + cap.h} > safeBottom ${safeBottom}`);
+  assert.ok(cap.y + cap.h >= bandTop, `caption bottom ${cap.y + cap.h} < bandTop ${bandTop}`);
+
+  console.log('audit-run.selftest: PASS');
+} finally {
+  rmSync(freeMeasurePath, {force: true});
 }

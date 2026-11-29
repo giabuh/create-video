@@ -32,7 +32,7 @@ export const Captions: React.FC<{chunks: CaptionChunk[]; highlight: string[]; st
   return (
     // paddingBottom keeps captions above the Reels/TikTok bottom UI (380px on a 1920-tall frame)
     <AbsoluteFill style={{justifyContent: 'flex-end', alignItems: 'center', paddingBottom: height * 0.2}}>
-      <div style={{
+      <div data-audit-role="caption" style={{
         fontFamily, fontWeight: 800, fontSize: size, color: style.color,
         textAlign: 'center', maxWidth: '86%', textWrap: 'balance', lineHeight: boxed ? 1.65 : 1.15, transform: `scale(${0.85 + 0.15 * pop})`,
         ...(boxed ? {} : {textShadow: '0 4px 18px rgba(0,0,0,.85), 0 0 4px rgba(0,0,0,.9)'}),

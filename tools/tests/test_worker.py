@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def proj(tmp_path, monkeypatch):
     """A throwaway repo root with config, brand, a template dir and one project."""
     root = tmp_path
-    (root / "studio/src/templates/fast-cut").mkdir(parents=True)
+    (root / "studio/src/templates/free").mkdir(parents=True)
     (root / "brands/demo").mkdir(parents=True)
     (root / "voices").mkdir()
     (root / "voices/phuong-short.wav").write_bytes(b"ref")
@@ -28,7 +28,7 @@ def proj(tmp_path, monkeypatch):
     sb = {"scenes": [
         {"id": "s1", "say": "Xin chào các bạn", "caption": "Xin chào", "media": [{"src": "a.jpg"}]},
         {"id": "s2", "duration": 2, "media": [{"src": "a.jpg"}]},
-    ], "cta": {"title": "Đăng ký"}}
+    ]}
     (p / "storyboard.json").write_text(json.dumps(sb, ensure_ascii=False), encoding="utf-8")
     monkeypatch.setattr(pipeline, "ROOT", root)
     monkeypatch.setattr(pipeline, "probe_duration", lambda path: 1.5)

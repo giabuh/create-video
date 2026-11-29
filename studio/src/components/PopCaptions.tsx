@@ -28,7 +28,7 @@ export const PopCaptions: React.FC<{chunks: CaptionChunk[]; highlight: string[];
   const size = loaded ? fitFontSize({text: c.text, maxSize: 82, width: width * 0.84, height: 82 * 1.3 * 2 + 1, weight: 800, lineHeight: 1.3}) : 72;
   return (
     <AbsoluteFill style={{justifyContent: 'flex-end', alignItems: 'center', paddingBottom: height * 0.27}}>
-      <div style={{fontFamily, fontWeight: 800, fontSize: size, lineHeight: 1.3, textAlign: 'center', maxWidth: '88%', textWrap: 'balance', opacity: Math.min(1, chunkIn * 3), transform: `translateY(${(1 - chunkIn) * 30}px)`}}>
+      <div data-audit-role="caption" style={{fontFamily, fontWeight: 800, fontSize: size, lineHeight: 1.3, textAlign: 'center', maxWidth: '88%', textWrap: 'balance', opacity: Math.min(1, chunkIn * 3), transform: `translateY(${(1 - chunkIn) * 30}px)`}}>
         {units.map((u, i) => {
           const hit = spring({frame: Math.round((t - starts[i]) * fps), fps, config: {damping: 9, stiffness: 220}});
           const on = i === active;

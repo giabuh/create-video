@@ -1,7 +1,7 @@
 {
   "defaults": {
     "voice": "phuong",
-    "template": "fast-cut",
+    "template": "free",
     "brand": "demo"
   },
   "tts": {
@@ -83,6 +83,11 @@
     "remote": "video-syn:create-video"
   },
   "templates": {
+    "free": {
+      "captions": {
+        "size": 54
+      }
+    },
     "story": {
       "captions": {
         "font": "serif"

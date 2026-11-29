@@ -74,7 +74,7 @@ export const StoryCaptions: React.FC<{
   return (
     <AbsoluteFill>
       {footage && <AbsoluteFill style={{background: `radial-gradient(ellipse 80% 32% at 50% ${mid}%, rgba(0,0,0,.55), rgba(0,0,0,0) 100%)`}} />}
-      <div style={{position: 'absolute', left: '8%', right: '15%', top: `${slot.top * 100}%`, height: `${(slot.bottom - slot.top) * 100}%`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+      <div data-audit-role="caption" style={{position: 'absolute', left: '8%', right: '15%', top: `${slot.top * 100}%`, height: `${(slot.bottom - slot.top) * 100}%`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
         color, textAlign: 'center', ...(footage ? {textShadow: '0 4px 24px rgba(0,0,0,.85)'} : {})}}>
         {units.length > 0 && <div style={{...face, fontSize: fit.size, lineHeight: LH, textWrap: 'balance'}}>
           {units.map((u, i) => {

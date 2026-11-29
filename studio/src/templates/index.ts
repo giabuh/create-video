@@ -7,8 +7,9 @@ import {SplitCompare} from './split-compare/SplitCompare';
 import {Max} from './max/Max';
 import {Story} from './story/Story';
 import {Explainer} from './explainer/Explainer';
+import {Free} from './free/Free';
 import {Testimonial} from './testimonial/Testimonial';
 
 export const TEMPLATES: Record<string, React.FC<RenderProps>> = {
-  'fast-cut': FastCut, testimonial: Testimonial, 'split-compare': SplitCompare, slideshow: Slideshow, story: Story, max: Max, explainer: Explainer,
+  'fast-cut': FastCut, free: Free, testimonial: Testimonial, 'split-compare': SplitCompare, slideshow: Slideshow, story: Story, max: Max, explainer: Explainer,
 };

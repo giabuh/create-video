@@ -1,0 +1,50 @@
+{
+  "template": "free",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "platform": "tiktok",
+  "safe": {"top": 0.1, "bottom": 0.22, "left": 0.05, "right": 0.14},
+  "captionBand": 0.12,
+  "brand": {
+    "name": "Audit Fixture Free",
+    "logo": null,
+    "colors": {
+      "primary": "#1E3A8A",
+      "accent": "#FFD400",
+      "text": "#FFFFFF",
+      "background": "#0B1530"
+    }
+  },
+  "captions": {
+    "font": "Be Vietnam Pro",
+    "size": 56,
+    "color": "#FFFFFF",
+    "highlightColor": "#FFD400",
+    "box": true
+  },
+  "music": null,
+  "cta": null,
+  "transitionSeconds": 0,
+  "totalSeconds": 2,
+  "scenes": [
+    {
+      "id": "s1",
+      "start": 0,
+      "duration": 2,
+      "voice": null,
+      "captions": [
+        {
+          "text": "Học quảng cáo Facebook thực chiến cầm tay chỉ việc ngay tại lớp",
+          "start": 0,
+          "end": 2
+        }
+      ],
+      "highlight": ["Facebook"],
+      "overlay": null,
+      "media": [],
+      "motion": [],
+      "transition": "cut"
+    }
+  ]
+}
