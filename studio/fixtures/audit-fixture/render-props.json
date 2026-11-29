@@ -3,6 +3,19 @@
   "fps": 30,
   "width": 1080,
   "height": 1920,
+  "platform": "tiktok",
+  "safe": {"top": 0.1, "bottom": 0.22, "left": 0.05, "right": 0.14},
+  "captionBand": 0.12,
+  "mediaMeta": {
+    "_smoke.jpg": {
+      "type": "image",
+      "width": 1080,
+      "height": 1920,
+      "author": "Fixture Author",
+      "license": "CC BY 4.0",
+      "sourceUrl": "https://example.org/smoke.jpg"
+    }
+  },
   "brand": {
     "name": "Audit Fixture",
     "logo": null,
@@ -23,7 +36,7 @@
   "music": null,
   "cta": null,
   "transitionSeconds": 0,
-  "totalSeconds": 6,
+  "totalSeconds": 9,
   "scenes": [
     {
       "id": "overflow",
@@ -183,6 +196,93 @@
         {
           "component": "audit-fixture/Cases",
           "props": {"case": "edge"},
+          "start": 0,
+          "duration": 1,
+          "position": "full",
+          "box": null,
+          "backdrop": "none",
+          "scale": 1,
+          "rotate": 0,
+          "opacity": 1,
+          "enter": {"type": "none", "duration": 0},
+          "exit": {"type": "none", "duration": 0},
+          "keyframes": [],
+          "colors": null
+        }
+      ],
+      "transition": "cut"
+    },
+    {
+      "id": "kit-fit",
+      "start": 6,
+      "duration": 1,
+      "voice": null,
+      "captions": [],
+      "highlight": [],
+      "overlay": null,
+      "media": [],
+      "motion": [
+        {
+          "component": "audit-fixture/KitCases",
+          "props": {"case": "fit"},
+          "start": 0,
+          "duration": 1,
+          "position": "full",
+          "box": null,
+          "backdrop": "none",
+          "scale": 1,
+          "rotate": 0,
+          "opacity": 1,
+          "enter": {"type": "none", "duration": 0},
+          "exit": {"type": "none", "duration": 0},
+          "keyframes": [],
+          "colors": null
+        }
+      ],
+      "transition": "cut"
+    },
+    {
+      "id": "kit-safe",
+      "start": 7,
+      "duration": 1,
+      "voice": null,
+      "captions": [],
+      "highlight": [],
+      "overlay": null,
+      "media": [],
+      "motion": [
+        {
+          "component": "audit-fixture/KitCases",
+          "props": {"case": "safe"},
+          "start": 0,
+          "duration": 1,
+          "position": "full",
+          "box": null,
+          "backdrop": "none",
+          "scale": 1,
+          "rotate": 0,
+          "opacity": 1,
+          "enter": {"type": "none", "duration": 0},
+          "exit": {"type": "none", "duration": 0},
+          "keyframes": [],
+          "colors": null
+        }
+      ],
+      "transition": "cut"
+    },
+    {
+      "id": "kit-credit",
+      "start": 8,
+      "duration": 1,
+      "voice": null,
+      "captions": [],
+      "highlight": [],
+      "overlay": null,
+      "media": [],
+      "motion": [
+        {
+          "component": "audit-fixture/KitCases",
+          "props": {"case": "credit"},
           "start": 0,
           "duration": 1,
           "position": "full",

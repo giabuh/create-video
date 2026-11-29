@@ -36,7 +36,7 @@ try {
   assert.equal(data.step, 6);
 
   const byFrame = new Map<number, AuditFrame>(data.frames.map(f => [f.frame, f]));
-  for (let f = 0; f < 180; f += 6) {
+  for (let f = 0; f < 270; f += 6) {
     assert.ok(byFrame.has(f), `missing sampled frame ${f}`);
   }
 
@@ -77,6 +77,33 @@ try {
   assert.equal(edgeFrame.blocks.length, 1);
   const rightEdge = edgeFrame.blocks[0].x + edgeFrame.blocks[0].w;
   assert.ok(rightEdge >= 1068 && rightEdge <= 1072, `edge x+w must be in [1068, 1072], got ${rightEdge}`);
+
+  // Scene 6 (frames 180..209): kit fit (60-word sentence in FitText 600x200)
+  const fitFrame = byFrame.get(186)!;
+  assert.equal(fitFrame.blocks.length, 1, 'kit fit scene should have 1 block');
+  assert.equal(fitFrame.blocks[0].clipped, false, 'FitText 60-word block must not be clipped');
+  assert.ok(fitFrame.blocks[0].fontSize >= 28, `FitText fontSize must be >= 28, got ${fitFrame.blocks[0].fontSize}`);
+
+  // Scene 7 (frames 210..239): kit safe (FitText filling <Content>)
+  const safeFrame = byFrame.get(216)!;
+  assert.equal(safeFrame.blocks.length, 1, 'kit safe scene should have 1 block');
+  const sb = safeFrame.blocks[0];
+  const safeLeft = 1080 * 0.05;
+  const safeRight = 1080 * (1 - 0.14);
+  const safeTop = 1920 * 0.1;
+  const contentBottom = 1920 * (1 - 0.22 - 0.12);
+  assert.ok(sb.x >= safeLeft - 1, `safe x ${sb.x} < ${safeLeft}`);
+  assert.ok(sb.y >= safeTop - 1, `safe y ${sb.y} < ${safeTop}`);
+  assert.ok(sb.x + sb.w <= safeRight + 1, `safe x+w ${sb.x + sb.w} > ${safeRight}`);
+  assert.ok(sb.y + sb.h <= contentBottom + 1, `safe y+h ${sb.y + sb.h} > ${contentBottom}`);
+
+  // Scene 8 (frames 240..269): kit credit (Footage with sourceUrl in mediaMeta)
+  const creditFrame = byFrame.get(246)!;
+  assert.ok(creditFrame.media.some(m => m.src === '_smoke.jpg'), 'Footage must emit media with src=_smoke.jpg');
+  const creditBlk = creditFrame.blocks.find(b => b.role === 'credit');
+  assert.ok(creditBlk, 'Footage with sourceUrl must render a credit block');
+  assert.equal(creditBlk.creditFor, '_smoke.jpg');
+  assert.ok(creditBlk.text.startsWith('Ảnh:'), `credit text should start with Ảnh:, got ${creditBlk.text}`);
 
   console.log('audit-run.selftest: PASS');
 } finally {
