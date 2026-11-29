@@ -1,0 +1,101 @@
+import {existsSync} from 'node:fs';
+import {readFile, writeFile} from 'node:fs/promises';
+import path from 'node:path';
+import {renderFrames, selectComposition} from '@remotion/renderer';
+import {CHROMIUM_OPTIONS, getServeUrl} from './render.ts';
+
+const PREFIX = '__AUDIT__';
+
+type AuditFrame = {frame: number; blocks: unknown[]; media: unknown[]};
+
+function fail(msg: string): never {
+  console.error(msg);
+  process.exit(2);
+}
+
+function parseArgs(argv: string[]): {projectDir: string; step: number} {
+  let projectDir: string | null = null;
+  let step = 6;
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--step') {
+      const next = argv[++i];
+      if (!next || !/^\d+$/.test(next) || Number(next) < 1) fail(`invalid --step: ${next ?? ''}`);
+      step = Number(next);
+    } else if (a.startsWith('--step=')) {
+      const val = a.slice('--step='.length);
+      if (!/^\d+$/.test(val) || Number(val) < 1) fail(`invalid --step: ${val}`);
+      step = Number(val);
+    } else if (a.startsWith('-')) {
+      fail(`unknown option: ${a}`);
+    } else if (projectDir === null) {
+      projectDir = a;
+    } else {
+      fail(`unexpected argument: ${a}`);
+    }
+  }
+  if (!projectDir) fail('usage: node app/server/audit-run.ts <projectDir> [--step 6]');
+  return {projectDir: path.resolve(projectDir), step};
+}
+
+async function main() {
+  const {projectDir, step} = parseArgs(process.argv.slice(2));
+  const propsPath = path.join(projectDir, 'render-props.json');
+  if (!existsSync(propsPath)) fail(`render-props.json missing in ${projectDir}: run tools/prepare.py again`);
+
+  const raw = JSON.parse(await readFile(propsPath, 'utf8')) as Record<string, unknown>;
+  const inputProps = {...raw, audit: true};
+
+  const t0 = performance.now();
+  const serveUrl = await getServeUrl();
+  const composition = await selectComposition({
+    serveUrl,
+    id: 'Reel',
+    inputProps,
+    chromiumOptions: CHROMIUM_OPTIONS,
+  });
+
+  const byFrame = new Map<number, AuditFrame>();
+  await renderFrames({
+    composition,
+    serveUrl,
+    inputProps,
+    outputDir: null,
+    everyNthFrame: step,
+    muted: true,
+    chromiumOptions: CHROMIUM_OPTIONS,
+    onStart: () => {},
+    onFrameUpdate: () => {},
+    onFrameBuffer: () => {},
+    onBrowserLog: (log) => {
+      if (log.text.startsWith(PREFIX)) {
+        const frame = JSON.parse(log.text.slice(PREFIX.length)) as AuditFrame;
+        byFrame.set(frame.frame, frame);
+      }
+    },
+  });
+
+  const expected: number[] = [];
+  for (let f = 0; f < composition.durationInFrames; f += step) expected.push(f);
+  const missing = expected.filter(f => !byFrame.has(f));
+  if (missing.length > 0) {
+    fail(`audit probe missing ${missing.length}/${expected.length} sampled frames (first: ${missing.slice(0, 5).join(', ')})`);
+  }
+
+  const frames = expected.map(f => byFrame.get(f)!);
+  const out = {
+    fps: composition.fps,
+    width: composition.width,
+    height: composition.height,
+    step,
+    frames,
+  };
+  await writeFile(path.join(projectDir, 'audit-measure.json'), JSON.stringify(out, null, 2) + '\n');
+  const elapsed = ((performance.now() - t0) / 1000).toFixed(2);
+  console.log(`${elapsed}s (${frames.length} frames, step ${step})`);
+}
+
+main().catch((e: unknown) => {
+  const msg = e instanceof Error ? e.message : String(e);
+  fail(`audit runner failed: ${msg}`);
+});

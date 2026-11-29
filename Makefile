@@ -1,4 +1,4 @@
-.PHONY: app dev stop restart test push pull sync
+.PHONY: app dev stop restart test audit-selftest push pull sync
 
 # App (http://127.0.0.1:5317), production build: smooth preview; studio/src edits rebuild (~2 s) and offer a reload.
 app:
@@ -20,6 +20,9 @@ test:
 	uv run --with pytest python -m pytest tools/tests -q
 	cd studio && npx tsc --noEmit
 	cd app && npm test && npx tsc --noEmit
+
+audit-selftest:
+	node app/server/audit-run.selftest.ts
 
 # Google Drive media sync (tools/sync.sh). Preview first with: make push ARGS=--dry-run
 push:

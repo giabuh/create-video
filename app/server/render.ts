@@ -39,14 +39,16 @@ async function bundleKey(): Promise<string> {
   return `${files.length}:${max}`;
 }
 
-function getServeUrl(ctx: JobCtx): Promise<string> {
+export const CHROMIUM_OPTIONS = {gl: 'vulkan'} as const;
+
+export function getServeUrl(onProgress?: (pct: number) => void): Promise<string> {
   const run = async () => {
     const key = await bundleKey();
     if (cached?.key === key) return cached.serveUrl;
     const studio = path.join(repoRoot(), 'studio');
     const serveUrl = await bundle({
       entryPoint: path.join(studio, 'src/index.ts'), publicDir: path.join(studio, 'public'), onSymlinkDetected: () => {},
-      onProgress: p => ctx.progress(0.15 + 0.1 * p / 100, 'Đóng gói'),
+      onProgress: p => onProgress?.(p),
     });
     const old = cached?.serveUrl;
     cached = {key, serveUrl};
@@ -84,7 +86,7 @@ export async function renderVersion(slug: string, ctx: JobCtx, worker: VoiceWork
       await writeFile(snapshot, sbBytes);
       return {props, name};
     });
-    const serveUrl = await getServeUrl(ctx);
+    const serveUrl = await getServeUrl(p => ctx.progress(0.15 + 0.1 * p / 100, 'Đóng gói'));
     ctx.signal.throwIfAborted();
     const {cancelSignal, cancel} = makeCancelSignal();
     ctx.signal.addEventListener('abort', cancel, {once: true});
@@ -92,7 +94,7 @@ export async function renderVersion(slug: string, ctx: JobCtx, worker: VoiceWork
     const inputProps = props as unknown as Record<string, unknown>;
     const onBrowserDownload = () => { ctx.progress(null, 'Đang tải trình duyệt render'); return {version: null, onProgress: () => {}}; };
     // GPU (Vulkan) raster: ~4x faster than the default CPU SwiftShader on the full-frame blurs, same pixels (PSNR >36dB)
-    const chromiumOptions = {gl: 'vulkan'} as const;
+    const chromiumOptions = CHROMIUM_OPTIONS;
     const composition = await selectComposition({serveUrl, id: 'Reel', inputProps, onBrowserDownload, chromiumOptions});
     tmp = safeJoin('projects', slug, `${name}.tmp.mp4`);
     const opts: Chunkable = {composition, serveUrl, codec: 'h264', inputProps, onBrowserDownload, cancelSignal, chromiumOptions, ...ENCODE};

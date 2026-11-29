@@ -1,0 +1,203 @@
+{
+  "template": "fast-cut",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "brand": {
+    "name": "Audit Fixture",
+    "logo": null,
+    "colors": {
+      "primary": "#1E3A8A",
+      "accent": "#FFD400",
+      "text": "#FFFFFF",
+      "background": "#0B1530"
+    }
+  },
+  "captions": {
+    "font": "Be Vietnam Pro",
+    "size": 56,
+    "color": "#FFFFFF",
+    "highlightColor": "#FFD400",
+    "hide": true
+  },
+  "music": null,
+  "cta": null,
+  "transitionSeconds": 0,
+  "totalSeconds": 6,
+  "scenes": [
+    {
+      "id": "overflow",
+      "start": 0,
+      "duration": 1,
+      "voice": null,
+      "captions": [],
+      "highlight": [],
+      "overlay": null,
+      "media": [],
+      "motion": [
+        {
+          "component": "audit-fixture/Cases",
+          "props": {"case": "overflow"},
+          "start": 0,
+          "duration": 1,
+          "position": "full",
+          "box": null,
+          "backdrop": "none",
+          "scale": 1,
+          "rotate": 0,
+          "opacity": 1,
+          "enter": {"type": "none", "duration": 0},
+          "exit": {"type": "none", "duration": 0},
+          "keyframes": [],
+          "colors": null
+        }
+      ],
+      "transition": "cut"
+    },
+    {
+      "id": "words",
+      "start": 1,
+      "duration": 1,
+      "voice": null,
+      "captions": [],
+      "highlight": [],
+      "overlay": null,
+      "media": [],
+      "motion": [
+        {
+          "component": "audit-fixture/Cases",
+          "props": {"case": "words"},
+          "start": 0,
+          "duration": 1,
+          "position": "full",
+          "box": null,
+          "backdrop": "none",
+          "scale": 1,
+          "rotate": 0,
+          "opacity": 1,
+          "enter": {"type": "none", "duration": 0},
+          "exit": {"type": "none", "duration": 0},
+          "keyframes": [],
+          "colors": null
+        }
+      ],
+      "transition": "cut"
+    },
+    {
+      "id": "faded",
+      "start": 2,
+      "duration": 1,
+      "voice": null,
+      "captions": [],
+      "highlight": [],
+      "overlay": null,
+      "media": [],
+      "motion": [
+        {
+          "component": "audit-fixture/Cases",
+          "props": {"case": "faded"},
+          "start": 0,
+          "duration": 1,
+          "position": "full",
+          "box": null,
+          "backdrop": "none",
+          "scale": 1,
+          "rotate": 0,
+          "opacity": 1,
+          "enter": {"type": "none", "duration": 0},
+          "exit": {"type": "none", "duration": 0},
+          "keyframes": [],
+          "colors": null
+        }
+      ],
+      "transition": "cut"
+    },
+    {
+      "id": "small",
+      "start": 3,
+      "duration": 1,
+      "voice": null,
+      "captions": [],
+      "highlight": [],
+      "overlay": null,
+      "media": [],
+      "motion": [
+        {
+          "component": "audit-fixture/Cases",
+          "props": {"case": "small"},
+          "start": 0,
+          "duration": 1,
+          "position": "full",
+          "box": null,
+          "backdrop": "none",
+          "scale": 1,
+          "rotate": 0,
+          "opacity": 1,
+          "enter": {"type": "none", "duration": 0},
+          "exit": {"type": "none", "duration": 0},
+          "keyframes": [],
+          "colors": null
+        }
+      ],
+      "transition": "cut"
+    },
+    {
+      "id": "roles",
+      "start": 4,
+      "duration": 1,
+      "voice": null,
+      "captions": [],
+      "highlight": [],
+      "overlay": null,
+      "media": [],
+      "motion": [
+        {
+          "component": "audit-fixture/Cases",
+          "props": {"case": "roles"},
+          "start": 0,
+          "duration": 1,
+          "position": "full",
+          "box": null,
+          "backdrop": "none",
+          "scale": 1,
+          "rotate": 0,
+          "opacity": 1,
+          "enter": {"type": "none", "duration": 0},
+          "exit": {"type": "none", "duration": 0},
+          "keyframes": [],
+          "colors": null
+        }
+      ],
+      "transition": "cut"
+    },
+    {
+      "id": "edge",
+      "start": 5,
+      "duration": 1,
+      "voice": null,
+      "captions": [],
+      "highlight": [],
+      "overlay": null,
+      "media": [],
+      "motion": [
+        {
+          "component": "audit-fixture/Cases",
+          "props": {"case": "edge"},
+          "start": 0,
+          "duration": 1,
+          "position": "full",
+          "box": null,
+          "backdrop": "none",
+          "scale": 1,
+          "rotate": 0,
+          "opacity": 1,
+          "enter": {"type": "none", "duration": 0},
+          "exit": {"type": "none", "duration": 0},
+          "keyframes": [],
+          "colors": null
+        }
+      ],
+      "transition": "cut"
+    }
+  ]
+}
