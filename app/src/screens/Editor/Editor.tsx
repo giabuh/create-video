@@ -2,6 +2,7 @@ import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {MessageSquare} from 'lucide-react';
 import {useParams} from 'react-router';
 import {useProject} from '../../api/hooks.ts';
+import {useChatBusy} from '../../api/chat.ts';
 import {ErrorState, Skeleton} from '../../ui/index.ts';
 import {EditorProvider, useEditor} from './EditorContext.tsx';
 import {ChatBody} from '../../shell/ChatBody.tsx';
@@ -16,16 +17,21 @@ const CHAT_MIN = 318;
 const PREVIEW_MIN = 320;
 
 function useEditorKeys(): void {
-  const {playerRef} = useEditor();
+  const {playerRef, undo, redo} = useEditor();
+  const busy = useChatBusy() !== null;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target instanceof Element ? e.target : null;
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.defaultPrevented && !t?.closest('input,textarea,[contenteditable]')) {
+        const k = e.key.toLowerCase();
+        if (k === 'z' || k === 'y') { e.preventDefault(); if (!busy) (k === 'y' || e.shiftKey ? redo : undo)(); return; }
+      }
       if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
       if (e.key === ' ' && !t?.closest(OWN_SPACE)) { e.preventDefault(); playerRef.current?.toggle(); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [playerRef]);
+  }, [playerRef, undo, redo, busy]);
 }
 
 function EditorBody(): React.JSX.Element {
