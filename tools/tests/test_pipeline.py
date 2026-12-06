@@ -217,3 +217,27 @@ def test_word_timings_follow_the_pronounced_audio_but_keep_say_words(proj, monke
     ws = json.loads(f.read_text(encoding="utf-8"))["words"]
     assert [w["w"] for w in ws] == ["Nhắn", "Zalo", "nhé"]
     assert (ws[1]["start"], ws[1]["end"]) == (0.1, 0.3) and ws[2]["start"] == 0.3  # Zalo spans "da lô"; nhé is not shifted
+
+
+def test_synthesis_error_on_retry_keeps_best_earlier_take(proj, monkeypatch):
+    seeds = []
+    fake_raw(proj, monkeypatch, seeds)
+    ok_synth = pipeline.synth_raw
+
+    def flaky(model, say, ref, tts, raw, seed=None):
+        if len(seeds) == 1:
+            raise RuntimeError("gpu hiccup")
+        ok_synth(model, say, ref, tts, raw, seed)
+    monkeypatch.setattr(pipeline, "synth_raw", flaky)
+    _asr(monkeypatch, ["blah"])
+    res = pipeline.prepare(proj, get_model=lambda: "model", synth=True)
+    assert res["ok"] and len(res["warnings"]) == 2 and "gpu hiccup" in res["warnings"][1]
+    assert not list((proj / "audio").glob("*.try*"))
+
+
+def test_synthesis_error_on_first_take_still_fails_the_scene(proj, monkeypatch):
+    def boom(*a, **k):
+        raise RuntimeError("no gpu")
+    monkeypatch.setattr(pipeline, "synth_raw", boom)
+    res = pipeline.prepare(proj, get_model=lambda: "model", synth=True)
+    assert not res["ok"] and "no gpu" in res["errors"][0]

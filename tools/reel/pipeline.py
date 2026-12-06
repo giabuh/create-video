@@ -103,10 +103,19 @@ def _make_take(get_model, cfg, sc, spoken, ref, tts, seed, raw: Path, out: Path)
 
 
 def _take_loop(model, check, asr_ok, best, cfg, sc, spoken, ref, tts, seed, raw, out, meta):
+    retry_err = None
     for n in range(MAX_TAKES if check else 1):
         traw, tproc = (raw.with_name(f"{raw.stem}.try{n}.tmp.wav"), out.with_name(f"{out.stem}.try{n}.tmp.wav"))
-        synth_raw(model, spoken, ref, tts, traw, seed + n)
-        postprocess(traw, tproc, tts)
+        try:
+            synth_raw(model, spoken, ref, tts, traw, seed + n)
+            postprocess(traw, tproc, tts)
+        except Exception as e:
+            traw.unlink(missing_ok=True)
+            tproc.unlink(missing_ok=True)
+            if best is None:
+                raise
+            retry_err = e  # a later take failed: keep the best earlier one
+            break
         dur, asr = probe_duration(tproc), None
         if asr_ok:
             try:
@@ -125,6 +134,8 @@ def _take_loop(model, check, asr_ok, best, cfg, sc, spoken, ref, tts, seed, raw,
             break
     ok, sim, n, dur, asr, traw, tproc = best
     warns = [] if ok else [f"{sc['id']}: giọng đọc có thể sai, đã thử {MAX_TAKES} lần"]
+    if retry_err:
+        warns.append(f"{sc['id']}: lần thử lại bị lỗi ({retry_err}), giữ bản tốt nhất trước đó")
     os.replace(traw, raw)
     os.replace(tproc, out)
     if asr:  # word timings come for free with the verification

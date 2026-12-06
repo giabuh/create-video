@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import type {Job} from '../../shared/types.ts';
-import {isLive, keysForPath, mergeJobs} from './events.ts';
+import {isLive, keysForPath, mergeJobs, voiceToast} from './events.ts';
 
 const job = (id: string, state: Job['state']): Job => ({id, kind: 'render', lane: 'render', project: null, label: id, ref: null, state, progress: null, step: '', startedAt: 1, endedAt: null, etaSeconds: null, log: [], result: null, error: null, cancellable: true});
 
@@ -26,5 +26,13 @@ describe('keysForPath', () => {
 describe('isLive', () => {
   it('is queued or running only', () => {
     expect((['queued', 'running', 'done', 'failed', 'cancelled'] as const).map((s) => isLive(job('a', s)))).toEqual([true, true, false, false, false]);
+  });
+});
+
+describe('voiceToast', () => {
+  it('lists per-scene TTS warnings, plain success without them', () => {
+    expect(voiceToast({warnings: ['s1: giọng đọc có thể sai, đã thử 3 lần']})).toMatchObject({description: 's1: giọng đọc có thể sai, đã thử 3 lần'});
+    expect(voiceToast({warnings: []})).toEqual({title: 'Đã tạo giọng', tone: 'success'});
+    expect(voiceToast({})).toEqual({title: 'Đã tạo giọng', tone: 'success'});
   });
 });

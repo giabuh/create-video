@@ -5,6 +5,7 @@ import type {SaveState} from '../../api/autosave.ts';
 import {api} from '../../api/client.ts';
 import {useAutosave} from '../../api/autosave.ts';
 import {usePreview} from '../../api/hooks.ts';
+import {useChatBusy} from '../../api/chat.ts';
 import {useDoneJobIds} from '../../api/events.ts';
 import {toastConflict} from '../../api/saveError.ts';
 import {toast} from '../../ui/index.ts';
@@ -38,11 +39,15 @@ export function EditorProvider({slug, detail, children}: {slug: string; detail: 
   const playerRef = useRef<PlayerRef | null>(null);
   const seq = useRef(0);
   const {mutateAsync} = usePreview(slug);
-  const hist = useRef(createHistory()).current;
+  const busy = useChatBusy() !== null;
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
+  const hist = useRef(createHistory()).current; // the provider is keyed by slug in Editor.tsx, so history never crosses projects
   const sbRef = useRef(storyboard); // latest storyboard, readable synchronously
   const apply = useCallback((sb: Storyboard) => { sbRef.current = sb; setStoryboard(sb); }, []);
   // every local change is a history step; a burst on one field of one scene is a single step
   const update = useCallback((fn: (sb: Storyboard) => Storyboard) => {
+    if (busyRef.current) { toast({title: 'AI đang sửa…', description: 'Chờ AI xong rồi hãy chỉnh.'}); return; }
     const before = sbRef.current, after = fn(before);
     if (after === before) return;
     hist.push(before, editKey(before, after));
@@ -78,7 +83,11 @@ export function EditorProvider({slug, detail, children}: {slug: string; detail: 
     hist.push(before); // the external (AI) change is one undo step
     apply(after); setBaseMtime(detail.storyboard.mtime); runPreview();
     const summary = summarizeChange(before, after);
-    if (summary) toast({title: summary, action: {label: 'Hoàn tác', onClick: undo}});
+    // undo only while the AI's storyboard is still the current one; later edits must not be reverted by this button
+    if (summary) toast({title: summary, action: {label: 'Hoàn tác', onClick: () => {
+      if (sbRef.current === after) undo();
+      else toast({title: 'Đã có chỉnh sửa sau thay đổi của AI — dùng Ctrl+Z để quay lại từng bước'});
+    }}});
   }, [detail.storyboard, baseMtime, save.dirty, save.state, runPreview, hist, apply, undo]);
 
   // never prepared yet: build the first preview

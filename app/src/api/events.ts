@@ -90,6 +90,11 @@ export function mergeJobs(local: Map<string, Job>, snapshot: Job[]): {next: Map<
   }
   return {next, finished};
 }
+/** Per-scene TTS warnings (pipeline `warnings`) ride in the voice job's result; show them with the success toast. */
+export function voiceToast(r: Record<string, unknown>): {title: string; description?: string; tone: 'success'; duration?: number} {
+  const w = Array.isArray(r.warnings) ? r.warnings.filter((x): x is string => typeof x === 'string') : [];
+  return w.length ? {title: 'Đã tạo giọng, nhưng có cảnh cần nghe lại', description: w.join('\n'), tone: 'success', duration: 12000} : {title: 'Đã tạo giọng', tone: 'success'};
+}
 function toastFinished(job: Job, prev: Job | undefined) {
   if (!TERMINAL.has(job.state) || (prev && TERMINAL.has(prev.state))) return;
   const d = driveToast(job);
@@ -104,7 +109,7 @@ function toastFinished(job: Job, prev: Job | undefined) {
     toast({title: 'Render xong', description: version ?? undefined, tone: 'success',
       action: slug ? {label: 'Xem', onClick: () => navigate(`/p/${slug}/renders`)} : undefined,
       download: slug && version ? {label: 'Tải về', href: `/projects/${slug}/${encodeURIComponent(version)}.mp4`} : undefined});
-  } else if (job.kind === 'voice') toast({title: 'Đã tạo giọng', tone: 'success'});
+  } else if (job.kind === 'voice') toast(voiceToast(r));
   else if (job.kind === 'ingest') toast({title: `Đã nhập ${Array.isArray(r.added) ? r.added.length : 0} file`, tone: 'success'});
 }
 
