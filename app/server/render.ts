@@ -65,6 +65,7 @@ export async function renderVersion(slug: string, ctx: JobCtx, worker: VoiceWork
   const sbPath = safeJoin('projects', slug, 'storyboard.json');
   let snapshot: string | null = null, tmp: string | null = null;
   const startedAt = Date.now();
+  let rendering = false; // friendly media errors only apply to Remotion's own select/render calls
   try {
     ctx.signal.throwIfAborted();
     const {props, name} = await withSlugLock(slug, async () => {
@@ -100,6 +101,7 @@ export async function renderVersion(slug: string, ctx: JobCtx, worker: VoiceWork
     // GPU (Vulkan) raster: ~4x faster than the default CPU SwiftShader on the full-frame blurs, same pixels (PSNR >36dB)
     const chromiumOptions = CHROMIUM_OPTIONS;
     const renderStart = Date.now();
+    rendering = true;
     const composition = await selectComposition({serveUrl, id: 'Reel', inputProps, onBrowserDownload, chromiumOptions, timeoutInMilliseconds: TIMEOUT});
     tmp = safeJoin('projects', slug, `${name}.tmp.mp4`);
     const opts: Chunkable = {composition, serveUrl, codec: 'h264', inputProps, onBrowserDownload, cancelSignal, chromiumOptions, timeoutInMilliseconds: TIMEOUT, ...ENCODE};
@@ -109,6 +111,7 @@ export async function renderVersion(slug: string, ctx: JobCtx, worker: VoiceWork
       onProgress: ({progress, renderedFrames, stitchStage}) =>
         ctx.progress(0.25 + 0.75 * progress, stitchStage === 'muxing' ? 'Ghép âm thanh' : `Khung ${renderedFrames}/${composition.durationInFrames}`),
     });
+    rendering = false;
     ctx.signal.throwIfAborted();
     ctx.progress(0.99, 'Giới hạn đỉnh âm thanh');
     const limited = safeJoin('projects', slug, `${name}.lim.mp4`);
@@ -121,7 +124,7 @@ export async function renderVersion(slug: string, ctx: JobCtx, worker: VoiceWork
     return {version: name, file: `projects/${slug}/${name}.mp4`};
   } catch (e) {
     await Promise.all([tmp as string | null, snapshot as string | null].map(f => f && rm(f, {force: true})));
-    throw ctx.signal.aborted ? e : friendlyRenderError(e);
+    throw ctx.signal.aborted || !rendering ? e : friendlyRenderError(e);
   }
 }
 
@@ -131,9 +134,13 @@ const TIMEOUT = 120_000;
 /** Remotion's missing-file errors are English and name the file somewhere in the text: say which file is missing. */
 export function friendlyRenderError(e: unknown): Error {
   const msg = e instanceof Error ? e.message : String(e);
-  const file = /(?:404|not found|no such file|ENOENT|failed to (?:load|fetch)|error loading|could not (?:load|play))/i.test(msg)
+  // only Remotion's browser-side load failures; ffmpeg ("No such file") and voice errors keep their own text
+  const file = /(?:\b404\b|failed to (?:load|fetch)|error loading|could not (?:load|play))/i.test(msg)
     && /([\w@%./-]+\.(?:mp4|mov|webm|mkv|mp3|wav|m4a|aac|jpe?g|png|webp|gif|svg))/i.exec(msg)?.[1];
-  return file ? new Error(`Thiếu file media: ${decodeURIComponent(file)} — kiểm tra thư viện hoặc storyboard rồi Render lại`, {cause: e}) : e instanceof Error ? e : new Error(msg);
+  if (!file) return e instanceof Error ? e : new Error(msg);
+  let name = file;
+  try { name = decodeURIComponent(file); } catch { /* keep the raw token */ }
+  return new Error(`Thiếu file media: ${name} — kiểm tra thư viện hoặc storyboard rồi Render lại\n${msg.split('\n')[0]}`, {cause: e});
 }
 
 type Chunkable = Omit<RenderMediaOptions, 'outputLocation'>;

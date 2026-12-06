@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {chunkRanges, limiterArgs} from './render.ts';
+import {chunkRanges, friendlyRenderError, limiterArgs} from './render.ts';
 
 describe('chunkRanges', () => {
   it('covers every frame exactly once, in order, with no empty chunk', () => {
@@ -22,5 +22,23 @@ describe('limiterArgs', () => {
     expect(a.join(' ')).toMatch(/alimiter=limit=0\.84\d*:level=disabled/); // 10^(-1.5/20) = 0.841
     expect(a.join(' ')).toContain('-c:a aac');
     expect(a.at(-1)).toBe('out.lim.mp4');
+  });
+});
+
+describe('friendlyRenderError', () => {
+  it('names the file for a Remotion media-load failure and keeps the original text', () => {
+    const e = friendlyRenderError(new Error('Error loading image with src http://localhost:3000/public/library/My%20clip.png: 404 Not Found'));
+    expect(e.message).toContain('Thiếu file media: ');
+    expect(e.message).toContain('My clip.png');
+    expect(e.message).toContain('Error loading image');
+  });
+  it('survives a malformed percent escape', () => {
+    expect(friendlyRenderError(new Error('Failed to load 100%.png (404)')).message).toContain('100%.png');
+  });
+  it('leaves ffmpeg, voice and unrelated errors untouched', () => {
+    for (const m of ['reel-v3.tmp.mp4: No such file or directory', 'voice file not found: x.wav', 'bundle failed']) {
+      const orig = new Error(m);
+      expect(friendlyRenderError(orig)).toBe(orig);
+    }
   });
 });
