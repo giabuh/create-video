@@ -1,6 +1,10 @@
 VieNeu-TTS/.venv/
 node_modules/
-library/
+library/*
+!library/media-index.json
+.sync-backup/
+projects/*/audit.json
+projects/*/audit-measure.json
 music/
 sfx/
 voices/tries/
@@ -28,3 +32,4 @@ projects/*/compare/
 .claude/worktrees/
 app/dist/
 .cache/
+/samples/
