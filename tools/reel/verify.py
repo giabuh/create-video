@@ -46,7 +46,8 @@ def read_number(digits: str) -> str:
         g = n // scale % 1000
         if g:
             out += [_read3(g, not first), name]
-            first = False    return " ".join(x for x in out if x)
+            first = False
+    return " ".join(x for x in out if x)
 
 
 def _flat(text: str) -> str:
