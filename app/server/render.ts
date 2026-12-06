@@ -6,6 +6,7 @@ import {promisify} from 'node:util';
 import {bundle} from '@remotion/bundler';
 import {combineChunks, makeCancelSignal, renderMedia, selectComposition, type RenderMediaOptions} from '@remotion/renderer';
 import type {JobCtx} from './jobs.ts';
+import {limiterArgs} from './limiter.ts';
 import {readJson} from './store.ts';
 import {repoRoot, safeJoin} from './paths.ts';
 import {withSlugLock} from './slugLock.ts';
@@ -63,6 +64,7 @@ export function getServeUrl(onProgress?: (pct: number) => void): Promise<string>
 export async function renderVersion(slug: string, ctx: JobCtx, worker: VoiceWorker): Promise<Json> {
   const sbPath = safeJoin('projects', slug, 'storyboard.json');
   let snapshot: string | null = null, tmp: string | null = null;
+  const startedAt = Date.now();
   try {
     ctx.signal.throwIfAborted();
     const {props, name} = await withSlugLock(slug, async () => {
@@ -86,7 +88,9 @@ export async function renderVersion(slug: string, ctx: JobCtx, worker: VoiceWork
       await writeFile(snapshot, sbBytes);
       return {props, name};
     });
+    const bundleStart = Date.now();
     const serveUrl = await getServeUrl(p => ctx.progress(0.15 + 0.1 * p / 100, 'Đóng gói'));
+    const bundleMs = Date.now() - bundleStart;
     ctx.signal.throwIfAborted();
     const {cancelSignal, cancel} = makeCancelSignal();
     ctx.signal.addEventListener('abort', cancel, {once: true});
@@ -95,9 +99,10 @@ export async function renderVersion(slug: string, ctx: JobCtx, worker: VoiceWork
     const onBrowserDownload = () => { ctx.progress(null, 'Đang tải trình duyệt render'); return {version: null, onProgress: () => {}}; };
     // GPU (Vulkan) raster: ~4x faster than the default CPU SwiftShader on the full-frame blurs, same pixels (PSNR >36dB)
     const chromiumOptions = CHROMIUM_OPTIONS;
-    const composition = await selectComposition({serveUrl, id: 'Reel', inputProps, onBrowserDownload, chromiumOptions});
+    const renderStart = Date.now();
+    const composition = await selectComposition({serveUrl, id: 'Reel', inputProps, onBrowserDownload, chromiumOptions, timeoutInMilliseconds: TIMEOUT});
     tmp = safeJoin('projects', slug, `${name}.tmp.mp4`);
-    const opts: Chunkable = {composition, serveUrl, codec: 'h264', inputProps, onBrowserDownload, cancelSignal, chromiumOptions, ...ENCODE};
+    const opts: Chunkable = {composition, serveUrl, codec: 'h264', inputProps, onBrowserDownload, cancelSignal, chromiumOptions, timeoutInMilliseconds: TIMEOUT, ...ENCODE};
     if (CHUNKS > 1 && composition.durationInFrames >= 300 && await vramFreeMiB() >= 3000) await renderChunked(opts, tmp, cancel, ctx);
     else await renderMedia({
       ...opts, outputLocation: tmp,
@@ -112,21 +117,24 @@ export async function renderVersion(slug: string, ctx: JobCtx, worker: VoiceWork
     await rename(limited, tmp);
     await rename(tmp, safeJoin('projects', slug, `${name}.mp4`));
     tmp = null; snapshot = null; // mp4 is final; keep its snapshot even if the meta write fails
-    await recordRender(slug, name);
+    await recordRender(slug, name, {startedAt, endedAt: Date.now(), bundleMs, renderMs: Date.now() - renderStart});
     return {version: name, file: `projects/${slug}/${name}.mp4`};
   } catch (e) {
     await Promise.all([tmp as string | null, snapshot as string | null].map(f => f && rm(f, {force: true})));
-    throw e;
+    throw ctx.signal.aborted ? e : friendlyRenderError(e);
   }
 }
 
-const PEAK_DBFS = -1.5; // platform spec is <= -1 dBTP; alimiter works on sample peaks, so keep 0.5 dB margin
-/** ffmpeg args: video stream copied, audio through a peak limiter (integrated loudness unchanged). */
-export const limiterArgs = (src: string, dst: string): string[] => [
-  '-v', 'error', '-y', '-i', src, '-map', '0', '-c:v', 'copy',
-  '-af', `alimiter=limit=${(10 ** (PEAK_DBFS / 20)).toFixed(3)}:level=disabled:attack=1:release=50`,
-  '-c:a', 'aac', '-b:a', '320k', '-movflags', '+faststart', dst,
-];
+export {limiterArgs};
+
+const TIMEOUT = 120_000;
+/** Remotion's missing-file errors are English and name the file somewhere in the text: say which file is missing. */
+export function friendlyRenderError(e: unknown): Error {
+  const msg = e instanceof Error ? e.message : String(e);
+  const file = /(?:404|not found|no such file|ENOENT|failed to (?:load|fetch)|error loading|could not (?:load|play))/i.test(msg)
+    && /([\w@%./-]+\.(?:mp4|mov|webm|mkv|mp3|wav|m4a|aac|jpe?g|png|webp|gif|svg))/i.exec(msg)?.[1];
+  return file ? new Error(`Thiếu file media: ${decodeURIComponent(file)} — kiểm tra thư viện hoặc storyboard rồi Render lại`, {cause: e}) : e instanceof Error ? e : new Error(msg);
+}
 
 type Chunkable = Omit<RenderMediaOptions, 'outputLocation'>;
 

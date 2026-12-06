@@ -10,8 +10,7 @@ Start a video with `/make-reel` (Codex: read `.claude/skills/make-reel/SKILL.md`
 - Prepare: `VieNeu-TTS/.venv/bin/python tools/prepare.py projects/<slug>`
 - Audit: `python3 tools/audit.py projects/<slug>` (measures rendered DOM, checks layout/facts/credits/footage text, writes `audit.json` and `CREDITS.md`; exit 1 on errors).
 - Still: `cd studio && npx remotion still Reel ../projects/<slug>/preview/<id>.png --frame=<n> --props=../projects/<slug>/render-props.json`
-- Render: `cd studio && npx remotion render Reel ../projects/<slug>/reel-v<N>.mp4 --props=../projects/<slug>/render-props.json`
-  (skips the app's audio peak limiter: renders for the client go through the app, Editor -> Render.)
+- Render: `make render P=projects/<slug>` (next free reel-v<N>, same audio peak limiter as the app; needs render-props.json from Prepare).
 - Preview UI for the user: `cd studio && npx remotion studio`
 - Voice audition: `VieNeu-TTS/.venv/bin/python tools/voice_try.py --voice phuong --text "..." --variants '[{"speed":1.05},{"temperature":0.6}]'`
 - Sync media with Google Drive: `tools/sync.sh push|pull` (rclone remote in config.json `sync.remote`).

@@ -2,7 +2,7 @@ import {readdir, stat} from 'node:fs/promises';
 import {withSlugLock} from './slugLock.ts';
 import {readJsonOr, writeJsonAtomic} from './store.ts';
 import {safeJoin} from './paths.ts';
-import type {ProjectMeta, ProjectStatus, PublishInfo, VersionInfo, Versioned} from '../shared/types.ts';
+import type {ProjectMeta, RenderTiming, ProjectStatus, PublishInfo, VersionInfo, Versioned} from '../shared/types.ts';
 
 const dirOf = (slug: string) => safeJoin('projects', slug);
 const metaFile = (slug: string) => safeJoin('projects', slug, 'project.json');
@@ -55,9 +55,9 @@ export function projectStatus(versions: VersionInfo[], meta: ProjectMeta, render
 
 /** Records a finished render in project.json under the slug lock so it cannot interleave with approve.
  *  Every render is full quality ('final'); 'draft' only survives as a legacy kind on old renders. */
-export const recordRender = (slug: string, name: string): Promise<number> => withSlugLock(slug, async () => {
+export const recordRender = (slug: string, name: string, timing?: RenderTiming): Promise<number> => withSlugLock(slug, async () => {
   const meta = (await readMeta(slug)).data;
-  meta.renders[name] = {kind: 'final', at: new Date().toISOString()};
+  meta.renders[name] = {kind: 'final', at: new Date().toISOString(), ...timing};
   return writeMeta(slug, meta);
 });
 

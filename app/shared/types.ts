@@ -51,7 +51,8 @@ export type VersionInfo = {
   hasSnapshot: boolean; approved: boolean; published: PublishInfo | null;
 };
 export type PublishInfo = {name: string; state: 'uploading' | 'done' | 'failed'; error?: string; at: string};
-export type ProjectMeta = {approved: string | null; renders: Record<string, {kind: 'draft' | 'final'; at: string}>;
+export type RenderTiming = {startedAt: number; endedAt: number; bundleMs: number; renderMs: number}; // epoch ms / durations
+export type ProjectMeta = {approved: string | null; renders: Record<string, {kind: 'draft' | 'final'; at: string} & Partial<RenderTiming>>;
   published?: Record<string, PublishInfo>; deleting?: {uploads: string[]; state: 'uploading' | 'failed'; error?: string}};
 export type VideoSize = {width: number; height: number};
 export type ProjectSummary = {

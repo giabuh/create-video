@@ -1,0 +1,29 @@
+#!/usr/bin/env node
+// CLI render with the same audio peak limiter as the app: node tools/render.mjs projects/<slug>
+import {execFileSync} from 'node:child_process';
+import {existsSync, readdirSync, renameSync, rmSync} from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {limiterArgs} from '../app/server/limiter.ts';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const arg = process.argv[2];
+const dir = arg && path.resolve(root, arg);
+if (!dir || !existsSync(path.join(dir, 'render-props.json'))) {
+  console.error('Dùng: make render P=projects/<slug>  (cần chạy prepare trước để có render-props.json)');
+  process.exit(1);
+}
+const max = Math.max(0, ...readdirSync(dir).flatMap(f => { const m = /^reel-v(\d+)\./.exec(f); return m ? [Number(m[1])] : []; }));
+const name = `reel-v${max + 1}`;
+const tmp = path.join(dir, `${name}.tmp.mp4`), lim = path.join(dir, `${name}.lim.mp4`);
+try {
+  execFileSync('npx', ['remotion', 'render', 'Reel', tmp, `--props=${path.join(dir, 'render-props.json')}`], {cwd: path.join(root, 'studio'), stdio: 'inherit'});
+  execFileSync('ffmpeg', limiterArgs(tmp, lim), {stdio: 'inherit'});
+  renameSync(lim, tmp);
+  renameSync(tmp, path.join(dir, `${name}.mp4`));
+  console.log(`-> ${path.join(arg, name)}.mp4`);
+} catch (e) {
+  rmSync(tmp, {force: true}); rmSync(lim, {force: true});
+  console.error('Render lỗi:', e.message);
+  process.exit(1);
+}

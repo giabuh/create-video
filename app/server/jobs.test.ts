@@ -58,6 +58,20 @@ describe('JobQueue', () => {
     expect(q.get(j.id)).toMatchObject({state: 'failed', error: 'boom', log: ['l1']});
   });
 
+  it('abortAll aborts running and pending jobs', async () => {
+    const q = new JobQueue(new EventBus());
+    let sig!: AbortSignal;
+    const g = gate();
+    const a = q.enqueue(spec({run: async ctx => { sig = ctx.signal; await g.p; }}));
+    const b = q.enqueue(spec({run: async () => {}}));
+    await tick();
+    q.abortAll();
+    expect(sig.aborted).toBe(true);
+    expect(q.get(b.id)!.state).toBe('cancelled');
+    g.open(); await tick();
+    expect(q.get(a.id)!.state).toBe('cancelled');
+  });
+
   it('cancels queued, running cancellable, rejects non-cancellable', async () => {
     const q = new JobQueue(new EventBus());
     const g = gate(); let ran = false; let sig!: AbortSignal;

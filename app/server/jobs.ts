@@ -53,6 +53,15 @@ export class JobQueue {
     return this.#snap(e.job);
   }
 
+  /** Shutdown: drop queued jobs, abort running ones (cancellable or not). */
+  abortAll(): void {
+    for (const lane of this.#lanes.values()) lane.queue = [];
+    for (const e of [...this.#entries]) {
+      if (e.job.state === 'queued') this.#finish(e, 'cancelled');
+      else if (e.job.state === 'running') e.ac.abort();
+    }
+  }
+
   #find(id: string) { return this.#entries.find(e => e.job.id === id); }
   #snap(j: Job): Job { return {...j, log: [...j.log]}; }
   #emit(e: Entry, force: boolean): void {
