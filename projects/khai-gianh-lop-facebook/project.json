@@ -1,4 +1,11 @@
 {
   "approved": "reel-v4",
-  "renders": {}
+  "renders": {},
+  "published": {
+    "reel-v4": {
+      "name": "khai-gianh-lop-facebook-reel-v4.mp4",
+      "state": "done",
+      "at": "2026-12-02T03:49:49.647Z"
+    }
+  }
 }

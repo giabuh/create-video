@@ -1,0 +1,718 @@
+{
+  "template": "free",
+  "brand": "demo",
+  "voice": "phuong",
+  "video": {
+    "width": 1920,
+    "height": 1080
+  },
+  "targetSeconds": 50,
+  "tts": {
+    "speed": 1.05,
+    "pauseAfter": 0.35
+  },
+  "captions": {
+    "size": 46,
+    "maxWords": 7,
+    "box": true
+  },
+  "music": {
+    "file": "Raising Me Higher - Ahjay Stelino.mp3",
+    "volume": 0.18,
+    "duckTo": 0.05,
+    "fadeOut": 1.25
+  },
+  "sfx": {
+    "volume": 0.2,
+    "minGap": 0,
+    "scene": "none",
+    "cut": "none",
+    "media": "none",
+    "cta": "none",
+    "hold": [],
+    "motion": {
+      "default": "none"
+    }
+  },
+  "notes": "Brief: quảng cáo khai giảng lớp Quảng cáo Facebook thực chiến với AI tháng 12. Người xem: người bán chỉ mới biết đăng bài, chưa chạy quảng cáo. Nỗi đau: đăng bài mỗi ngày mà chẳng thấy khách nhắn. Hứa: học trọn quy trình, AI hỗ trợ, làm trên sản phẩm của mình, kèm 1-1. Bằng chứng: lớp học thật + dữ kiện đã xác nhận (facts.md). Hành động: nhắn Zalo 0876 929 145 để được tư vấn chi tiết. Khổ ngang 1920x1080. Kịch bản duyệt: script.md. Signature: bài đăng đi xuyên video (STYLE.md).",
+  "scenes": [
+    {
+      "id": "hook",
+      "say": "Sao Việt khai giảng lớp quảng cáo Phây Búc thực chiến với Ây Ai, tại tháng mười hai này!",
+      "caption": "Sao Việt khai giảng lớp quảng cáo Facebook thực chiến với AI, tại tháng 12 này!",
+      "highlight": [
+        "tháng 12 này"
+      ],
+      "transition": "cut",
+      "pauseAfter": 0.35,
+      "media": [],
+      "motion": [
+        {
+          "component": "khai-gianh-lop-facebook/Hook",
+          "props": {
+            "footage": "video-ngang-hoc-vien-thuc-hanh-word-excel-powerpoint.mp4",
+            "from": 2,
+            "eyebrow": "Sao Việt khai giảng",
+            "title": "Quảng cáo Facebook thực chiến với AI",
+            "month": "12",
+            "itemsAt": [
+              "Khai",
+              "quảng",
+              "thực",
+              "tháng"
+            ]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "khai-gianh-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "whoosh-fast-small-sweep-transition.mp3",
+          "at": "quảng",
+          "duration": 0.3
+        },
+        {
+          "component": "khai-gianh-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-hard-pop-click.mp3",
+          "at": "tháng",
+          "duration": 0.3
+        }
+      ],
+      "notes": "Hook: lớp học thật full-bleed, tiêu đề hiện theo cụm lời, lịch lật tới 12. Kết: lịch nằm giữa khung (POSE.center) để cảnh 2 nối vào."
+    },
+    {
+      "id": "dang-bai",
+      "say": "Bạn ngày nào cũng đăng bài bán hàng, mà chẳng thấy khách nhắn tin?",
+      "caption": "Ngày nào cũng đăng bài bán hàng, mà chẳng thấy khách hàng nhắn tin?",
+      "highlight": [
+        "chẳng thấy khách nhắn tin"
+      ],
+      "transition": "cut",
+      "pauseAfter": 0.35,
+      "media": [],
+      "motion": [
+        {
+          "component": "khai-gianh-lop-facebook/Feed",
+          "props": {
+            "photo": "phone-photo-table.jpg",
+            "post": "Hàng mới về, ai cần inbox shop nha!",
+            "days": [
+              "Thứ Hai",
+              "Thứ Ba",
+              "Thứ Tư",
+              "Hôm nay"
+            ],
+            "eyebrow": "Ngày nào cũng vậy",
+            "title": "Đăng bài đều đặn",
+            "zero": "mà chẳng thấy khách hàng nhắn tin",
+            "itemsAt": [
+              "Bạn",
+              "ngày",
+              "chẳng"
+            ]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "khai-gianh-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "whoosh-quick-swoosh-accent.mp3",
+          "at": "Bạn",
+          "duration": 0.3
+        },
+        {
+          "component": "khai-gianh-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-message-pop-alert.mp3",
+          "at": "chẳng",
+          "duration": 0.3
+        }
+      ],
+      "notes": "Lịch thu thành bài đăng; các bài cũ chồng phía sau theo ngày; chip 0 tin nhắn đỏ. Kết: POSE.right."
+    },
+    {
+      "id": "vong-ban-be",
+      "say": "Vì bài chỉ tới bạn bè quen, người cần mua thì không hề thấy.",
+      "caption": "Vì bài chỉ tới bạn bè quen, người cần mua thì không hề thấy.",
+      "highlight": [
+        "bạn bè quen",
+        "không hề thấy"
+      ],
+      "transition": "cut",
+      "pauseAfter": 0.35,
+      "media": [],
+      "motion": [
+        {
+          "component": "khai-gianh-lop-facebook/Ring",
+          "props": {
+            "photo": "phone-photo-table.jpg",
+            "post": "Hàng mới về, ai cần inbox shop nha!",
+            "friends": "Bạn bè quen thấy",
+            "buyers": "Người cần mua không thấy",
+            "itemsAt": [
+              "Vì",
+              "bạn",
+              "người"
+            ]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "khai-gianh-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "whoosh-air-woosh.mp3",
+          "at": "Vì",
+          "duration": 0.3
+        },
+        {
+          "component": "khai-gianh-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "bạn",
+          "duration": 0.3
+        },
+        {
+          "component": "khai-gianh-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "người",
+          "duration": 0.3
+        }
+      ],
+      "notes": "Camera lùi: bài đăng nhỏ lại giữa vòng bạn bè; đám đông người mua mờ bên ngoài. Kết: POSE.ring."
+    },
+    {
+      "id": "chay-quang-cao",
+      "say": "Muốn bài tới đúng người cần mua, bạn cần biết chạy quảng cáo.",
+      "caption": "Muốn bài tới đúng người cần mua, bạn cần biết chạy quảng cáo.",
+      "highlight": [
+        "chạy quảng cáo"
+      ],
+      "transition": "cut",
+      "pauseAfter": 0.35,
+      "media": [],
+      "motion": [
+        {
+          "component": "khai-gianh-lop-facebook/Breakout",
+          "props": {
+            "photo": "phone-photo-table.jpg",
+            "post": "Hàng mới về, ai cần inbox shop nha!",
+            "title": "Chạy quảng cáo",
+            "sub": "đưa bài tới đúng người cần mua",
+            "itemsAt": [
+              "Muốn",
+              "đúng",
+              "chạy"
+            ]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "khai-gianh-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "whoosh-cinematic-whoosh-fast-transition.mp3",
+          "at": "đúng",
+          "duration": 0.3
+        },
+        {
+          "component": "khai-gianh-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "ting-positive-notification.mp3",
+          "at": "chạy",
+          "duration": 0.3
+        }
+      ],
+      "notes": "Bài phá vòng bạn bè, bay tới đám đông; người mua sáng lên, chip thành 'Có tin nhắn mới' (không số). Kết: POSE.crowd."
+    },
+    {
+      "id": "nguoi-moi",
+      "say": "Chưa chạy lần nào cũng không sao, lớp dạy bạn từ con số không.",
+      "caption": "Chưa chạy lần nào cũng không sao, lớp dạy bạn từ con số 0.",
+      "highlight": [
+        "từ con số 0"
+      ],
+      "transition": "cut",
+      "pauseAfter": 0.35,
+      "media": [],
+      "motion": [
+        {
+          "component": "khai-gianh-lop-facebook/Beginner",
+          "props": {
+            "footage": "video-ngang-hoc-vien-thuc-hanh-bai-tap-word.mp4",
+            "from": 1,
+            "photo": "phone-photo-table.jpg",
+            "post": "Hàng mới về, ai cần inbox shop nha!",
+            "eyebrow": "Người mới học được",
+            "big": "Từ số 0",
+            "itemsAt": [
+              "Chưa",
+              "lớp",
+              "số"
+            ]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "khai-gianh-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "whoosh-technology-transition-slide.mp3",
+          "at": "Chưa",
+          "duration": 0.3
+        },
+        {
+          "component": "khai-gianh-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-hard-pop-click.mp3",
+          "at": "lớp",
+          "duration": 0.3
+        }
+      ],
+      "notes": "Footage lớp thật trong khung lớn bên trái; bài đăng neo bên phải (POSE.dock); 'Từ số 0' bật theo lời. Kết: POSE.dock."
+    },
+    {
+      "id": "lo-trinh",
+      "say": "Từ chọn đúng khách, viết bài, đặt ngân sách, tới đọc chỉ số để tối ưu.",
+      "caption": "Từ chọn đúng khách, viết bài, đặt ngân sách, tới đọc chỉ số để tối ưu.",
+      "highlight": [
+        "chọn đúng khách",
+        "viết bài",
+        "ngân sách",
+        "tối ưu"
+      ],
+      "transition": "cut",
+      "pauseAfter": 0.35,
+      "media": [],
+      "motion": [
+        {
+          "component": "khai-gianh-lop-facebook/Roadmap",
+          "props": {
+            "photo": "phone-photo-table.jpg",
+            "post": "Hàng mới về, ai cần inbox shop nha!",
+            "eyebrow": "Lớp học trọn quy trình",
+            "steps": [
+              "Chọn đúng khách",
+              "Viết bài quảng cáo",
+              "Đặt ngân sách",
+              "Đọc chỉ số & tối ưu"
+            ],
+            "itemsAt": [
+              "chọn",
+              "viết",
+              "đặt",
+              "đọc"
+            ]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "khai-gianh-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "click-modern-click-box-check.mp3",
+          "at": "chọn",
+          "duration": 0.3
+        },
+        {
+          "component": "khai-gianh-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "click-modern-click-box-check.mp3",
+          "at": "viết",
+          "duration": 0.3
+        },
+        {
+          "component": "khai-gianh-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "click-modern-click-box-check.mp3",
+          "at": "đặt",
+          "duration": 0.3
+        },
+        {
+          "component": "khai-gianh-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "click-modern-click-box-check.mp3",
+          "at": "đọc",
+          "duration": 0.3
+        }
+      ],
+      "notes": "Bốn bước dọc bên trái sáng theo lời, thanh tiến trình chạy; bài đăng về POSE.right. Kết: POSE.right, bước 2 'Viết bài' được nhấn để cảnh 7 phóng vào."
+    },
+    {
+      "id": "ai-viet",
+      "say": "Bước viết bài thấy khó? Đã có Ây Ai hỗ trợ viết nội dung và tối ưu cùng bạn.",
+      "caption": "Bước viết bài thấy khó? Đã có AI hỗ trợ viết nội dung và tối ưu cùng bạn.",
+      "highlight": [
+        "AI"
+      ],
+      "transition": "cut",
+      "pauseAfter": 0.35,
+      "media": [],
+      "motion": [
+        {
+          "component": "khai-gianh-lop-facebook/AiWrite",
+          "props": {
+            "photo": "phone-photo-table.jpg",
+            "before": "Hàng mới về, ai cần inbox shop nha!",
+            "after": "Ly thủy tinh xinh xắn, hợp làm quà. Nhắn shop nhé!",
+            "ask": "Viết lại bài cho hấp dẫn hơn",
+            "label": "Minh họa",
+            "itemsAt": [
+              "Bước",
+              "Ây",
+              "tối"
+            ]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "khai-gianh-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "Bước",
+          "duration": 0.3
+        },
+        {
+          "component": "khai-gianh-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "sparkle-magic-sparkle-touch.mp3",
+          "at": "Ây",
+          "duration": 0.3
+        },
+        {
+          "component": "khai-gianh-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "ting-confirmation-tone.mp3",
+          "at": "tối",
+          "duration": 0.3
+        }
+      ],
+      "notes": "Khung trợ lý AI bên trái gõ bản nháp; chữ bay vào bài đăng (POSE.right), bài đổi nội dung mới. Kết: POSE.right với bài mới."
+    },
+    {
+      "id": "kem-1-1",
+      "say": "Và bạn làm ngay trên sản phẩm của mình, có giảng viên kèm một một bên cạnh.",
+      "caption": "Và bạn làm ngay trên sản phẩm của mình, có giảng viên kèm 1-1 bên cạnh.",
+      "highlight": [
+        "sản phẩm của mình",
+        "kèm 1-1"
+      ],
+      "transition": "cut",
+      "pauseAfter": 0.35,
+      "media": [],
+      "motion": [
+        {
+          "component": "khai-gianh-lop-facebook/Coach",
+          "props": {
+            "footage": "video-ngang-giang-vien-kem-hoc-vien-autocad.mp4",
+            "from": 0.5,
+            "photo": "phone-photo-table.jpg",
+            "post": "Ly thủy tinh xinh xắn, hợp làm quà. Nhắn shop nhé!",
+            "chips": [
+              "Làm trên sản phẩm của bạn",
+              "Giảng viên kèm 1-1"
+            ],
+            "itemsAt": [
+              "làm",
+              "giảng"
+            ]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "khai-gianh-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "whoosh-technology-transition-slide.mp3",
+          "at": "Và",
+          "duration": 0.3
+        },
+        {
+          "component": "khai-gianh-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "làm",
+          "duration": 0.3
+        },
+        {
+          "component": "khai-gianh-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "giảng",
+          "duration": 0.3
+        }
+      ],
+      "notes": "Footage thật giảng viên kèm học viên trong khung lớn; bài đăng (đã viết lại) ở POSE.dock; hai thẻ hiện theo lời. Kết: POSE.dock."
+    },
+    {
+      "id": "thanh-thao",
+      "say": "Kèm tới khi bạn thành thạo, học xong vẫn được hỗ trợ tiếp.",
+      "caption": "Kèm tới khi bạn thành thạo, học xong vẫn được hỗ trợ tiếp.",
+      "highlight": [
+        "thành thạo",
+        "hỗ trợ tiếp"
+      ],
+      "transition": "cut",
+      "pauseAfter": 0.35,
+      "media": [],
+      "motion": [
+        {
+          "component": "khai-gianh-lop-facebook/Mastered",
+          "props": {
+            "photo": "phone-photo-table.jpg",
+            "post": "Ly thủy tinh xinh xắn, hợp làm quà. Nhắn shop nhé!",
+            "stamp": "Thành thạo",
+            "note": "Học xong vẫn được hỗ trợ",
+            "itemsAt": [
+              "thành",
+              "học"
+            ]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "khai-gianh-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-hard-pop-click.mp3",
+          "at": "thành",
+          "duration": 0.3
+        },
+        {
+          "component": "khai-gianh-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "ting-achievement-bell.mp3",
+          "at": "học",
+          "duration": 0.3
+        }
+      ],
+      "notes": "Bài đăng về giữa (POSE.center), con dấu THÀNH THẠO đóng lên; thẻ 'học xong vẫn được hỗ trợ'. Kết: POSE.center."
+    },
+    {
+      "id": "uu-dai",
+      "say": "Lớp khai giảng tháng mười hai này, đăng ký trong tháng được giảm ba mươi lăm phần trăm học phí.",
+      "caption": "Lớp khai giảng tháng 12 này, đăng ký trong tháng được giảm 35% học phí.",
+      "highlight": [
+        "tháng 12",
+        "35%"
+      ],
+      "transition": "cut",
+      "pauseAfter": 0.35,
+      "media": [],
+      "motion": [
+        {
+          "component": "khai-gianh-lop-facebook/Offer",
+          "props": {
+            "footage": "video-ngang-hoc-vien-ve-autocad-lop-buoi-toi.mp4",
+            "from": 1,
+            "photo": "phone-photo-table.jpg",
+            "post": "Ly thủy tinh xinh xắn, hợp làm quà. Nhắn shop nhé!",
+            "month": "12",
+            "big": "35%",
+            "label": "học phí",
+            "note": "Đăng ký trong tháng 12",
+            "itemsAt": [
+              "Lớp",
+              "đăng",
+              "ba"
+            ]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "khai-gianh-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "whoosh-fast-whoosh-transition.mp3",
+          "at": "Lớp",
+          "duration": 0.3
+        },
+        {
+          "component": "khai-gianh-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "ting-magic-notification-ring.mp3",
+          "at": "ba",
+          "duration": 0.3
+        }
+      ],
+      "notes": "Lịch 12 của cảnh 1 quay lại; footage lớp tối làm nền tối; -35% là nhân vật chính; bài đăng thu về góc (POSE.corner). Kết: POSE.corner."
+    },
+    {
+      "id": "cta",
+      "say": "Lớp ở Thuận An và Dĩ An. Nhắn Zalo không tám bảy sáu, chín hai chín, một bốn năm để được tư vấn chi tiết.",
+      "caption": "Lớp ở Thuận An và Dĩ An. Nhắn Zalo 0876 929 145 để được tư vấn chi tiết.",
+      "highlight": [
+        "0876 929 145"
+      ],
+      "transition": "cut",
+      "pauseAfter": 2.5,
+      "media": [],
+      "motion": [
+        {
+          "component": "khai-gianh-lop-facebook/Cta",
+          "props": {
+            "photo": "phone-photo-table.jpg",
+            "post": "Ly thủy tinh xinh xắn, hợp làm quà. Nhắn shop nhé!",
+            "places": [
+              "Thuận An",
+              "Dĩ An"
+            ],
+            "ask": "Nhắn tin ngay để được tư vấn chi tiết",
+            "channel": "Zalo",
+            "phone": "0876 929 145",
+            "button": "Nhắn tin",
+            "itemsAt": [
+              "Lớp",
+              "Nhắn",
+              "không"
+            ]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "khai-gianh-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "Lớp",
+          "duration": 0.3
+        },
+        {
+          "component": "khai-gianh-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-message-pop-alert.mp3",
+          "at": "Nhắn",
+          "duration": 0.3
+        },
+        {
+          "component": "khai-gianh-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "ting-positive-notification.mp3",
+          "at": "không",
+          "duration": 0.3
+        }
+      ],
+      "notes": "Bài đăng từ góc về POSE.right; chip tin nhắn biến thành nút vàng 'Nhắn tin'; số Zalo là nhân vật chính bên trái; chip Thuận An, Dĩ An."
+    }
+  ],
+  "audit": {
+    "allow": [
+      {
+        "rule": "missing_credit",
+        "match": "phone-photo-table.jpg",
+        "reason": "Ảnh CC0 (Wikimedia, Artem Beliaikin) chỉ nằm nhỏ trong bài đăng minh họa (<10% khung hình) nên công cụ đo không thấy; CC0 không bắt buộc ghi nguồn và đã liệt kê trong CREDITS.md."
+      }
+    ]
+  }
+}

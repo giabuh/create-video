@@ -5,6 +5,8 @@ import {MOTION as v1} from './2026-11-25-hoc-de-tu-lam-giay';
 import {MOTION as v2} from './2026-11-29-3-loi-quang-cao-facebook';
 import {MOTION as v3} from './2026-11-29-facebook-thuc-chien-aplus';
 import {MOTION as v4} from './audit-fixture';
+import {MOTION as v5} from './khai-giang-lop-facebook';
+import {MOTION as v6} from './khai-gianh-lop-facebook';
 
 export const VIDEO_MOTION: Record<string, MotionDef> = {
   '2026-11-24-tin-hoc-van-phong-giay/PaperNote': v0.PaperNote,
@@ -30,4 +32,26 @@ export const VIDEO_MOTION: Record<string, MotionDef> = {
   '2026-11-29-facebook-thuc-chien-aplus/Cta': v3.Cta,
   'audit-fixture/Cases': v4.Cases,
   'audit-fixture/KitCases': v4.KitCases,
+  'khai-giang-lop-facebook/Beat': v5.Beat,
+  'khai-giang-lop-facebook/Hook': v5.Hook,
+  'khai-giang-lop-facebook/Tangle': v5.Tangle,
+  'khai-giang-lop-facebook/Tiers': v5.Tiers,
+  'khai-giang-lop-facebook/NoNeed': v5.NoNeed,
+  'khai-giang-lop-facebook/AiDraft': v5.AiDraft,
+  'khai-giang-lop-facebook/BeforeAfter': v5.BeforeAfter,
+  'khai-giang-lop-facebook/Proof': v5.Proof,
+  'khai-giang-lop-facebook/Offer': v5.Offer,
+  'khai-giang-lop-facebook/Cta': v5.Cta,
+  'khai-gianh-lop-facebook/Beat': v6.Beat,
+  'khai-gianh-lop-facebook/Feed': v6.Feed,
+  'khai-gianh-lop-facebook/Hook': v6.Hook,
+  'khai-gianh-lop-facebook/Ring': v6.Ring,
+  'khai-gianh-lop-facebook/Breakout': v6.Breakout,
+  'khai-gianh-lop-facebook/Beginner': v6.Beginner,
+  'khai-gianh-lop-facebook/Roadmap': v6.Roadmap,
+  'khai-gianh-lop-facebook/AiWrite': v6.AiWrite,
+  'khai-gianh-lop-facebook/Coach': v6.Coach,
+  'khai-gianh-lop-facebook/Mastered': v6.Mastered,
+  'khai-gianh-lop-facebook/Offer': v6.Offer,
+  'khai-gianh-lop-facebook/Cta': v6.Cta,
 };
