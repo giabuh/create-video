@@ -15,6 +15,15 @@ def _ref_hasher(ref_bytes: bytes):  # same bytes object -> its hash is computed 
     return h
 
 
+def legacy_key(ref_bytes: bytes, say: str, tts: dict) -> str:
+    """Key formula before raw takes existed: lets already-approved videos keep their audio files."""
+    h = _ref_hasher(ref_bytes).copy()
+    for part in (say.encode("utf-8"), json.dumps(tts, sort_keys=True).encode("utf-8")):
+        h.update(part)
+        h.update(b"\0")
+    return h.hexdigest()[:12]
+
+
 def raw_key(ref_bytes: bytes, say: str, tts: dict, seed: int) -> str:
     """Voice file + spoken text (after pronunciation) + sampling params + seed -> the raw take."""
     h = _ref_hasher(ref_bytes).copy()

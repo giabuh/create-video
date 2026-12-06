@@ -74,6 +74,27 @@ def align_words(say: str, asr: list[dict], duration: float) -> list[dict]:
     return out
 
 
+def align_spoken(say: str, spoken: str, asr: list[dict], duration: float) -> list[dict]:
+    """Like align_words, but the audio speaks `spoken` (say after the pronunciation table). Align on what was spoken,
+    then map back to the words of `say`: a word replaced by several spoken words spans first..last of them."""
+    sw = align_words(spoken, asr, duration)
+    if spoken == say:
+        return sw
+    a, b = [norm(w) for w in tokens(say)], [norm(w) for w in tokens(spoken)]
+    out, prev_end = [], 0.0
+    for op, i1, i2, j1, j2 in SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        for k, w in enumerate(tokens(say)[i1:i2]):
+            if op == "equal" or (op == "replace" and i2 - i1 == j2 - j1):
+                s = sw[j1 + k]
+            elif j2 > j1:  # uneven replace: the whole spoken span
+                s = {"start": sw[j1]["start"], "end": sw[j2 - 1]["end"]}
+            else:  # spoken as nothing: zero-length at the previous word's end
+                s = {"start": prev_end, "end": prev_end}
+            out.append({"w": w, "start": s["start"], "end": s["end"]})
+            prev_end = s["end"]
+    return out
+
+
 def find_word(at: str, words: list[dict], caption: str = "", occurrence: int = 1):
     """(start, end) of the `occurrence`-th match of the phrase `at`, searched in the spoken words first, then in the
     caption (for '999K' when `say` reads 'chín trăm chín mươi chín nghìn': placed between its matched neighbours).
@@ -171,14 +192,15 @@ def whisper_words(root: Path, cfg: dict, wav: Path) -> list[dict]:
     return json.loads(out.strip().splitlines()[-1])
 
 
-def scene_words(root: Path, cfg: dict, wav: Path, say: str, duration: float, allow_asr: bool) -> tuple[list[dict], str]:
+def scene_words(root: Path, cfg: dict, wav: Path, say: str, duration: float, allow_asr: bool,
+                spoken: str | None = None) -> tuple[list[dict], str]:
     """Words for one clip and their source ('whisper:<model>' or 'estimate'). Whisper results are cached by clip."""
     cache = wav.with_name(wav.stem + ".words.json")
     if cache.exists():
         c = json.loads(cache.read_text(encoding="utf-8"))
         return c["words"], c["engine"]
     if allow_asr and whisper_ready(root, cfg):
-        words = align_words(say, whisper_words(root, cfg, wav), duration)
+        words = align_spoken(say, spoken or say, whisper_words(root, cfg, wav), duration)
         engine = f"whisper:{(cfg.get('align') or {}).get('model', 'large-v3-turbo')}"
         cache.write_text(json.dumps({"engine": engine, "words": words}, ensure_ascii=False), encoding="utf-8")
         return words, engine

@@ -27,3 +27,11 @@ def test_find_word_in_say_then_caption():
 def test_estimate_covers_the_speech():
     ws = estimate_words("một hai ba", 1.12)
     assert ws[0]["start"] == 0.04 and abs(ws[-1]["end"] - 1.04) < 1e-3 and len(ws) == 3
+
+
+def test_align_spoken_maps_pronounced_words_back_to_say():
+    from reel.align import align_spoken, find_word
+    asr = [{"w": w, "start": i * 0.2, "end": i * 0.2 + 0.2} for i, w in enumerate(["nhắn", "da", "lô", "nhé"])]
+    ws = align_spoken("Nhắn Zalo nhé", "Nhắn da lô nhé", asr, 1.0)
+    assert [w["w"] for w in ws] == ["Nhắn", "Zalo", "nhé"]
+    assert find_word("Zalo", ws) == (0.2, 0.6) and find_word("nhé", ws) == (0.6, 0.8)

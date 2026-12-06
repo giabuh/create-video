@@ -3,8 +3,8 @@ import json
 import os
 from pathlib import Path
 
-from .align import align_words, estimate_words, scene_words, whisper_ready, whisper_words
-from .cache import cache_key, raw_key
+from .align import align_spoken, estimate_words, scene_words, whisper_ready, whisper_words
+from .cache import cache_key, legacy_key, raw_key
 from .config import ROOT, apply_template, load_json, resolve_names, resolve_scene_voice, resolve_video, write_json
 from .shots import shots
 from .props import AnchorError, build_render_props, sfx_files_for
@@ -95,6 +95,14 @@ def _make_take(get_model, cfg, sc, spoken, ref, tts, seed, raw: Path, out: Path)
     check = tts.get("verify", True)
     asr_ok = check and whisper_ready(ROOT, cfg)
     best = None  # (ok, similarity, n, dur, asr)
+    try:
+        return _take_loop(model, check, asr_ok, best, cfg, sc, spoken, ref, tts, seed, raw, out, meta)
+    finally:  # an exception mid-way must not leave try files behind
+        for f in (*raw.parent.glob(f"{raw.stem}.try*.tmp.wav"), *out.parent.glob(f"{out.stem}.try*.tmp.wav")):
+            f.unlink(missing_ok=True)
+
+
+def _take_loop(model, check, asr_ok, best, cfg, sc, spoken, ref, tts, seed, raw, out, meta):
     for n in range(MAX_TAKES if check else 1):
         traw, tproc = (raw.with_name(f"{raw.stem}.try{n}.tmp.wav"), out.with_name(f"{out.stem}.try{n}.tmp.wav"))
         synth_raw(model, spoken, ref, tts, traw, seed + n)
@@ -122,7 +130,7 @@ def _make_take(get_model, cfg, sc, spoken, ref, tts, seed, raw: Path, out: Path)
     if asr:  # word timings come for free with the verification
         model_name = (cfg.get("align") or {}).get("model", "large-v3-turbo")
         out.with_name(out.stem + ".words.json").write_text(json.dumps(
-            {"engine": f"whisper:{model_name}", "words": align_words(sc["say"], asr, dur)}, ensure_ascii=False), encoding="utf-8")
+            {"engine": f"whisper:{model_name}", "words": align_spoken(sc["say"], spoken, asr, dur)}, ensure_ascii=False), encoding="utf-8")
     meta.write_text(json.dumps({"seed": seed + n, "similarity": sim, "warnings": warns}, ensure_ascii=False), encoding="utf-8")
     return dur, warns
 
@@ -147,6 +155,7 @@ def prepare(proj: Path, get_model=None, synth: bool = True, on_progress=None) ->
     models, audio, timings, failed, stale, scenes, warnings = [], {}, {}, [], [], [], []
     model_once = lambda: models[0] if models else models.append(get_model()) or models[0]  # load the model on first use only
     refs: dict[Path, bytes] = {}
+    saids: dict[str, str] = {}
     pron = load_pronounce(ROOT / "brands" / brand_id / "pronounce.md")
     for sc in sb["scenes"]:
         if sc.get("say") is None:
@@ -163,6 +172,11 @@ def prepare(proj: Path, get_model=None, synth: bool = True, on_progress=None) ->
         key = cache_key(rk, v["tts"], v["pauseAfter"])
         raw = proj / "audio" / f"{sc['id']}-{rk}.raw.wav"
         out = proj / "audio" / f"{sc['id']}-{key}.wav"
+        if not out.exists():  # a clip made before raw takes existed keeps its voice: reuse as is, no synthesis or verify
+            lk = legacy_key(refs[ref], sc["say"], v["tts"])
+            if (proj / "audio" / f"{sc['id']}-{lk}.wav").exists():
+                key, out = lk, proj / "audio" / f"{sc['id']}-{lk}.wav"
+        saids[sc["id"]] = said
         if not synth and not out.exists():
             est = old.get(sc["id"], {}).get("duration") or len(sc["say"]) / CHARS_PER_SECOND
             stale.append(sc["id"])
@@ -207,7 +221,7 @@ def prepare(proj: Path, get_model=None, synth: bool = True, on_progress=None) ->
             continue
         try:
             words[sc["id"]], engines[sc["id"]] = scene_words(ROOT, cfg, ROOT / a["src"], sc["say"], a["duration"],
-                                                             allow_asr=synth)
+                                                             allow_asr=synth, spoken=saids[sc["id"]])
         except Exception as e:  # whisper missing/broken must never block a render: fall back to the estimate
             engines[sc["id"]] = f"estimate (whisper failed: {e})"
     try:

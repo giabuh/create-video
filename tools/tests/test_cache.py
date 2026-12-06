@@ -1,4 +1,4 @@
-from reel.cache import cache_key, raw_key
+from reel.cache import cache_key, legacy_key, raw_key
 
 TTS = {"temperature": 0.8, "speed": 1, "loudness": -16}
 

@@ -187,3 +187,33 @@ def test_pronounce_table_is_applied_to_say_not_caption(proj, monkeypatch):
     pipeline.prepare(proj, get_model=lambda: "model", synth=True)
     assert seeds[0][0] == "Nhắn da lô nhé"
     assert json.loads((proj / "render-props.json").read_text(encoding="utf-8"))["scenes"][0]["captions"][0]["text"].startswith("Nhắn Zalo")
+
+
+def test_legacy_keyed_clip_is_reused_without_synthesis(proj, monkeypatch):
+    from reel.cache import legacy_key
+    from reel.config import apply_template, load_json, resolve_scene_voice
+    sb = load_json(proj / "storyboard.json")
+    v = resolve_scene_voice(apply_template(load_json(pipeline.ROOT / "config.json"), sb), sb, sb["scenes"][0])
+    lk = legacy_key(b"ref", "Xin chào các bạn", v["tts"])
+    (proj / "audio").mkdir()
+    (proj / "audio" / f"s1-{lk}.wav").write_bytes(b"old voice")
+    monkeypatch.setattr(pipeline, "synth_raw", lambda *a, **k: pytest.fail("must not synthesize"))
+    res = pipeline.prepare(proj, get_model=lambda: pytest.fail("no model"), synth=True)
+    assert res["ok"] and res["stale"] == [] and res["warnings"] == []
+    props = json.loads((proj / "render-props.json").read_text(encoding="utf-8"))
+    assert f"s1-{lk}.wav" in json.dumps(props)
+    assert [p.name for p in (proj / "audio").iterdir()] == [f"s1-{lk}.wav"]
+
+
+def test_word_timings_follow_the_pronounced_audio_but_keep_say_words(proj, monkeypatch):
+    (proj.parents[1] / "brands/demo/pronounce.md").write_text("| a | b |\n|---|---|\n| Zalo | da lô |\n", encoding="utf-8")
+    sb = json.loads((proj / "storyboard.json").read_text(encoding="utf-8"))
+    sb["scenes"][0].update(say="Nhắn Zalo nhé", caption="Nhắn Zalo")
+    (proj / "storyboard.json").write_text(json.dumps(sb, ensure_ascii=False), encoding="utf-8")
+    fake_raw(proj, monkeypatch, [])
+    _asr(monkeypatch, ["Nhắn da lô nhé"])
+    assert pipeline.prepare(proj, get_model=lambda: "model", synth=True)["ok"]
+    f = next((proj / "audio").glob("*.words.json"))
+    ws = json.loads(f.read_text(encoding="utf-8"))["words"]
+    assert [w["w"] for w in ws] == ["Nhắn", "Zalo", "nhé"]
+    assert (ws[1]["start"], ws[1]["end"]) == (0.1, 0.3) and ws[2]["start"] == 0.3  # Zalo spans "da lô"; nhé is not shifted
