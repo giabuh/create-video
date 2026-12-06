@@ -1,5 +1,27 @@
+import {mkdirSync, mkdtempSync, utimesSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
 import {describe, expect, it} from 'vitest';
-import {chunkRanges, friendlyRenderError, limiterArgs} from './render.ts';
+import {repoRoot, setRepoRoot} from './paths.ts';
+import {bundleKey, chunkRanges, friendlyRenderError, limiterArgs} from './render.ts';
+
+describe('bundleKey', () => {
+  it('differs per slug (each video aliases its own index) and per studio/src change', async () => {
+    const prev = repoRoot(), root = mkdtempSync(path.join(tmpdir(), 'bundlekey-'));
+    const put = (f: string) => { mkdirSync(path.dirname(path.join(root, f)), {recursive: true}); writeFileSync(path.join(root, f), ''); utimesSync(path.join(root, f), 1000, 1000); };
+    for (const f of ['remotion.config.ts', 'src/index.ts', 'src/videos/a/index.ts', 'src/videos/b/index.ts', 'src/videos/.by-slug/a.ts', 'src/videos/.by-slug/b.ts', 'src/videos/.by-slug/.none.ts']) put(`studio/${f}`);
+    setRepoRoot(root);
+    try {
+      const [a, b, none] = await Promise.all([bundleKey('a'), bundleKey('b'), bundleKey('plain')]);
+      expect(new Set([a, b, none]).size).toBe(3);
+      expect(a).toContain('.by-slug/a.ts');
+      expect(none).toContain('.by-slug/.none.ts');
+      expect(await bundleKey('a')).toBe(a);
+      utimesSync(path.join(root, 'studio/src/index.ts'), 2000, 2000);
+      expect(await bundleKey('a')).not.toBe(a);
+    } finally { setRepoRoot(prev); }
+  });
+});
 
 describe('chunkRanges', () => {
   it('covers every frame exactly once, in order, with no empty chunk', () => {

@@ -33,3 +33,4 @@ projects/*/compare/
 app/dist/
 .cache/
 /samples/
+studio/src/videos/.by-slug/

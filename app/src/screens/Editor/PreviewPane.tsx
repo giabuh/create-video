@@ -2,6 +2,7 @@ import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {Player} from '@remotion/player';
 import {Expand, Film, MessageSquarePlus, Pause, Play, Volume2, VolumeX} from 'lucide-react';
 import {Reel} from '@studio/Reel';
+import {loadVideoMotion} from '../../videoMotion.ts';
 import {Button, EmptyState, IconButton, Popover, Skeleton} from '../../ui/index.ts';
 import {useEditor} from './EditorContext.tsx';
 import {insertChatText} from '../../api/chat.ts';
@@ -25,7 +26,13 @@ const mediaError = ({error}: {error: Error}): React.ReactNode => {
 };
 
 export function PreviewPane(): React.JSX.Element {
-  const {storyboard, update, seekToScene, renderProps, stale, errors, previewOk, previewing, playerRef} = useEditor();
+  const {slug, storyboard, update, seekToScene, renderProps, stale, errors, previewOk, previewing, playerRef} = useEditor();
+  const [motion, setMotion] = useState<'loading' | 'ok' | Error>('loading'); // this video's own components (lazy chunk)
+  useEffect(() => {
+    let live = true;
+    loadVideoMotion(slug).then(() => { if (live) setMotion('ok'); }, (e: unknown) => { if (live) setMotion(e instanceof Error ? e : new Error(String(e))); });
+    return () => { live = false; };
+  }, [slug]);
   const voice = useVoiceAction();
   const [playback, setPlayback] = useState({playing: false, muted: false, fullscreen: false, volume: 1});
   const [sceneId, setSceneId] = useState<string | null>(null); // scene at the playhead; set state only on a change
@@ -35,7 +42,7 @@ export function PreviewPane(): React.JSX.Element {
   const seekRef = useRef<HTMLInputElement>(null);
   const timeRef = useRef<HTMLSpanElement>(null);
   const drag = useRef<{pointerId: number; frame: number; resume: boolean; timer?: ReturnType<typeof setTimeout>} | null>(null);
-  const ready = !!renderProps && previewOk && storyboard.scenes.length > 0;
+  const ready = !!renderProps && previewOk && motion === 'ok' && storyboard.scenes.length > 0;
   const fps = renderProps?.fps ?? 30;
   const lastFrame = renderProps ? Math.max(0, Math.ceil(renderProps.totalSeconds * fps) - 1) : 0;
 
@@ -143,7 +150,9 @@ export function PreviewPane(): React.JSX.Element {
         <ul>{errors.map((e, i) => <li key={i}>{e}</li>)}</ul>
       </div>
     );
-  } else if (!renderProps) {
+  } else if (motion instanceof Error) {
+    body = <div className={s.fallback} role="alert"><Film size={22} aria-hidden /><span>{`Không tải được thành phần của video: ${motion.message}`}</span></div>;
+  } else if (!renderProps || motion !== 'ok') {
     body = <div className={s.frame} style={frameVars}><Skeleton height="100%" radius={18} /><span className={s.wait}>Đang dựng bản xem trước…</span></div>;
   } else {
     body = (

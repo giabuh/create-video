@@ -5,8 +5,17 @@ import path from 'node:path';
 const here = import.meta.dirname;
 const repo = path.resolve(here, '..');
 const api = `http://127.0.0.1:${process.env.REEL_API_PORT ?? 5316}`;
+const videosIndex = path.join(repo, 'studio/src/videos/index.ts');
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), {
+    // studio's generated videos/index.ts imports every video's components; the preview loads them per video instead
+    name: 'lazy-video-motion', enforce: 'pre',
+    async resolveId(source, importer, options) {
+      if (!/(^|\/)videos(\/index(\.ts)?)?$/.test(source)) return null;
+      const r = await this.resolve(source, importer, {...options, skipSelf: true});
+      return r?.id === videosIndex ? path.join(here, 'src/videoMotion.ts') : null;
+    },
+  }],
   resolve: {
     alias: {'@studio': path.join(repo, 'studio/src')},
     dedupe: ['react', 'react-dom', 'remotion', '@remotion/media', '@remotion/google-fonts', '@remotion/player'],

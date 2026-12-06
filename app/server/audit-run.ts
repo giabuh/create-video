@@ -47,7 +47,7 @@ async function main() {
   const inputProps = {...raw, audit: true};
 
   const t0 = performance.now();
-  const serveUrl = await getServeUrl();
+  const serveUrl = await getServeUrl(path.basename(projectDir)); // projects/<slug> or studio/fixtures/<slug>
   const composition = await selectComposition({
     serveUrl,
     id: 'Reel',

@@ -56,7 +56,7 @@ def motion_key(e: dict) -> str:
 
 
 def write_videos_index(root: Path) -> bool:
-    """Regenerate studio/src/videos/index.ts and studio/src/motion-meta.json; True if either changed."""
+    """Regenerate studio/src/videos/index.ts, its per-slug copies in videos/.by-slug/ and studio/src/motion-meta.json; True if any changed."""
     vids = Path(root) / "studio/src/videos"
     vids.mkdir(parents=True, exist_ok=True)
     meta = json.dumps(motion_meta(root), ensure_ascii=False, indent=1) + "\n"
@@ -67,14 +67,36 @@ def write_videos_index(root: Path) -> bool:
         tmp.write_text(meta)
         tmp.replace(mf)  # atomic: a concurrent reader never sees a partial file
     keys = video_motion_keys(root)
-    lines = [HEADER, "import type {MotionDef} from '../motion/schema';\n"]
-    lines += [f"import {{MOTION as v{i}}} from './{slug}';\n" for i, slug in enumerate(keys)]
+    changed = _write_if_changed(vids / "index.ts", _index_text(keys, ".", ".."))
+    # per-slug indexes (render bundle aliases videos/index to one of them): only that video's MOTION; .none.ts for
+    # projects without a videos/<slug>/ folder
+    by = vids / BY_SLUG
+    by.mkdir(exist_ok=True)
+    want = {f"{slug}.ts": _index_text({slug: names}, "..", "../..") for slug, names in keys.items()} | {".none.ts": _index_text({}, "..", "../..")}
+    for old in by.iterdir():
+        if old.name not in want:
+            old.unlink()
+            changed = True
+    for name, text in want.items():
+        changed = _write_if_changed(by / name, text) or changed
+    return changed or meta_changed
+
+
+BY_SLUG = ".by-slug"
+
+
+def _index_text(keys: dict[str, list[str]], videos: str, src: str) -> str:
+    """VIDEO_MOTION module for {slug: [Name, ...]}; videos/src = paths from the file's folder to studio/src/videos and studio/src."""
+    lines = [HEADER, f"import type {{MotionDef}} from '{src}/motion/schema';\n"]
+    lines += [f"import {{MOTION as v{i}}} from '{videos}/{slug}';\n" for i, slug in enumerate(keys)]
     lines.append("\nexport const VIDEO_MOTION: Record<string, MotionDef> = {\n")
     lines += [f"  '{slug}/{n}': v{i}.{n},\n" for i, (slug, names) in enumerate(keys.items()) for n in names]
     lines.append("};\n")
-    text = "".join(lines)
-    f = vids / "index.ts"
+    return "".join(lines)
+
+
+def _write_if_changed(f: Path, text: str) -> bool:
     if f.exists() and f.read_text() == text:
-        return meta_changed
+        return False
     f.write_text(text)
     return True

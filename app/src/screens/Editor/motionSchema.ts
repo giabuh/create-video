@@ -19,11 +19,12 @@ type JS = {
 };
 const COLOR = '__remotion-color';
 
-const MOTION = {...SHARED, ...VIDEO_MOTION}; // video keys are "<slug>/<Name>", so they never shadow shared names
+// looked up per call: in the app VIDEO_MOTION fills when a video's chunk loads. Video keys are "<slug>/<Name>", never shadowing shared names
+const motionDef = (name: string) => SHARED[name] ?? VIDEO_MOTION[name];
 /** Picker entries: shared components plus the ones that belong to this video's slug. */
 export const motionNames = (slug?: string): string[] =>
   [...Object.keys(SHARED), ...Object.keys(VIDEO_MOTION).filter((k) => slug !== undefined && k.startsWith(`${slug}/`))];
-export const motionTitle = (name: string): string => MOTION[name]?.title ?? name;
+export const motionTitle = (name: string): string => motionDef(name)?.title ?? name;
 
 function kindOf(p: JS): FieldKind {
   if (p.description === COLOR) return 'color';
@@ -39,7 +40,7 @@ function kindOf(p: JS): FieldKind {
 
 /** Form fields for a registered component, in schema order; null if the component is not registered. */
 export function motionFields(component: string): FieldSpec[] | null {
-  const def = MOTION[component];
+  const def = motionDef(component);
   if (!def) return null;
   const js = z.toJSONSchema(def.schema, {io: 'input', unrepresentable: 'any'}) as JS;
   const req = new Set(js.required ?? []);
@@ -57,7 +58,7 @@ export function motionFields(component: string): FieldSpec[] | null {
 
 /** Validation messages by field key ('' = the whole object); {} when valid or not registered. */
 export function motionErrors(component: string, props: Record<string, unknown> | undefined): Record<string, string> {
-  const def = MOTION[component];
+  const def = motionDef(component);
   if (!def) return {};
   const r = def.schema.safeParse(props ?? {});
   if (r.success) return {};

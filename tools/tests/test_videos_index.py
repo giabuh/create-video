@@ -33,6 +33,23 @@ def test_idempotent(tmp_path):
     assert write_videos_index(tmp_path) is False
 
 
+def test_per_slug_index(tmp_path):
+    video(tmp_path, "a", "Map")
+    video(tmp_path, "b", "Map", "Pin")
+    write_videos_index(tmp_path)
+    by = tmp_path / "studio/src/videos/.by-slug"
+    b = (by / "b.ts").read_text()
+    assert "from '../b'" in b and "'b/Map': v0.Map" in b and "'b/Pin': v0.Pin" in b
+    assert "'../a'" not in b and "a/Map" not in b
+    assert "from '../../motion/schema'" in b
+    assert "import {MOTION" not in (by / ".none.ts").read_text()
+    assert "from './a'" in out(tmp_path) and "from '../motion/schema'" in out(tmp_path)  # full index keeps its form
+    (tmp_path / "studio/src/videos/b/index.ts").unlink()
+    (tmp_path / "studio/src/videos/b").rmdir()
+    assert write_videos_index(tmp_path) is True
+    assert sorted(p.name for p in by.iterdir()) == [".none.ts", "a.ts"]
+
+
 def test_validate_missing(tmp_path, cfg):
     for d in ["studio/src/templates/fast-cut", "brands/demo"]:
         (tmp_path / d).mkdir(parents=True)

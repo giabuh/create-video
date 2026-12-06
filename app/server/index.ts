@@ -5,7 +5,7 @@ import {EventBus} from './events.ts';
 import {JobQueue} from './jobs.ts';
 import {openFolder} from './procs.ts';
 import {resetInterruptedUploads} from './publish.ts';
-import {getServeUrl} from './render.ts';
+import {prewarmServeUrl} from './render.ts';
 import {repoRoot} from './paths.ts';
 import {sweepTempRenders} from './sweep.ts';
 import path from 'node:path';
@@ -24,12 +24,12 @@ const worker = new VoiceWorker(bus);
 const chat = new ChatService(bus);
 worker.start();
 const stopWatcher = startWatcher(bus);
-// pre-warm the Remotion bundle so the next render does not pay for it (getServeUrl is cached by studio/src mtimes)
+// pre-warm the last video's Remotion bundle so its next render does not pay for it (cached by slug and studio/src mtimes)
 let prewarm: NodeJS.Timeout | undefined;
 bus.subscribe(e => {
   if (e.type !== 'changed' || !e.path.startsWith('studio/src/')) return;
   clearTimeout(prewarm);
-  prewarm = setTimeout(() => { getServeUrl().catch(err => console.error('prewarm failed:', err instanceof Error ? err.message : err)); }, 3000);
+  prewarm = setTimeout(() => { prewarmServeUrl().catch(err => console.error('prewarm failed:', err instanceof Error ? err.message : err)); }, 3000);
 });
 const server = serve({fetch: createApp({bus, jobs, worker, ports: [API_PORT, UI_PORT, ...EXTRA_PORTS], chat}).fetch, hostname: '127.0.0.1', port: API_PORT});
 console.log(`Reel Studio: http://127.0.0.1:${UI_PORT}`);

@@ -29,37 +29,53 @@ const execFileP = promisify(execFile);
 const vramFreeMiB = () => execFileP('nvidia-smi', ['--query-gpu=memory.free', '--format=csv,noheader,nounits'])
   .then(r => Number.parseInt(r.stdout, 10) || 0, () => 0);
 
-let cached: {key: string; serveUrl: string} | null = null;
+const cached = new Map<string, {key: string; serveUrl: string}>(); // by slug
 let bundleChain: Promise<unknown> = Promise.resolve();
+let lastSlug: string | null = null;
 
-async function bundleKey(): Promise<string> {
+/** The generated per-slug index (tools/reel/videos_index.py) the bundle aliases videos/index to; null = full index. */
+function videosIndexFor(slug: string): string | null {
+  const vids = path.join(repoRoot(), 'studio/src/videos');
+  const own = path.join(vids, '.by-slug', existsSync(path.join(vids, slug)) ? `${slug}.ts` : '.none.ts');
+  return existsSync(own) ? own : null; // generator not run yet: the full index still renders
+}
+
+export async function bundleKey(slug: string): Promise<string> {
   const studio = path.join(repoRoot(), 'studio');
   const files = (await readdir(path.join(studio, 'src'), {recursive: true, withFileTypes: true})).filter(d => d.isFile()).map(d => path.join(d.parentPath, d.name));
   files.push(path.join(studio, 'remotion.config.ts'));
   const max = Math.max(0, ...await Promise.all(files.map(async f => (await stat(f).catch(() => null))?.mtimeMs ?? 0)));
-  return `${files.length}:${max}`;
+  return `${videosIndexFor(slug) ?? 'all'}:${files.length}:${max}`;
 }
 
 export const CHROMIUM_OPTIONS = {gl: 'vulkan'} as const;
 
-export function getServeUrl(onProgress?: (pct: number) => void): Promise<string> {
+/** Bundle with only this video's components (studio CLI keeps the full videos/index.ts); cached per slug. */
+export function getServeUrl(slug: string, onProgress?: (pct: number) => void): Promise<string> {
+  lastSlug = slug;
   const run = async () => {
-    const key = await bundleKey();
-    if (cached?.key === key) return cached.serveUrl;
+    const key = await bundleKey(slug);
+    const hit = cached.get(slug);
+    if (hit?.key === key) return hit.serveUrl;
     const studio = path.join(repoRoot(), 'studio');
+    const target = videosIndexFor(slug);
     const serveUrl = await bundle({
       entryPoint: path.join(studio, 'src/index.ts'), publicDir: path.join(studio, 'public'), onSymlinkDetected: () => {},
       onProgress: p => onProgress?.(p),
+      // exact match ($): the per-slug file's own '../<slug>' import must not be aliased too
+      webpackOverride: c => target ? {...c, resolve: {...c.resolve, alias: {...c.resolve?.alias, [path.join(studio, 'src/videos') + '$']: target}}} : c,
     });
-    const old = cached?.serveUrl;
-    cached = {key, serveUrl};
-    if (old) await rm(old, {recursive: true, force: true});
+    cached.set(slug, {key, serveUrl});
+    if (hit) await rm(hit.serveUrl, {recursive: true, force: true});
     return serveUrl;
   };
   const p = bundleChain.then(run, run);
   bundleChain = p.catch(() => {});
   return p;
 }
+
+/** Re-bundle the most recently used video after studio/src changes; nothing before the first render. */
+export const prewarmServeUrl = (): Promise<unknown> => lastSlug ? getServeUrl(lastSlug) : Promise.resolve();
 
 export async function renderVersion(slug: string, ctx: JobCtx, worker: VoiceWorker): Promise<Json> {
   const sbPath = safeJoin('projects', slug, 'storyboard.json');
@@ -90,7 +106,7 @@ export async function renderVersion(slug: string, ctx: JobCtx, worker: VoiceWork
       return {props, name};
     });
     const bundleStart = Date.now();
-    const serveUrl = await getServeUrl(p => ctx.progress(0.15 + 0.1 * p / 100, 'Đóng gói'));
+    const serveUrl = await getServeUrl(slug, p => ctx.progress(0.15 + 0.1 * p / 100, 'Đóng gói'));
     const bundleMs = Date.now() - bundleStart;
     ctx.signal.throwIfAborted();
     const {cancelSignal, cancel} = makeCancelSignal();
