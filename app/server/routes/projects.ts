@@ -46,8 +46,8 @@ const FORMATS: Record<string, {width: number; height: number} | undefined> = {do
 /** Same merge order as tools/reel/config.py: config.video, then config.templates.<template>.video, then storyboard.video (only width/height matter). */
 const sizeOf = (sb: Storyboard, config: Config) => {
   const t = (config.templates?.[sb.template ?? config.defaults.template] as {video?: Json} | undefined)?.video;
-  const v = {...config.video, ...t, ...(sb.video as Json | undefined)} as {width: number; height: number};
-  return {width: v.width, height: v.height};
+  const v = {...config.video, ...t, ...(sb.video as Json | undefined)} as {width: unknown; height: unknown};
+  return {width: typeof v.width === 'number' ? v.width : config.video.width, height: typeof v.height === 'number' ? v.height : config.video.height};
 };
 
 const VALIDATE_WAIT_MS = 5000;
@@ -135,8 +135,9 @@ export function projectRoutes({jobs, worker}: Deps): Hono {
     let warnings = v?.warnings ?? [];
     if (v?.errors.length) {
       // only errors the stored storyboard did not already have block the save: an old project stays editable
-      const old = new Set((await validateVia(worker, slug))?.errors ?? []);
-      const fresh = v.errors.filter(e => !old.has(e));
+      const base = await validateVia(worker, slug);
+      const old = new Set(base?.errors);
+      const fresh = base ? v.errors.filter(e => !old.has(e)) : []; // no baseline (worker busy/down): cannot tell old from new, do not block
       if (fresh.length) throw new HttpError(400, `Storyboard có lỗi, chưa lưu:\n- ${fresh.join('\n- ')}`, {...v, errors: fresh});
       warnings = [...v.errors, ...warnings];
     }

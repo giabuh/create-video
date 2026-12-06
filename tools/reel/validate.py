@@ -200,6 +200,7 @@ def lint_say(storyboard: dict, known: frozenset = frozenset()) -> list[str]:
         say = sc.get("say")
         if not isinstance(say, str):
             continue
+        say = unicodedata.normalize("NFC", say)
         sid = sc.get("id") or f"#{i + 1}"
         if re.search(r"\d", say):
             out.append(f"{sid}: lời đọc có chữ số, hãy viết chữ ra như cách đọc")

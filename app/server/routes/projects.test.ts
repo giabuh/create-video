@@ -61,6 +61,11 @@ describe('projects routes', () => {
     const old = await put({scenes: [{id: 's1'}]});
     expect(old.status).toBe(200);
     expect((await old.json()).warnings).toEqual(['s1: old problem', 'w']);
+    // baseline validation unavailable: cannot tell old from new errors, so do not block
+    wr.mockResolvedValueOnce({ok: true, errors: ['s1: x'], warnings: []}).mockRejectedValueOnce(new Error('worker down'));
+    const nb = await put({scenes: [{id: 's1'}]});
+    expect(nb.status).toBe(200);
+    expect((await nb.json()).warnings).toEqual(['s1: x']);
     wr.mockRejectedValueOnce(new Error('worker down'));   // validator unavailable: still saves
     expect((await put({scenes: [{id: 's1'}]})).status).toBe(200);
   });

@@ -1,7 +1,7 @@
 import {useEffect, useMemo, useState, useSyncExternalStore} from 'react';
 import type {Versioned} from '../../shared/types.ts';
 import {HttpError} from './client.ts';
-import {toastConflict} from './saveError.ts';
+import {toastConflict, toastSaveError} from './saveError.ts';
 
 export type SaveState = {state: 'idle' | 'saving' | 'saved' | 'error' | 'conflict'; savedAt: number | null; error: string | null};
 type Snapshot = SaveState & {dirty: boolean};
@@ -93,6 +93,7 @@ export class AutosaveController<T> {
           if (this.opts.onConflict) this.opts.onConflict(e.body?.details as Versioned<T>);
           else toastConflict(); // never lose an edit silently
         } else {
+          if (e instanceof HttpError && e.status === 400) toastSaveError(e, 'Chưa lưu được'); // validator rejection: show why; the edit stays pending
           this.set({state: 'error', error: e instanceof Error ? e.message : String(e)});
         }
       }

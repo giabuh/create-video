@@ -248,3 +248,8 @@ def test_lint_exempts_brand_pronounce_table(root, cfg):
     assert any("Zalo" in w for w in check(sb, cfg, root)["warnings"])
     (root / "brands/demo/pronounce.md").write_text("| viết | đọc |\n|---|---|\n| Zalo | da lô |\n", encoding="utf-8")
     assert check(sb, cfg, root)["warnings"] == []
+
+
+def test_lint_say_nfc_normalizes():
+    import unicodedata
+    assert lint_say({"scenes": [{"id": "a", "say": unicodedata.normalize("NFD", "Xin chào các bạn")}]}) == []
