@@ -232,7 +232,7 @@ def prepare(proj: Path, get_model=None, synth: bool = True, on_progress=None) ->
             continue
         try:
             words[sc["id"]], engines[sc["id"]] = scene_words(ROOT, cfg, ROOT / a["src"], sc["say"], a["duration"],
-                                                             allow_asr=synth, spoken=saids[sc["id"]])
+                                                             allow_asr=synth and sc["id"] in needed, spoken=saids[sc["id"]])  # ~30 s/clip on CPU: new takes already got words from verification
         except Exception as e:  # whisper missing/broken must never block a render: fall back to the estimate
             engines[sc["id"]] = f"estimate (whisper failed: {e})"
     try:

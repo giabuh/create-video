@@ -28,6 +28,7 @@ const stopWatcher = startWatcher(bus);
 let prewarm: NodeJS.Timeout | undefined;
 bus.subscribe(e => {
   if (e.type !== 'changed' || !e.path.startsWith('studio/src/')) return;
+  if (jobs.running().some(j => j.kind === 'render')) return; // re-bundling deletes the bundle a running render reads
   clearTimeout(prewarm);
   prewarm = setTimeout(() => { prewarmServeUrl().catch(err => console.error('prewarm failed:', err instanceof Error ? err.message : err)); }, 3000);
 });
