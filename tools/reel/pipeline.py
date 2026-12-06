@@ -1,18 +1,20 @@
 """Engine steps shared by the CLIs (prepare.py, voice_try.py) and the app's TTS worker (worker.py)."""
 import json
+import os
 from pathlib import Path
 
-from .align import estimate_words, scene_words
-from .cache import cache_key
+from .align import align_words, estimate_words, scene_words, whisper_ready, whisper_words
+from .cache import cache_key, raw_key
 from .config import ROOT, apply_template, load_json, resolve_names, resolve_scene_voice, resolve_video, write_json
 from .shots import shots
 from .props import AnchorError, build_render_props, sfx_files_for
-from .tts import probe_duration, synth_to_file
+from .pronounce import apply_pronounce, load_pronounce
+from .tts import postprocess, probe_duration, synth_raw, synth_to_file
 from .validate import validate
+from .verify import CHARS_PER_SECOND, scene_seed, score_take  # CHARS_PER_SECOND also estimates scenes not synthesized yet
 from .videos_index import write_videos_index
 
-# shortcut: rough Vietnamese speaking rate for scenes not synthesized yet (preview only); real audio replaces it.
-CHARS_PER_SECOND = 14
+MAX_TAKES = 3  # first take + 2 retries with the next seeds
 
 
 SFX_EXTS = {".mp3", ".wav", ".m4a", ".ogg", ".aac"}
@@ -75,6 +77,56 @@ def _warn_sfx(sb: dict, sfx: dict | None, files: list[str]) -> None:
             print(f"warning: sfx '{v}' matches no file in sfx/ (plays nothing)")
 
 
+def _make_take(get_model, cfg, sc, spoken, ref, tts, seed, raw: Path, out: Path):
+    """Raw take cached as <id>-<rawkey>.raw.wav (+ .raw.json); only ffmpeg re-runs when post params change.
+    New take: synthesize, post-process, verify (duration; whisper transcript when installed), retry with the next
+    seed up to MAX_TAKES, keep the best. Returns (duration, warnings)."""
+    meta = raw.with_suffix(".json")
+    tmp_out = out.with_name(out.stem + ".tmp.wav")
+    if raw.exists():
+        postprocess(raw, tmp_out, tts)
+        os.replace(tmp_out, out)
+        try:
+            warns = json.loads(meta.read_text(encoding="utf-8")).get("warnings", [])
+        except (OSError, ValueError):
+            warns = []
+        return probe_duration(out), warns
+    model = get_model()
+    check = tts.get("verify", True)
+    asr_ok = check and whisper_ready(ROOT, cfg)
+    best = None  # (ok, similarity, n, dur, asr)
+    for n in range(MAX_TAKES if check else 1):
+        traw, tproc = (raw.with_name(f"{raw.stem}.try{n}.tmp.wav"), out.with_name(f"{out.stem}.try{n}.tmp.wav"))
+        synth_raw(model, spoken, ref, tts, traw, seed + n)
+        postprocess(traw, tproc, tts)
+        dur, asr = probe_duration(tproc), None
+        if asr_ok:
+            try:
+                asr = whisper_words(ROOT, cfg, tproc)
+            except Exception:  # ASR broken: duration-only verdict for this take
+                pass
+        ok, sim = score_take(spoken, " ".join(w["w"] for w in asr) if asr is not None else None, dur) if check else (True, 1.0)
+        if best is None or (ok, sim) > best[:2]:
+            for f in (best[5], best[6]) if best else ():
+                f.unlink(missing_ok=True)
+            best = (ok, sim, n, dur, asr, traw, tproc)
+        else:
+            traw.unlink(missing_ok=True)
+            tproc.unlink(missing_ok=True)
+        if ok:
+            break
+    ok, sim, n, dur, asr, traw, tproc = best
+    warns = [] if ok else [f"{sc['id']}: giọng đọc có thể sai, đã thử {MAX_TAKES} lần"]
+    os.replace(traw, raw)
+    os.replace(tproc, out)
+    if asr:  # word timings come for free with the verification
+        model_name = (cfg.get("align") or {}).get("model", "large-v3-turbo")
+        out.with_name(out.stem + ".words.json").write_text(json.dumps(
+            {"engine": f"whisper:{model_name}", "words": align_words(sc["say"], asr, dur)}, ensure_ascii=False), encoding="utf-8")
+    meta.write_text(json.dumps({"seed": seed + n, "similarity": sim, "warnings": warns}, ensure_ascii=False), encoding="utf-8")
+    return dur, warns
+
+
 def prepare(proj: Path, get_model=None, synth: bool = True, on_progress=None) -> dict:
     """Validate, (optionally) synthesize, write render-props.json (+ timings.json when synth). Never raises on bad input."""
     proj = Path(proj)
@@ -92,8 +144,10 @@ def prepare(proj: Path, get_model=None, synth: bool = True, on_progress=None) ->
     old = load_json(proj / "timings.json").get("scenes", {}) if (proj / "timings.json").exists() else {}
 
     spoken = [sc["id"] for sc in sb["scenes"] if sc.get("say") is not None]
-    model, audio, timings, failed, stale, scenes = None, {}, {}, [], [], []
+    models, audio, timings, failed, stale, scenes, warnings = [], {}, {}, [], [], [], []
+    model_once = lambda: models[0] if models else models.append(get_model()) or models[0]  # load the model on first use only
     refs: dict[Path, bytes] = {}
+    pron = load_pronounce(ROOT / "brands" / brand_id / "pronounce.md")
     for sc in sb["scenes"]:
         if sc.get("say") is None:
             timings[sc["id"]] = {"duration": float(sc["duration"])}
@@ -103,7 +157,11 @@ def prepare(proj: Path, get_model=None, synth: bool = True, on_progress=None) ->
         ref = ROOT / v["ref"]
         if ref not in refs:
             refs[ref] = ref.read_bytes()
-        key = cache_key(refs[ref], sc["say"], v["tts"])
+        said = apply_pronounce(sc["say"], pron)
+        seed = scene_seed(sc["id"], v["tts"].get("seed"))
+        rk = raw_key(refs[ref], said, v["tts"], seed)
+        key = cache_key(rk, v["tts"], v["pauseAfter"])
+        raw = proj / "audio" / f"{sc['id']}-{rk}.raw.wav"
         out = proj / "audio" / f"{sc['id']}-{key}.wav"
         if not synth and not out.exists():
             est = old.get(sc["id"], {}).get("duration") or len(sc["say"]) / CHARS_PER_SECOND
@@ -117,10 +175,14 @@ def prepare(proj: Path, get_model=None, synth: bool = True, on_progress=None) ->
             if out.exists():
                 o = old.get(sc["id"], {})
                 dur = o["duration"] if o.get("cacheKey") == key and o.get("duration") else probe_duration(out)
+                try:
+                    warnings += json.loads(raw.with_suffix(".json").read_text(encoding="utf-8")).get("warnings", [])
+                except (OSError, ValueError):
+                    pass
             else:
-                if model is None:
-                    model = get_model()
-                dur = synth_to_file(model, sc["say"], ref, v["tts"], out)
+                out.parent.mkdir(parents=True, exist_ok=True)
+                dur, w = _make_take(model_once, cfg, sc, said, ref, v["tts"], seed, raw, out)
+                warnings += w
         except Exception as e:  # report per scene; cached scenes stay valid
             failed.append(f"{sc['id']}: {e}")
             continue
@@ -145,7 +207,7 @@ def prepare(proj: Path, get_model=None, synth: bool = True, on_progress=None) ->
             continue
         try:
             words[sc["id"]], engines[sc["id"]] = scene_words(ROOT, cfg, ROOT / a["src"], sc["say"], a["duration"],
-                                                             allow_asr=synth and sc["id"] in needed)
+                                                             allow_asr=synth)
         except Exception as e:  # whisper missing/broken must never block a render: fall back to the estimate
             engines[sc["id"]] = f"estimate (whisper failed: {e})"
     try:
@@ -161,7 +223,7 @@ def prepare(proj: Path, get_model=None, synth: bool = True, on_progress=None) ->
     if synth:
         write_json(proj / "timings.json", {"scenes": timings, "totalSeconds": props["totalSeconds"]})
     return {"ok": True, "stage": None, "errors": [], "stale": stale, "totalSeconds": props["totalSeconds"],
-            "targetSeconds": sb.get("targetSeconds"), "shots": shots(props["scenes"]),
+            "targetSeconds": sb.get("targetSeconds"), "shots": shots(props["scenes"]), "warnings": warnings,
             "words": {k: v for k, v in engines.items() if k in needed}}
 
 

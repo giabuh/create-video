@@ -1,6 +1,7 @@
 """VieNeu-backed synthesis. Imports vieneu lazily so the pure modules stay importable without it."""
 import json
 import os
+import random
 import re
 import subprocess
 from pathlib import Path
@@ -99,14 +100,40 @@ def _duration_or_zero(path) -> float:
         return 0.0
 
 
-def synth_to_file(model, say: str, ref_path, tts: dict, out_path) -> float:
-    """Synthesize, post-process (speed, trim, loudness), write atomically (no half-written cache files). Returns seconds."""
-    out_path = Path(out_path)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
+def _seed_all(seed: int) -> None:
+    """Upstream infer() has no seed argument (extra kwargs are ignored), so seed the RNGs it draws from."""
+    random.seed(seed)
+    try:
+        import numpy as np
+        np.random.seed(seed % 2**32)
+    except ImportError:
+        pass
+    try:
+        import torch
+        torch.manual_seed(seed)
+        torch.cuda.manual_seed_all(seed)
+    except ImportError:
+        pass
+
+
+def synth_raw(model, say: str, ref_path, tts: dict, raw_path, seed: int | None = None) -> None:
+    """One raw (unprocessed) take, written atomically. seed None = unseeded."""
+    raw_path = Path(raw_path)
+    raw_path.parent.mkdir(parents=True, exist_ok=True)
+    if seed is not None:
+        _seed_all(seed)
     audio = model.infer(say, ref_audio=str(ref_path), **{k: tts[k] for k in TTS_KEYS if k in tts})
+    tmp = raw_path.with_name(raw_path.name + ".tmp")
+    model.save(audio, str(tmp))
+    os.replace(tmp, raw_path)
+
+
+def synth_to_file(model, say: str, ref_path, tts: dict, out_path) -> float:
+    """Unverified one-shot (voice auditions): synthesize + post-process, atomically. Returns seconds."""
+    out_path = Path(out_path)
     raw = out_path.with_name(out_path.stem + ".raw.wav")
     tmp = out_path.with_name(out_path.stem + ".tmp.wav")
-    model.save(audio, str(raw))
+    synth_raw(model, say, ref_path, tts, raw, tts.get("seed"))
     try:
         postprocess(raw, tmp, tts)
     finally:

@@ -34,12 +34,22 @@ def proj(tmp_path, monkeypatch):
 
 
 def fake_synth(calls):
+    """Stand-in for synth_to_file (voice auditions)."""
     def synth(model, say, ref, tts, out):
         calls.append(say)
         Path(out).parent.mkdir(parents=True, exist_ok=True)
         Path(out).write_bytes(b"wav")
         return 1.5
     return synth
+
+
+def fake_raw(proj, monkeypatch, seeds):
+    """Stand-ins for synth_raw + postprocess (no model, no ffmpeg); records the seed of every take."""
+    def synth_raw(model, say, ref, tts, raw, seed=None):
+        seeds.append((say, seed))
+        Path(raw).write_bytes(b"wav")
+    monkeypatch.setattr(pipeline, "synth_raw", synth_raw)
+    monkeypatch.setattr(pipeline, "postprocess", lambda src, dst, tts: Path(dst).write_bytes(Path(src).read_bytes()))
 
 
 def test_preview_marks_unsynthesized_scenes_stale_and_keeps_timings(proj, monkeypatch):
@@ -64,9 +74,9 @@ def test_preview_estimates_duration_without_old_timings(proj, monkeypatch):
 
 def test_synth_writes_audio_timings_and_reports_progress(proj, monkeypatch):
     calls, progress = [], []
-    monkeypatch.setattr(pipeline, "synth_to_file", fake_synth(calls))
+    fake_raw(proj, monkeypatch, calls)
     res = pipeline.prepare(proj, get_model=lambda: "model", synth=True, on_progress=lambda d, t, s: progress.append((d, t, s)))
-    assert res["ok"] and res["stale"] == [] and calls == ["Xin chào các bạn"]
+    assert res["ok"] and res["stale"] == [] and [c[0] for c in calls] == ["Xin chào các bạn"] and res["warnings"] == []
     assert progress == [(0, 1, "s1"), (1, 1, "s1")]
     assert "mix" not in res and "target" not in res
     assert "mix" not in json.loads((proj / "timings.json").read_text(encoding="utf-8"))
@@ -103,7 +113,7 @@ def _anchor(proj, at):
 
 def test_anchor_resolves_with_the_estimate_when_whisper_is_missing(proj, monkeypatch):
     _anchor(proj, "các bạn")
-    monkeypatch.setattr(pipeline, "synth_to_file", fake_synth([]))
+    fake_raw(proj, monkeypatch, [])
     res = pipeline.prepare(proj, get_model=lambda: "model", synth=True)
     assert res["ok"] and res["words"] == {"s1": "estimate"}
     m = json.loads((proj / "render-props.json").read_text(encoding="utf-8"))["scenes"][0]["motion"][0]
@@ -114,3 +124,66 @@ def test_unknown_anchor_word_is_reported_not_raised(proj, monkeypatch):
     _anchor(proj, "không có")
     res = pipeline.prepare(proj, synth=False)
     assert not res["ok"] and res["stage"] == "anchor" and "'không có' not found" in res["errors"][0]
+
+
+def _asr(monkeypatch, texts):
+    """whisper 'hears' texts[i] on the i-th take."""
+    it = iter(texts)
+    monkeypatch.setattr(pipeline, "whisper_ready", lambda *a: True)
+    monkeypatch.setattr(pipeline, "whisper_words", lambda *a: [{"w": w, "start": 0.1 * i, "end": 0.1 * i + 0.1} for i, w in enumerate(next(it).split())])
+
+
+def test_failed_takes_retry_with_new_seeds_then_pass(proj, monkeypatch):
+    seeds = []
+    fake_raw(proj, monkeypatch, seeds)
+    _asr(monkeypatch, ["blah", "xin", "Xin chào các bạn"])
+    res = pipeline.prepare(proj, get_model=lambda: "model", synth=True)
+    assert res["ok"] and res["warnings"] == [] and len({s for _, s in seeds}) == 3
+    assert any(p.name.endswith(".words.json") for p in (proj / "audio").iterdir())
+    assert not list((proj / "audio").glob("*.try*"))
+    seeds.clear()
+    assert pipeline.prepare(proj, get_model=lambda: pytest.fail("cached"), synth=True)["ok"] and seeds == []
+
+
+def test_all_takes_failing_keeps_best_with_warning(proj, monkeypatch):
+    seeds = []
+    fake_raw(proj, monkeypatch, seeds)
+    _asr(monkeypatch, ["blah", "xin chào", "x"])
+    res = pipeline.prepare(proj, get_model=lambda: "model", synth=True)
+    assert res["ok"] and len(seeds) == 3 and res["warnings"] == ["s1: giọng đọc có thể sai, đã thử 3 lần"]
+    assert len(list((proj / "audio").glob("*.raw.wav"))) == 1
+    # the warning survives a cached rerun
+    assert pipeline.prepare(proj, synth=True)["warnings"] == res["warnings"]
+
+
+def test_post_param_change_reuses_raw_take_but_say_and_seed_resynthesize(proj, monkeypatch):
+    seeds = []
+    fake_raw(proj, monkeypatch, seeds)
+    pipeline.prepare(proj, get_model=lambda: "model", synth=True)
+    assert len(seeds) == 1
+    sb = json.loads((proj / "storyboard.json").read_text(encoding="utf-8"))
+
+    def edit_scene(**kw):
+        sb["scenes"][0].update(kw)
+        (proj / "storyboard.json").write_text(json.dumps(sb, ensure_ascii=False), encoding="utf-8")
+        pipeline.prepare(proj, get_model=lambda: "model", synth=True)
+
+    edit_scene(tts={"speed": 1.1}, pauseAfter=0.5)
+    edit_scene(tts={"speed": 1.1, "loudness": -14})
+    assert len(seeds) == 1
+    edit_scene(tts={"seed": 7})
+    assert len(seeds) == 2
+    edit_scene(say="Xin chào các bạn nhé", tts={"seed": 7})
+    assert len(seeds) == 3
+
+
+def test_pronounce_table_is_applied_to_say_not_caption(proj, monkeypatch):
+    (proj.parents[1] / "brands/demo/pronounce.md").write_text("| a | b |\n|---|---|\n| Zalo | da lô |\n", encoding="utf-8")
+    sb = json.loads((proj / "storyboard.json").read_text(encoding="utf-8"))
+    sb["scenes"][0].update(say="Nhắn Zalo nhé", caption="Nhắn Zalo")
+    (proj / "storyboard.json").write_text(json.dumps(sb, ensure_ascii=False), encoding="utf-8")
+    seeds = []
+    fake_raw(proj, monkeypatch, seeds)
+    pipeline.prepare(proj, get_model=lambda: "model", synth=True)
+    assert seeds[0][0] == "Nhắn da lô nhé"
+    assert json.loads((proj / "render-props.json").read_text(encoding="utf-8"))["scenes"][0]["captions"][0]["text"].startswith("Nhắn Zalo")
