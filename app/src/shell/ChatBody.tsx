@@ -3,11 +3,12 @@ import {ArrowUp, Copy, ImagePlus, MessageSquare, X} from 'lucide-react';
 import {matchPath, useLocation} from 'react-router';
 import type {Engine} from '../../shared/types.ts';
 import {Button, DropdownMenu, EmptyState, IconButton, Select, Spinner, Textarea, toast} from '../ui/index.ts';
-import {chatImageUrl, takeChatInsert, useChat, useChatAccounts, useChatBusy, useChatDraft, useChatInsert, useChatModels, useChats, useCreateChat, useSendChat, useStopChat, uploadChatImage} from '../api/chat.ts';
+import {chatImageUrl, takeChatInsert, useChat, useChatAccounts, useChatBusy, useChatDraft, useChatInsert, useChatModels, useChatSkills, useChats, useCreateChat, useSendChat, useStopChat, uploadChatImage} from '../api/chat.ts';
 import {acceptImages, CHAT_IMAGE_ACCEPT, MAX_CHAT_IMAGES, uploadName} from './chatImages.ts';
 import {copyText} from './clipboard.ts';
 import {isInterrupted, limitText} from './chatView.ts';
 import {mdToHtml} from './markdown.ts';
+import {matchSkills} from './skillPicker.ts';
 import s from './ChatPanel.module.css';
 
 /** The whole chat column (header, log, input). `active` = the panel is visible; `autoFocus` = focus the input when shown. */
@@ -33,6 +34,12 @@ export function ChatBody({active, autoFocus = true}: {active: boolean; autoFocus
   const [model, setModel] = useState('default'); // 'default' = the CLI's own model/effort (Radix Select forbids '')
   const [effort, setEffort] = useState('default');
   const [text, setText] = useState('');
+  const skills = useChatSkills();
+  const found = matchSkills(text, skills.data ?? []);
+  const [hi, setHi] = useState(0);
+  const [dismissed, setDismissed] = useState(false); // Esc closes the list until the text changes
+  const picking = found !== null && found.length > 0 && !dismissed;
+  const chooseSkill = (name: string) => { setText(`/${name} `); inputRef.current?.querySelector('textarea')?.focus(); };
   const [files, setFiles] = useState<File[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
   const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
@@ -150,6 +157,8 @@ export function ChatBody({active, autoFocus = true}: {active: boolean; autoFocus
             {label: 'Phiên Codex', onSelect: () => newChat('codex'), disabled: !hasCodex},
           ]} />
         </div>
+        <details className={s.adv}>
+          <summary>Nâng cao</summary>
         <div className={s.pair}>
           <Select key={acct ? 'set' : 'none'} aria-label="Tài khoản Claude" value={acct || null} onChange={setAccount}
             options={engAccounts.map((a) => ({value: a.name, label: a.name, hint: a.limit?.utilization != null ? `${Math.round(a.limit.utilization * 100)}%` : ''}))} />
@@ -158,6 +167,7 @@ export function ChatBody({active, autoFocus = true}: {active: boolean; autoFocus
           <Select aria-label="Effort" value={eff} onChange={setEffort}
             options={[{value: 'default', label: 'Effort mặc định'}, ...effortOpts.map((e) => ({value: e, label: e[0].toUpperCase() + e.slice(1)}))]} />
         </div>
+        </details>
       </div>
       <div className={s.log} ref={logRef} role="log" aria-live="polite">
         <div ref={innerRef} style={{display: 'flex', flexDirection: 'column', gap: 'var(--sp-2)', flexShrink: 0}}>
@@ -182,7 +192,7 @@ export function ChatBody({active, autoFocus = true}: {active: boolean; autoFocus
                 {copyBtn}
               </div>
             );
-            case 'tool': return <div key={i} className={s.tool} title={`${e.name}: ${e.summary}`}>{e.name}: {e.summary}</div>;
+            case 'tool': { const t = e.name === 'Skill' ? e.summary : `${e.name}: ${e.summary}`; return <div key={i} className={s.tool} title={t}>{t}</div>; }
             case 'error': return (
               <div key={i} className={s.err} role="alert">
                 {e.limit ? <>{limitText(e.limit)}<small>Chọn tài khoản khác ở trên rồi gửi tiếp nếu muốn.</small></> : e.message}
@@ -206,17 +216,33 @@ export function ChatBody({active, autoFocus = true}: {active: boolean; autoFocus
             ))}
           </div>
         )}
+        {picking && (
+          <ul className={s.skills} role="listbox" aria-label="Skill">
+            {found.map((k, i) => (
+              <li key={k.name} role="option" aria-selected={i === hi} className={i === hi ? s.skillOn : undefined}
+                onMouseDown={(e) => { e.preventDefault(); chooseSkill(k.name); }}>
+                <b>/{k.name}</b><span>{k.description}</span>
+              </li>
+            ))}
+          </ul>
+        )}
         <div className={s.inputRow}>
           <IconButton label="Thêm ảnh" icon={<ImagePlus size={18} />} disabled={locked || files.length >= MAX_CHAT_IMAGES} onClick={() => fileRef.current?.click()} />
           <Textarea
             autosize rows={1} value={text} aria-label={`Tin nhắn cho ${engineName}`} disabled={locked}
             placeholder={`Nhắn ${engineName}…`}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => { setText(e.target.value); setHi(0); setDismissed(false); }}
             onPaste={(e) => {
               const imgs = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/'));
               if (imgs.length) { e.preventDefault(); addFiles(imgs); }
             }}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void submit(); } }}
+            onKeyDown={(e) => {
+              if (picking && !e.nativeEvent.isComposing) {
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setHi((h) => (h + (e.key === 'ArrowDown' ? 1 : found.length - 1)) % found.length); return; }
+                if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); chooseSkill(found[Math.min(hi, found.length - 1)].name); return; }
+                if (e.key === 'Escape') { e.preventDefault(); setDismissed(true); return; }
+              }
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void submit(); } }}
           />
           <IconButton className={s.send} label="Gửi tin nhắn" variant="secondary" icon={<ArrowUp size={19} aria-hidden />}
             disabled={!canSend} onClick={() => void submit()} />

@@ -4,7 +4,9 @@ import type {EventBus} from '../events.ts';
 import {HttpError} from '../routes/util.ts';
 import {chatModels, listAccounts} from './accounts.ts';
 import {imageExists, imagePath, promptWithImages} from './images.ts';
+import {repoRoot} from '../paths.ts';
 import {runTurn} from './runner.ts';
+import {codexPrompt, listSkills} from './skills.ts';
 import {appendEvent, readEvents, readIndex, updateIndex} from './store.ts';
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -74,8 +76,9 @@ export class ChatService {
       this.#bus.emit({type: 'chatBusy', chatId: id});
 
       const codex = chat.engine === 'codex';
+      const text = codex ? codexPrompt(m.text, (await listSkills(repoRoot())).map(k => k.name)) : m.text;
       void runTurn({
-        sessionId: codex ? chat.threadId ?? '' : id, resume: codex ? chat.threadId !== null : chat.started, account, model: m.model, effort: m.effort, prompt: promptWithImages(m.text, m.images.map(n => imagePath(id, n))), systemAppend: systemAppend(m.screen, m.slug), signal: ac.signal,
+        sessionId: codex ? chat.threadId ?? '' : id, resume: codex ? chat.threadId !== null : chat.started, account, model: m.model, effort: m.effort, prompt: promptWithImages(text, m.images.map(n => imagePath(id, n))), systemAppend: systemAppend(m.screen, m.slug), signal: ac.signal,
         onEvent: e => { if (e.kind === 'delta') this.#bus.emit({type: 'chat', chatId: id, event: e}); else persist(e); },
         onInit: tid => {
           if (chat.started && (tid === null || tid === chat.threadId)) return;

@@ -42,7 +42,10 @@ export function parseLine(line: string): Parsed | null {
       if (!top || !Array.isArray(content)) break;
       for (const b of content.map(obj)) {
         if (b?.type === 'text' && str(b.text)) out.events.push({kind: 'text', text: b.text as string});
-        else if (b?.type === 'tool_use') out.events.push({kind: 'tool', name: str(b.name) ?? '?', summary: toolSummary(b.input)});
+        else if (b?.type === 'tool_use') {
+          const name = str(b.name) ?? '?', skill = name === 'Skill' ? str(obj(b.input)?.skill) : null;
+          out.events.push({kind: 'tool', name, summary: skill ? `Đang dùng skill ${skill}` : toolSummary(b.input)});
+        }
       }
       break;
     }

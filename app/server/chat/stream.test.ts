@@ -23,6 +23,10 @@ describe('parseLine', () => {
       .toEqual({isError: true, message: 'No conversation found with session ID: x', costUsd: null, durationMs: null, http429: false});
     expect(parseLine('{"type":"result","subtype":"success","is_error":true,"result":"You\'ve hit your limit","api_error_status":429}')!.result!.http429).toBe(true);
   });
+  it('summarises a Skill tool_use by skill name', () => {
+    const line = JSON.stringify({type: 'assistant', message: {content: [{type: 'tool_use', name: 'Skill', input: {skill: 'make-reel', args: 'x'}}]}});
+    expect(parseLine(line)!.events).toEqual([{kind: 'tool', name: 'Skill', summary: 'Đang dùng skill make-reel'}]);
+  });
   it('rejects non-objects', () => {
     expect(parseLine('not json')).toBeNull();
     expect(parseLine('[1]')).toBeNull();

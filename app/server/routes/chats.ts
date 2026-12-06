@@ -1,9 +1,10 @@
 import {readFile, rm, stat} from 'node:fs/promises';
 import path from 'node:path';
 import {Hono} from 'hono';
-import {SLUG_RE} from '../paths.ts';
+import {SLUG_RE, repoRoot} from '../paths.ts';
 import {UUID_RE} from '../chat/service.ts';
 import {IMAGE_NAME_RE, IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_IMAGES, imageDir, imagePath, newImageName} from '../chat/images.ts';
+import {listSkills} from '../chat/skills.ts';
 import {saveUpload} from './uploads.ts';
 import {bodyOf, HttpError} from './util.ts';
 import type {Deps} from './util.ts';
@@ -21,6 +22,7 @@ export function chatRoutes({chat}: Deps): Hono {
   const app = new Hono();
   app.get('/chat/models', async c => c.json(await chat.models()));
   app.get('/chat/accounts', async c => c.json(await chat.accounts()));
+  app.get('/chat/skills', async c => c.json(await listSkills(repoRoot())));
   app.get('/chats', async c => c.json(await chat.list()));
   app.post('/chats', async c => {
     const b = await bodyOf(c);

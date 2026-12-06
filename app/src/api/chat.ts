@@ -8,6 +8,7 @@ export const chatKeys = {accounts: ['chat-accounts'] as const, models: ['chat-mo
 
 export const useChatAccounts = () => useQuery({queryKey: chatKeys.accounts, queryFn: ({signal}) => api<ChatAccount[]>('/chat/accounts', {signal})});
 export const useChatModels = () => useQuery({queryKey: chatKeys.models, queryFn: ({signal}) => api<ChatModels>('/chat/models', {signal})});
+export const useChatSkills = () => useQuery({queryKey: ['chat-skills'], staleTime: 60_000, queryFn: ({signal}) => api<{name: string; description: string}[]>('/chat/skills', {signal})});
 export const useChats = () => useQuery({queryKey: chatKeys.list, queryFn: ({signal}) => api<ChatMeta[]>('/chats', {signal})});
 // poll: fallback while a turn we sent is open, in case the SSE stream silently died (e.g. the API restarted behind the dev proxy)
 export const useChat = (id: string | null, poll = false) => useQuery({
