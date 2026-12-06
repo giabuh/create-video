@@ -32,6 +32,7 @@ const vramFreeMiB = () => execFileP('nvidia-smi', ['--query-gpu=memory.free', '-
 const cached = new Map<string, {key: string; serveUrl: string}>(); // by slug
 let bundleChain: Promise<unknown> = Promise.resolve();
 let lastSlug: string | null = null;
+const MAX_BUNDLES = 3;
 
 /** The generated per-slug index (tools/reel/videos_index.py) the bundle aliases videos/index to; null = full index. */
 function videosIndexFor(slug: string): string | null {
@@ -56,7 +57,7 @@ export function getServeUrl(slug: string, onProgress?: (pct: number) => void): P
   const run = async () => {
     const key = await bundleKey(slug);
     const hit = cached.get(slug);
-    if (hit?.key === key) return hit.serveUrl;
+    if (hit?.key === key) { cached.delete(slug); cached.set(slug, hit); return hit.serveUrl; } // refresh LRU order
     const studio = path.join(repoRoot(), 'studio');
     const target = videosIndexFor(slug);
     const serveUrl = await bundle({
@@ -65,8 +66,12 @@ export function getServeUrl(slug: string, onProgress?: (pct: number) => void): P
       // exact match ($): the per-slug file's own '../<slug>' import must not be aliased too
       webpackOverride: c => target ? {...c, resolve: {...c.resolve, alias: {...c.resolve?.alias, [path.join(studio, 'src/videos') + '$']: target}}} : c,
     });
-    cached.set(slug, {key, serveUrl});
+    cached.delete(slug); cached.set(slug, {key, serveUrl});
     if (hit) await rm(hit.serveUrl, {recursive: true, force: true});
+    for (const [s, old] of cached) { // keep the MAX_BUNDLES most recently used videos' bundles on disk
+      if (cached.size <= MAX_BUNDLES) break;
+      cached.delete(s); await rm(old.serveUrl, {recursive: true, force: true});
+    }
     return serveUrl;
   };
   const p = bundleChain.then(run, run);
