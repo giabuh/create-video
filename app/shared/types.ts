@@ -29,6 +29,7 @@ export type SceneSpec = {
 };
 export type CtaSpec = {title?: string; logoSize?: number; phone?: string; fanpage?: string; address?: string; duration?: number};
 export type Storyboard = {
+  schemaVersion?: number;   // missing = 1 (tools/reel/validate.py migrate)
   template?: string; brand?: string; voice?: string; tts?: Json;
   music?: {file: string; volume?: number} | null; targetSeconds?: number;
   captions?: Json; video?: Json; scenes: SceneSpec[]; cta?: CtaSpec | null;
@@ -36,6 +37,8 @@ export type Storyboard = {
   musicDrop?: {start: Json; end: Json; to?: number}[];   // music level drops, anchored like the motion track
   sfx?: {volume?: number} | null;   // null = all SFX off
 };
+/** Result of the Python storyboard validator (worker cmd "validate"); errors reject a save, warnings are shown. */
+export type ValidationResult = {errors: string[]; warnings: string[]};
 export type Versioned<T> = {data: T; mtime: number};           // mtime = Math.floor(stat.mtimeMs)
 export type Timings = {
   scenes: Record<string, {duration: number; pauseAfter?: number; voice?: string; ref?: string; tts?: Json; cacheKey?: string}>;
@@ -134,3 +137,6 @@ export type ServerEvent =
   | {type: 'chat'; chatId: string; event: ChatEvent}
   | {type: 'chatBusy'; chatId: string | null};
 export type ApiError = {error: string; details?: unknown};
+/** GET /api/samples: effects gallery clips from samples/index.json plus how many projects use each. */
+export type SampleItem = {group: 'transition' | 'anim' | 'motion'; name: string; title: string; description: string; file: string; uses: number};
+export type SamplesResponse = {items: SampleItem[]; missing?: true};

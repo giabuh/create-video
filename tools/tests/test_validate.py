@@ -1,6 +1,8 @@
+import json
+
 import pytest
 
-from reel.validate import validate
+from reel.validate import check, lint_say, migrate, validate
 
 
 @pytest.fixture
@@ -10,6 +12,8 @@ def root(tmp_path):
     for f in ["studio/src/motion/CountUp.tsx", "brands/demo/brand.json", "voices/phuong-short.wav",
               "voices/vy-short.wav", "library/a.mp4", "music/m.mp3"]:
         (tmp_path / f).write_bytes(b"x")
+    (tmp_path / "studio/src/motion-meta.json").write_text(json.dumps(
+        [{"name": n, "ownsExit": False, "slug": None} for n in ("CountUp", "BarChart", "LineChart", "Headline")]))
     return tmp_path
 
 
@@ -218,3 +222,29 @@ def test_validate_web_media_in_scene_media(root, cfg):
     sb = {"scenes": [{"id": "s1", "duration": 2, "media": [{"src": "web.jpg"}]}]}
     errs = validate(sb, cfg, root)
     assert any("web-sourced media must be placed with the kit Footage primitive (it draws the credit)" in e for e in errs)
+
+
+def test_lint_say_warns():
+    w = lint_say({"scenes": [
+        {"id": "a", "say": "Giá 999K"}, {"id": "b", "say": "học Zalo"}, {"id": "c", "say": "tăng 50%"},
+        {"id": "d", "say": "Xin chào các bạn, khuyến nghị ngày mai", "caption": "Giá 999K 50%"}]})
+    assert [x.split(":")[0] for x in w] == ["a", "a", "b", "c", "c"]
+    assert "Zalo" in w[2] and "học" not in w[2]
+
+
+def test_migrate():
+    assert migrate({"scenes": []})["schemaVersion"] == 1
+    assert migrate({"schemaVersion": 1, "scenes": []}) == {"schemaVersion": 1, "scenes": []}
+
+
+def test_check_unknown_component_and_ok(root, cfg):
+    bad = check({"scenes": [{"id": "s1", "duration": 2, "motion": [{"component": "Nope"}]}]}, cfg, root)
+    assert any("Nope" in e for e in bad["errors"])
+    assert check({"scenes": GOOD}, cfg, root) == {"errors": [], "warnings": []}
+
+
+def test_lint_exempts_brand_pronounce_table(root, cfg):
+    sb = {"scenes": [{"id": "s1", "say": "học Zalo", "media": [{"src": "a.mp4"}]}]}
+    assert any("Zalo" in w for w in check(sb, cfg, root)["warnings"])
+    (root / "brands/demo/pronounce.md").write_text("| viết | đọc |\n|---|---|\n| Zalo | da lô |\n", encoding="utf-8")
+    assert check(sb, cfg, root)["warnings"] == []

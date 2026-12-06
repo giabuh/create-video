@@ -6,6 +6,7 @@ import {onChatEvent, resetChatDrafts} from './chat.ts';
 import {api} from './client.ts';
 import {driveToast} from './driveToasts.ts';
 import {qk} from './hooks.ts';
+import {checkStoryboardFile} from './validation.ts';
 
 type Connection = 'open' | 'connecting' | 'lost';
 
@@ -99,7 +100,10 @@ function toastFinished(job: Job, prev: Job | undefined) {
   const r = job.result ?? {};
   if (job.kind === 'render') {
     const version = typeof r.version === 'string' ? r.version : null;
-    toast({title: version ? `Đã render ${version}` : 'Đã render xong', tone: 'success', action: job.project ? {label: 'Xem bản', onClick: () => navigate(`/p/${encodeURIComponent(job.project!)}/renders`)} : undefined});
+    const slug = job.project ? encodeURIComponent(job.project) : null;
+    toast({title: 'Render xong', description: version ?? undefined, tone: 'success',
+      action: slug ? {label: 'Xem', onClick: () => navigate(`/p/${slug}/renders`)} : undefined,
+      download: slug && version ? {label: 'Tải về', href: `/projects/${slug}/${encodeURIComponent(version)}.mp4`} : undefined});
   } else if (job.kind === 'voice') toast({title: 'Đã tạo giọng', tone: 'success'});
   else if (job.kind === 'ingest') toast({title: `Đã nhập ${Array.isArray(r.added) ? r.added.length : 0} file`, tone: 'success'});
 }
@@ -129,6 +133,8 @@ export function useServerEvents(): void {
     let flushTimer: ReturnType<typeof setTimeout> | undefined;
     const onChanged = (path: string) => { // coalesce bursts of file events into one invalidation
       if (import.meta.env.PROD && path.startsWith('studio/src/')) void offerReloadOnNewBuild();
+      const sb = /^projects\/([^/]+)\/storyboard\.json$/.exec(path);
+      if (sb) checkStoryboardFile(sb[1]);
       keysForPath(path).forEach((k) => pending.set(JSON.stringify(k), k));
       flushTimer ??= setTimeout(() => {
         flushTimer = undefined;

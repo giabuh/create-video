@@ -13,6 +13,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from reel import pipeline  # noqa: E402
+from reel.config import apply_template, load_json  # noqa: E402
+from reel.validate import check  # noqa: E402
+from reel.videos_index import write_videos_index  # noqa: E402
 
 SLUG = re.compile(r"^[a-z0-9_][a-z0-9_-]{0,63}$")
 
@@ -61,6 +64,16 @@ class Worker:
                 return {"id": rid, "ok": False, "errors": [f"bad project: {slug}"]}
             res = pipeline.prepare(pipeline.ROOT / "projects" / slug, self.get_model, synth=True, on_progress=progress)
             return {"id": rid, **res}
+        if cmd == "validate":
+            slug = str(req.get("slug", ""))
+            if not SLUG.match(slug):
+                return {"id": rid, "ok": False, "errors": [f"bad project: {slug}"]}
+            sb = req.get("storyboard")
+            if not isinstance(sb, dict):
+                sb = load_json(pipeline.ROOT / "projects" / slug / "storyboard.json")
+            write_videos_index(pipeline.ROOT)  # new per-video components must be known
+            cfg = apply_template(load_json(pipeline.ROOT / "config.json"), sb)
+            return {"id": rid, "ok": True, **check(sb, cfg, pipeline.ROOT)}
         if cmd == "try":
             for k in ("voice", "text"):
                 if k not in req:

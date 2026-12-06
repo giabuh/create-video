@@ -10,7 +10,7 @@ import {deleteRender, PUBLISHED_MSG, runDriveDelete, UPLOADING_MSG, uploadVersio
 import {withSlugLock} from '../slugLock.ts';
 import {readJsonOr, writeJsonAtomic} from '../store.ts';
 import {listVersions, projectStatus, readMeta, writeMeta} from '../versions.ts';
-import type {Config, DriveStatus, ProjectDetail, ProjectSummary, RenderProps, Storyboard, Timings} from '../../shared/types.ts';
+import type {Config, DriveStatus, Json, ValidationResult, ProjectDetail, ProjectSummary, RenderProps, Storyboard, Timings} from '../../shared/types.ts';
 import {bodyOf, HttpError, isObj, mtimeField, needEditable, needProject, readConfig, readStoryboard, slugParam} from './util.ts';
 import type {Deps, WorkerLike} from './util.ts';
 
@@ -43,11 +43,21 @@ const isBusy = (jobs: JobQueue, slug: string) => jobs.hasLive(j => (j.kind === '
 
 const FORMATS: Record<string, {width: number; height: number} | undefined> = {doc: undefined, ngang: {width: 1920, height: 1080}};
 
-/** storyboard.video deep-merged over config.video (only width/height matter here). */
+/** Same merge order as tools/reel/config.py: config.video, then config.templates.<template>.video, then storyboard.video (only width/height matter). */
 const sizeOf = (sb: Storyboard, config: Config) => {
-  const v = (sb.video ?? {}) as {width?: unknown; height?: unknown};
-  return {width: typeof v.width === 'number' ? v.width : config.video.width, height: typeof v.height === 'number' ? v.height : config.video.height};
+  const t = (config.templates?.[sb.template ?? config.defaults.template] as {video?: Json} | undefined)?.video;
+  const v = {...config.video, ...t, ...(sb.video as Json | undefined)} as {width: number; height: number};
+  return {width: v.width, height: v.height};
 };
+
+const VALIDATE_WAIT_MS = 5000;
+/** Python validator through the worker. null = unavailable (worker busy with a voice job, down or erroring): saving must not depend on it. */
+async function validateVia(worker: WorkerLike, slug: string, storyboard?: unknown): Promise<ValidationResult | null> {
+  const timeout = new Promise<null>(r => setTimeout(() => r(null), VALIDATE_WAIT_MS).unref());
+  const r = await Promise.race([worker.request('validate', {slug, ...(storyboard !== undefined && {storyboard})}), timeout]).catch(() => null);
+  if (!r || !r.ok || !Array.isArray(r.errors) || !Array.isArray(r.warnings)) return null;
+  return {errors: r.errors as string[], warnings: r.warnings as string[]};
+}
 
 const optStr = (v: unknown, what: string): string | undefined => {
   if (v === undefined) return undefined;
@@ -120,7 +130,24 @@ export function projectRoutes({jobs, worker}: Deps): Hono {
     await needEditable(slug);
     const b = await bodyOf(c);
     if (!isObj(b.storyboard) || !Array.isArray(b.storyboard.scenes)) throw new HttpError(400, 'storyboard.scenes must be an array');
-    return c.json({mtime: await writeJsonAtomic(safeJoin('projects', slug, 'storyboard.json'), b.storyboard, mtimeField(b.baseMtime))});
+    const baseMtime = mtimeField(b.baseMtime);
+    const v = await validateVia(worker, slug, b.storyboard);
+    let warnings = v?.warnings ?? [];
+    if (v?.errors.length) {
+      // only errors the stored storyboard did not already have block the save: an old project stays editable
+      const old = new Set((await validateVia(worker, slug))?.errors ?? []);
+      const fresh = v.errors.filter(e => !old.has(e));
+      if (fresh.length) throw new HttpError(400, `Storyboard có lỗi, chưa lưu:\n- ${fresh.join('\n- ')}`, {...v, errors: fresh});
+      warnings = [...v.errors, ...warnings];
+    }
+    return c.json({mtime: await writeJsonAtomic(safeJoin('projects', slug, 'storyboard.json'), b.storyboard, baseMtime), warnings});
+  });
+
+  // the file on disk (used after an external/AI change)
+  app.get('/projects/:slug/validate', async c => {
+    const slug = c.req.param('slug');
+    await needProject(slug);
+    return c.json(await validateVia(worker, slug) ?? {errors: [], warnings: []});
   });
 
   app.post('/projects/:slug/preview', async c => {

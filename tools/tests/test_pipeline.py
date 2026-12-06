@@ -105,8 +105,8 @@ def test_try_variants_writes_tries_json(proj, monkeypatch):
 
 def _anchor(proj, at):
     sb = json.loads((proj / "storyboard.json").read_text(encoding="utf-8"))
-    (proj.parents[1] / "studio/src/motion").mkdir(parents=True, exist_ok=True)
-    (proj.parents[1] / "studio/src/motion/Text.tsx").write_text("")
+    (proj.parents[1] / "studio/src/motion").mkdir(parents=True, exist_ok=True)  # prepare regenerates motion-meta.json from the registry
+    (proj.parents[1] / "studio/src/motion/registry.ts").write_text("export const M = {\n  Text: defineMotion({component: Text}),\n};\n")
     sb["scenes"][0]["motion"] = [{"component": "Text", "props": {"text": "x"}, "at": at}]
     (proj / "storyboard.json").write_text(json.dumps(sb, ensure_ascii=False), encoding="utf-8")
 

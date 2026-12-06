@@ -6,7 +6,10 @@ from pathlib import Path
 from .config import apply_template, load_json, pick, resolve_names, resolve_scene_voice
 from .media_refs import prop_media
 from .platform import platform_for
-from .videos_index import video_motion_keys
+from .pronounce import load_pronounce
+from .videos_index import load_motion_meta, motion_key
+
+SCHEMA_VERSION = 1
 
 EFFECTS = {"none", "zoom-in", "zoom-out", "pan-left", "pan-right", "glitch"}
 MEDIA_TRANSITIONS = {"cut", "fade", "slide"}
@@ -176,6 +179,49 @@ def validate(storyboard: dict, config: dict, root) -> list[str]:
     return errs
 
 
+def migrate(sb: dict) -> dict:
+    """Bring an older storyboard up to SCHEMA_VERSION (today: only stamps the version)."""
+    sb.setdefault("schemaVersion", SCHEMA_VERSION)
+    return sb
+
+
+_SYLLABLE = re.compile(r"^(ngh|ng|nh|ph|th|tr|ch|gh|gi|kh|qu|[bcdghklmnpqrstvx])?[aeiouy]+(ng|nh|ch|[cmnpt])?$")
+
+
+def _is_vietnamese(tok: str) -> bool:
+    t = unicodedata.normalize("NFD", tok.lower().replace("đ", "d"))
+    return bool(_SYLLABLE.match("".join(c for c in t if not unicodedata.combining(c))))
+
+
+def lint_say(storyboard: dict, known: frozenset = frozenset()) -> list[str]:
+    """Warnings (not errors) for spoken text the TTS will probably misread. `known`: lowercase words the brand pronounce table already fixes."""
+    out = []
+    for i, sc in enumerate(storyboard.get("scenes") or []):
+        say = sc.get("say")
+        if not isinstance(say, str):
+            continue
+        sid = sc.get("id") or f"#{i + 1}"
+        if re.search(r"\d", say):
+            out.append(f"{sid}: lời đọc có chữ số, hãy viết chữ ra như cách đọc")
+        if re.search(r"[%+/&@]", say):
+            out.append(f"{sid}: lời đọc có ký hiệu (% + / & @), hãy viết chữ ra như cách đọc")
+        latin = [t for t in re.findall(r"[^\W\d_]+", say) if t.lower() not in known and ((len(t) > 1 and t.isupper()) or not _is_vietnamese(t))]
+        if latin:
+            out.append(f"{sid}: lời đọc có từ có thể đọc sai: {', '.join(dict.fromkeys(latin))}")
+    return out
+
+
+def check(storyboard: dict, config: dict, root) -> dict:
+    """{errors, warnings} for the app's save-time validation."""
+    sb = migrate(storyboard)
+    # an empty storyboard is a valid draft while editing; prepare/render still reject it
+    errors = [e for e in validate(sb, config, root) if e != "scenes: storyboard has no scenes"]
+    _, brand = resolve_names(apply_template(config, sb), sb)
+    known = frozenset(w.lower() for written, _ in load_pronounce(Path(root) / "brands" / brand / "pronounce.md")
+                      for w in re.findall(r"[^\W\d_]+", written))
+    return {"errors": errors, "warnings": lint_say(sb, known)}
+
+
 def _word_key(w: str) -> str:
     w = unicodedata.normalize("NFC", w)  # same as wordKey in studio storyLayout.ts
     return re.sub(r"^[^\w%]+|[^\w%]+$", "", w).lower()
@@ -201,12 +247,8 @@ def _word_ref_errors(v, where: str) -> list[str]:
 def _layer_errors(mo: dict, where: str, root: Path, media_index: dict | None = None) -> list[str]:
     errs = []
     comp = mo.get("component", "")
-    if "/" in comp:
-        slug, _, name = comp.partition("/")
-        if name not in video_motion_keys(root).get(slug, []):
-            errs.append(f"{where}: motion component '{comp}' not found in studio/src/videos/{slug}/index.ts")
-    elif not (root / "studio/src/motion" / f"{comp}.tsx").is_file():
-        errs.append(f"{where}: motion component '{comp}' not found in studio/src/motion/")
+    if comp not in {motion_key(e) for e in load_motion_meta(root)}:
+        errs.append(f"{where}: motion component '{comp}' not found (studio/src/motion-meta.json)")
     # shortcut: per-component check, upgrade to schema-driven validation if more components need required props
     if comp in ("BarChart", "LineChart", "Headline") and not str((mo.get("props") or {}).get("source") or "").strip():
         errs.append(f"{where} {comp}: props.source is required (Nguồn số liệu)")

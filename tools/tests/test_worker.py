@@ -52,7 +52,8 @@ def test_ping_and_bad_json(monkeypatch):
 
 def test_prepare_streams_progress_and_loads_model_once(proj, monkeypatch):  # proj fixture copied from test_pipeline.py
     loads = []
-    monkeypatch.setattr(pipeline, "synth_to_file", lambda m, say, ref, tts, out: (out.parent.mkdir(parents=True, exist_ok=True), out.write_bytes(b"w"), 1.0)[2])
+    monkeypatch.setattr(pipeline, "synth_raw", lambda m, say, ref, tts, raw, seed=None: raw.write_bytes(b"w"))
+    monkeypatch.setattr(pipeline, "postprocess", lambda src, dst, tts: dst.write_bytes(src.read_bytes()))
     monkeypatch.setattr(worker, "detect_device", lambda: "cpu")
     msgs = run(['{"id":"a","cmd":"prepare","project":"p1"}', '{"id":"b","cmd":"prepare","project":"p1"}'],
                monkeypatch, loader=lambda: loads.append(1) or "model")
@@ -73,3 +74,13 @@ def test_non_object_request_and_missing_field(monkeypatch):
     assert [m["ok"] for m in msgs] == [False, False, False, False, True]
     assert msgs[0]["id"] is None
     assert msgs[3] == {"id": "t", "ok": False, "errors": ["missing field: voice"]}
+
+
+def test_validate_cmd_no_model(proj, monkeypatch):
+    bad = {"scenes": [{"id": "s1", "say": "Giá 999K", "media": [{"src": "a.jpg"}], "motion": [{"component": "Nope"}]}]}
+    msgs = run([json.dumps({"id": "1", "cmd": "validate", "slug": "p1"}),
+                json.dumps({"id": "2", "cmd": "validate", "slug": "p1", "storyboard": bad}),
+                json.dumps({"id": "3", "cmd": "validate", "slug": "../x"})], monkeypatch, loader=lambda: 1 / 0)
+    assert msgs[0]["ok"] and msgs[0]["errors"] == [] and msgs[0]["warnings"] == []
+    assert msgs[1]["ok"] and any("Nope" in e for e in msgs[1]["errors"]) and msgs[1]["warnings"]
+    assert msgs[2]["ok"] is False

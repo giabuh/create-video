@@ -1,4 +1,5 @@
 import type {ApiError} from '../../shared/types.ts';
+import {showProblems} from './validation.ts';
 
 export class HttpError extends Error {
   status: number;
@@ -26,5 +27,6 @@ export async function api<T>(path: string, init: {method?: string; body?: unknow
   let json: unknown = null;
   if (text) { try { json = JSON.parse(text); } catch { /* non-JSON error page from a proxy */ } }
   if (!res.ok) throw new HttpError(res.status, json && typeof json === 'object' && 'error' in json ? (json as ApiError) : null);
+  if (init.method === 'PUT' && /\/storyboard$/.test(path) && json) showProblems(json as {warnings?: string[]}); // saved with warnings
   return json as T;
 }

@@ -37,6 +37,34 @@ describe('projects routes', () => {
     expect((await req('/api/projects', {method: 'POST', body: '{bad', headers: {'content-type': 'application/json'}})).status).toBe(400);
   });
 
+  it('storyboard PUT validates through the worker: errors reject, warnings pass through', async () => {
+    const root = await makeTestRoot();
+    const {req, worker} = setup();
+    const wr = worker.request as unknown as ReturnType<typeof vi.fn>;
+    const d = await (await req('/api/projects/p1')).json();
+    let mtime = d.storyboard.mtime;
+    const put = async (sb: object) => { const r = await req('/api/projects/p1/storyboard', {method: 'PUT', json: {storyboard: sb, baseMtime: mtime}}); if (r.status === 200) { const j = await r.clone().json(); mtime = j.mtime; } return r; };
+    const before = await readFile(path.join(root, 'projects/p1/storyboard.json'), 'utf8');
+    wr.mockResolvedValueOnce({ok: true, errors: ['s1: motion component \'Nope\' not found'], warnings: []}) // new
+      .mockResolvedValueOnce({ok: true, errors: [], warnings: []});                                          // stored is clean
+    const bad = await put({scenes: [{id: 's1'}]});
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).error).toMatch(/^Storyboard có lỗi, chưa lưu:\n- s1: motion component/);
+    expect(await readFile(path.join(root, 'projects/p1/storyboard.json'), 'utf8')).toBe(before);
+    wr.mockResolvedValueOnce({ok: true, errors: [], warnings: ['s1: lời đọc có chữ số']});
+    const ok = await put({scenes: [{id: 's1', say: '999'}]});
+    expect(ok.status).toBe(200);
+    expect((await ok.json()).warnings).toEqual(['s1: lời đọc có chữ số']);
+    expect(wr).toHaveBeenCalledWith('validate', expect.objectContaining({slug: 'p1'}));
+    // an error the stored storyboard already has does not block: it comes back as a warning
+    wr.mockResolvedValueOnce({ok: true, errors: ['s1: old problem'], warnings: ['w']}).mockResolvedValueOnce({ok: true, errors: ['s1: old problem'], warnings: []});
+    const old = await put({scenes: [{id: 's1'}]});
+    expect(old.status).toBe(200);
+    expect((await old.json()).warnings).toEqual(['s1: old problem', 'w']);
+    wr.mockRejectedValueOnce(new Error('worker down'));   // validator unavailable: still saves
+    expect((await put({scenes: [{id: 's1'}]})).status).toBe(200);
+  });
+
   it('format: ngang only for explainer, validated, reflected in size', async () => {
     await makeTestRoot();
     const {req} = setup();

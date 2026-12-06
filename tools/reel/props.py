@@ -4,11 +4,14 @@ from pathlib import Path
 from .align import estimate_words, find_word
 from .captions import chunk_caption
 from .media_refs import IMAGE_EXTS, media_uses
+from .config import ROOT
 from .platform import platform_for
+from .videos_index import load_motion_meta, motion_key
 
-# Cards that animate their own exit (registered with ownsExit: true in studio/src/motion/registry.ts): no default fade.
-OWNS_EXIT = {"Ribbon", "TwoTier", "Callout", "PinLabel", "GlossyPill", "GiantText", "OfferCard", "Stamp",
-            "MaxKinetic", "MaxOffer", "MaxPhone", "MaxSteps", "FeedPhone"}
+
+def owns_exit() -> set[str]:
+    """Cards that animate their own exit (ownsExit: true in the generated studio/src/motion-meta.json): no default fade."""
+    return {motion_key(e) for e in load_motion_meta(ROOT) if e["ownsExit"]}
 
 
 def _media(items: list[dict], scene_dur: float, sizes: dict | None = None) -> list[dict]:
@@ -70,7 +73,7 @@ def _layer(m: dict, start: float, duration: float, has_media: bool) -> dict:
         "backdrop": backdrop, "scale": float(m.get("scale", 1)), "rotate": float(m.get("rotate", 0)),
         "opacity": float(m.get("opacity", 1)),
         "enter": _anim(m.get("enter"), "none"),
-        "exit": _anim(m.get("exit"), "none" if position == "full" or m["component"] in OWNS_EXIT else "fade", 0.25 if m.get("exit") is None else 0.35),
+        "exit": _anim(m.get("exit"), "none" if position == "full" or m["component"] in owns_exit() else "fade", 0.25 if m.get("exit") is None else 0.35),
         "keyframes": [dict(k) for k in m.get("keyframes") or []],
         "colors": m.get("colors") or None,
     }

@@ -13,12 +13,10 @@ describe('motion forms from zod schemas', () => {
     expect(motionTitle('PriceTag')).toBe('Thẻ giá');
     expect(motionTitle('Whatever')).toBe('Whatever');
   });
-  it('registers the new cards and keeps props.py OWNS_EXIT in sync with ownsExit', () => {
+  it('registers the new cards and keeps studio/src/motion-meta.json (read by props.py) in sync with ownsExit', () => {
     expect(motionNames()).toEqual(expect.arrayContaining(['Ribbon', 'TwoTier', 'Callout', 'PinLabel', 'GlossyPill', 'GiantText']));
-    const py = readFileSync(new URL('../../../../tools/reel/props.py', import.meta.url), 'utf8');
-    const m = /OWNS_EXIT = \{([^}]*)\}/.exec(py);
-    if (!m) throw new Error('tools/reel/props.py: no line matching `OWNS_EXIT = {"A", "B"}` (was it reformatted?)');
-    const set = m[1].match(/"(\w+)"/g)!.map((s) => s.slice(1, -1)).sort();
+    const meta = JSON.parse(readFileSync(new URL('../../../../studio/src/motion-meta.json', import.meta.url), 'utf8')) as {name: string; ownsExit: boolean; slug: string | null}[];
+    const set = meta.filter((e) => !e.slug && e.ownsExit).map((e) => e.name).sort();
     expect(set).toEqual(Object.entries(MOTION).filter(([, d]) => d.ownsExit).map(([n]) => n).sort());
   });
   it('BarChart and LineChart require a source and parse rows leniently', () => {

@@ -73,7 +73,7 @@ export class VoiceWorker {
     p.resolve(m as WorkerReply);
   }
 
-  request(cmd: 'prepare' | 'try' | 'ping', payload: Json, onProgress?: Progress): Promise<WorkerReply> {
+  request(cmd: 'prepare' | 'try' | 'ping' | 'validate', payload: Json, onProgress?: Progress): Promise<WorkerReply> {
     const run = () => new Promise<WorkerReply>((resolve, reject) => {
       this.start();
       const id = String(++this.#seq);

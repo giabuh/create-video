@@ -315,3 +315,16 @@ def test_props_media_meta():
         "author": "Shixart", "license": "CC BY 2.0", "sourceUrl": "https://example.org/w.jpg",
     }
     assert "unused.jpg" not in p["mediaMeta"]
+
+
+def test_owns_exit_from_motion_meta(tmp_path, monkeypatch):
+    import json
+    from reel import props
+    (tmp_path / "studio/src").mkdir(parents=True)
+    (tmp_path / "studio/src/motion-meta.json").write_text(json.dumps([
+        {"name": "Own", "ownsExit": True, "slug": None}, {"name": "Plain", "ownsExit": False, "slug": None},
+        {"name": "Mine", "ownsExit": True, "slug": "v1"}]))
+    monkeypatch.setattr(props, "ROOT", tmp_path)
+    assert props.owns_exit() == {"Own", "v1/Mine"}
+    ex = lambda c: props._layer({"component": c, "position": "top"}, 0, 1, False)["exit"]["type"]  # noqa: E731
+    assert (ex("Own"), ex("v1/Mine"), ex("Plain")) == ("none", "none", "fade")
