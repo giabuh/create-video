@@ -123,7 +123,7 @@ def synth_raw(model, say: str, ref_path, tts: dict, raw_path, seed: int | None =
     if seed is not None:
         _seed_all(seed)
     audio = model.infer(say, ref_audio=str(ref_path), **{k: tts[k] for k in TTS_KEYS if k in tts})
-    tmp = raw_path.with_name(raw_path.name + ".tmp")
+    tmp = raw_path.with_suffix(".tmp.wav")  # soundfile picks the format from the extension
     model.save(audio, str(tmp))
     os.replace(tmp, raw_path)
 

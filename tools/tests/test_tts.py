@@ -4,7 +4,7 @@ import subprocess
 
 import pytest
 
-from reel.tts import postprocess, probe_duration, probe_rate
+from reel.tts import postprocess, probe_duration, probe_rate, synth_raw
 
 pytestmark = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
 
@@ -45,3 +45,18 @@ def test_pure_silence_is_not_trimmed_to_nothing(tmp_path):
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono", "-t", "1", str(src)], check=True)
     postprocess(src, out, {"trimSilence": True, "loudness": -16})
     assert probe_duration(out) == pytest.approx(1.0, abs=0.03)
+
+
+def test_synth_raw_saves_to_a_wav_named_temp_file(tmp_path):
+    """soundfile infers the format from the extension: the temp file must end in .wav."""
+    class Model:
+        def infer(self, say, ref_audio, **kw):
+            return b"audio"
+
+        def save(self, audio, path):
+            assert path.endswith(".wav"), path
+            open(path, "wb").write(audio)
+
+    raw = tmp_path / "s1-abc.raw.try0.tmp.wav"
+    synth_raw(Model(), "xin chào", tmp_path / "ref.wav", {}, raw, seed=1)
+    assert raw.read_bytes() == b"audio" and not list(tmp_path.glob("*.tmp.tmp.wav"))
