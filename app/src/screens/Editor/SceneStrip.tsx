@@ -2,7 +2,7 @@ import {memo, useEffect, useImperativeHandle, useRef} from 'react';
 import {Megaphone} from 'lucide-react';
 import {fmtClock, fmtSec} from '../../ui/index.ts';
 import {useEditor} from './EditorContext.tsx';
-import {sceneRange} from './editorState.ts';
+import {sceneLabel, sceneRange} from './editorState.ts';
 import {sceneAtFrame} from './moment.ts';
 import {Thumb} from './SceneThumb.tsx';
 import s from './SceneStrip.module.css';
@@ -92,7 +92,7 @@ export const SceneStrip = memo(function SceneStrip({ref}: {ref: React.Ref<SceneS
 
   return (
     <div ref={stripRef} className={s.strip} role="group" aria-label="Các cảnh">
-      {storyboard.scenes.map((sc) => chip(sc.id, sc.id, `Tới cảnh ${sc.id}`, <Thumb scene={sc} bg={bg} />))}
+      {storyboard.scenes.map((sc) => chip(sc.id, sceneLabel(sc), `Tới cảnh ${sc.id}`, <Thumb scene={sc} bg={bg} />))}
       {renderProps.cta && chip('cta', 'CTA', 'Tới CTA', <Megaphone size={20} aria-hidden />)}
     </div>
   );

@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import type {RenderProps, SceneSpec, Storyboard} from '../../../shared/types.ts';
-import {addScene, duplicateScene, errorsByScene, newSceneId, removeScene, sceneKind, sceneStart, shouldAdopt, updateScene} from './editorState.ts';
+import {addScene, duplicateScene, moveScene, sceneLabel, errorsByScene, newSceneId, removeScene, sceneKind, sceneStart, shouldAdopt, updateScene} from './editorState.ts';
 
 const sb: Storyboard = {scenes: [
   {id: 's1', say: 'a', caption: 'A', media: [{src: 'x.mp4'}], highlight: ['A']},
@@ -60,5 +60,17 @@ describe('editorState', () => {
   it('errorsByScene keeps only known scene ids', () => {
     const m = errorsByScene(['s2: thiếu media', 'zz: x', 'general error'], ['s1', 's2']);
     expect([...m.keys()]).toEqual(['s2']);
+  });
+  it('moveScene swaps with the neighbour, no-op at edges or for an unknown id', () => {
+    expect(moveScene(sb, 'd', -1)).toBe(sb);
+    expect(moveScene(sb, 's2', -1).scenes.map((s) => s.id)).toEqual(['s1', 's2', 's3m']);
+    expect(moveScene(sb, 's1', -1)).toBe(sb);
+    expect(moveScene(sb, 's2', 1)).toBe(sb);
+    expect(moveScene(sb, 'nope', 1)).toBe(sb);
+  });
+  it('sceneLabel is the first 4 words of say, else the id', () => {
+    expect(sceneLabel({id: 's1', say: '  Một hai ba bốn năm sáu'})).toBe('Một hai ba bốn');
+    expect(sceneLabel({id: 's2', say: '   '})).toBe('s2');
+    expect(sceneLabel({id: 's3'})).toBe('s3');
   });
 });

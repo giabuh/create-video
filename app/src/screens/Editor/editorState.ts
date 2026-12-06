@@ -23,6 +23,19 @@ export function duplicateScene(sb: Storyboard, id: string): {sb: Storyboard; id:
   return {sb: insertAfter(sb, i, {...structuredClone(sb.scenes[i]), id: nid}), id: nid};
 }
 
+/** Swap a scene with its neighbour; same object when the id is unknown or already at the edge. */
+export function moveScene(sb: Storyboard, id: string, dir: -1 | 1): Storyboard {
+  const i = sb.scenes.findIndex((s) => s.id === id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= sb.scenes.length) return sb;
+  const scenes = [...sb.scenes];
+  [scenes[i], scenes[j]] = [scenes[j], scenes[i]];
+  return {...sb, scenes};
+}
+
+/** Filmstrip label: the first 4 words of what is said, else the id. */
+export const sceneLabel = (s: SceneSpec): string => s.say?.trim().split(/\s+/).slice(0, 4).join(' ') || s.id;
+
 export const removeScene = (sb: Storyboard, id: string): Storyboard => ({...sb, scenes: sb.scenes.filter((s) => s.id !== id)});
 
 export function updateScene(sb: Storyboard, id: string, patch: Partial<SceneSpec>): Storyboard {

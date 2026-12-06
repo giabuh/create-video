@@ -5,7 +5,9 @@ import {Reel} from '@studio/Reel';
 import {Button, EmptyState, IconButton, Popover, Skeleton} from '../../ui/index.ts';
 import {useEditor} from './EditorContext.tsx';
 import {insertChatText} from '../../api/chat.ts';
+import {sceneStart} from './editorState.ts';
 import {momentTag, sceneAtFrame} from './moment.ts';
+import {ScenePanel} from './ScenePanel.tsx';
 import {SceneStrip, type SceneStripHandle} from './SceneStrip.tsx';
 import {useVoiceAction} from './TopBar.tsx';
 import s from './PreviewPane.module.css';
@@ -23,9 +25,12 @@ const mediaError = ({error}: {error: Error}): React.ReactNode => {
 };
 
 export function PreviewPane(): React.JSX.Element {
-  const {storyboard, renderProps, stale, errors, previewOk, previewing, playerRef} = useEditor();
+  const {storyboard, update, seekToScene, renderProps, stale, errors, previewOk, previewing, playerRef} = useEditor();
   const voice = useVoiceAction();
   const [playback, setPlayback] = useState({playing: false, muted: false, fullscreen: false, volume: 1});
+  const [sceneId, setSceneId] = useState<string | null>(null); // scene at the playhead; set state only on a change
+  // after a panel edit: keep this scene selected and seek to it once the next preview (new timings) arrives
+  const pendingSel = useRef<{id: string; base: typeof renderProps} | null>(null);
   const stripRef = useRef<SceneStripHandle>(null);
   const seekRef = useRef<HTMLInputElement>(null);
   const timeRef = useRef<HTMLSpanElement>(null);
@@ -47,7 +52,8 @@ export function PreviewPane(): React.JSX.Element {
       }
     }
     stripRef.current?.showFrame(frame);
-  }, [fps, lastFrame]);
+    if (!pendingSel.current) setSceneId(sceneAtFrame(renderProps, frame));
+  }, [fps, lastFrame, renderProps]);
 
   useEffect(() => {
     const player = ready ? playerRef.current : null;
@@ -88,6 +94,19 @@ export function PreviewPane(): React.JSX.Element {
   useEffect(() => {
     if (ready && !drag.current && playerRef.current) paintFrame(Math.min(lastFrame, playerRef.current.getCurrentFrame()));
   }, [renderProps, ready, playerRef, paintFrame, lastFrame]);
+
+  const select = (id: string | null) => {
+    setSceneId(id);
+    pendingSel.current = id ? {id, base: renderProps} : null;
+  };
+  useEffect(() => {
+    const p = pendingSel.current;
+    if (!p || renderProps === p.base || sceneStart(renderProps, p.id) === null) return;
+    pendingSel.current = null;
+    seekToScene(p.id);
+  }, [renderProps, seekToScene]);
+  // before the first frame event (load) or after the selected scene is gone, show the scene at the start
+  const shownId = storyboard.scenes.some((x) => x.id === sceneId) ? sceneId : renderProps ? sceneAtFrame(renderProps, 0) : null;
 
   const moveScrub = (frame: number) => {
     const player = playerRef.current;
@@ -172,6 +191,7 @@ export function PreviewPane(): React.JSX.Element {
           }}>Sửa chỗ này</Button>
         </div>}
       </div>}
+      {shownId && <ScenePanel storyboard={storyboard} id={shownId} update={update} onSelect={select} />}
       {previewing && <span className={s.hint} role="status">Đang cập nhật…</span>}
       {stale.length > 0 && (
         <div className={s.banner}>

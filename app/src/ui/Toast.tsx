@@ -5,7 +5,7 @@ import {IconButton} from './IconButton.tsx';
 import {Button} from './Button.tsx';
 import o from './Overlay.module.css';
 
-type ToastInput = {title: string; description?: string; tone?: 'info' | 'success' | 'error'; action?: {label: string; onClick(): void}; duration?: number};
+type ToastInput = {title: string; description?: string; tone?: 'info' | 'success' | 'error'; action?: {label: string; onClick(): void}; download?: {label: string; href: string}; duration?: number};
 type Item = ToastInput & {id: number};
 
 const MAX = 4;
@@ -39,6 +39,7 @@ export function Toaster(): React.JSX.Element {
               {t.description && <RToast.Description className={o.toastDesc}>{t.description}</RToast.Description>}
             </div>
             {t.action && <RToast.Action asChild altText={t.action.label}><Button size="sm" onClick={t.action.onClick}>{t.action.label}</Button></RToast.Action>}
+            {t.download && <Button size="sm" onClick={() => { const a = document.createElement('a'); a.href = t.download!.href; a.download = ''; a.click(); }}>{t.download.label}</Button>}
             <RToast.Close asChild><IconButton label="Đóng thông báo" icon={<X size={18} />} size="sm" /></RToast.Close>
           </RToast.Root>
         );

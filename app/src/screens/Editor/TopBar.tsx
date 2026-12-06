@@ -76,6 +76,10 @@ export function TopBar(): React.JSX.Element {
   };
   const ask = () => (stale.length ? setConfirm(true) : doRender());
   const openVersions = () => void nav(`/p/${encodeURIComponent(slug)}/renders`);
+  const saveChip = save.state === 'error'
+    ? <span className={s.save} role="status">Lỗi lưu — <Button size="sm" onClick={() => void save.retry()}>Thử lại</Button></span>
+    : save.state === 'saving' || save.dirty ? <span className={s.save} role="status">Đang lưu…</span>
+    : save.state === 'saved' ? <span className={s.save} role="status">Đã lưu</span> : null;
   const progress = (startRender.isPending || renderJob) && (
     <div className={s.progress} role="status">
       <span>{renderJob ? (renderJob.state === 'queued' ? 'Đang chờ render' : 'Đang render') : 'Đang gửi yêu cầu render…'}</span>
@@ -88,6 +92,7 @@ export function TopBar(): React.JSX.Element {
     <header className={s.top}>
       <div className={s.identity}>
         <nav className={s.crumb} aria-label="Đường dẫn"><Link to="/">Dự án</Link><span aria-hidden>/</span><b title={slug}>{slug}</b></nav>
+        {saveChip}
       </div>
       <div className={s.compactActions}>
         {voicePick}

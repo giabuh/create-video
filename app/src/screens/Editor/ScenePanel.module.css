@@ -1,0 +1,5 @@
+.panel { flex: none; width: 100%; display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--edge); border-radius: var(--r-md); background: var(--dock); }
+.head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); font-size: var(--fs-sm); }
+.tools { display: flex; gap: var(--sp-1); }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-xs); color: var(--muted); }
+.field textarea { resize: vertical; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg-sunken); color: var(--text); font: inherit; font-size: var(--fs-sm); }
