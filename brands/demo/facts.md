@@ -78,3 +78,9 @@ Thêm: "Lộ trình phù hợp từng học viên", bước "Trình độ hiện
 - Nội dung học có: tạo chiến dịch, chọn khách hàng, thiết lập ngân sách, theo dõi và tối ưu quảng cáo; đọc kết quả và điều chỉnh chiến dịch — `status: đã xác nhận` · `source: user, 2026-11-25` (kịch bản user dán).
 - Kênh nhắn tin tư vấn: Zalo số 0876 929 145 và fanpage (chưa có tên/link fanpage) — `status: đã xác nhận` · `source: user, 2026-11-25`.
 - Được hiển thị ưu đãi giảm 35% học phí trên video "học để tự làm" — `status: đã xác nhận` · `source: user, 2026-11-25`.
+- Lớp quảng cáo Facebook phù hợp cả với người chưa biết chạy quảng cáo — `status: đã xác nhận` · `source: user, 2026-12-01`.
+- CTA video khai giảng: "Nhắn tin ngay để được tư vấn chi tiết" (không ghi ngày cụ thể) — `status: đã xác nhận` · `source: user, 2026-12-02` (thay "để biết lịch khai giảng" ngày 2026-12-01).
+- Ưu đãi giảm 35% học phí áp dụng cho video khai giảng lớp Facebook (khai-giang-lop-facebook) — `status: đã xác nhận` · `source: user, 2026-12-01`.
+- Không nhắc chuyện mang laptop / tài khoản Facebook riêng trong video — `status: đã xác nhận` · `source: user, 2026-12-01`.
+- Lớp quảng cáo Facebook khai giảng tháng 12/2026 (hook video khai-gianh-lop-facebook; vẫn không ghi ngày cụ thể) — `status: đã xác nhận` · `source: user, 2026-12-02`.
+- Ưu đãi lớp tháng 12: đăng ký trong tháng 12/2026 được giảm 35% học phí; tên lớp "Quảng cáo Facebook thực chiến với AI" — `status: đã xác nhận` · `source: user, 2026-12-02`.

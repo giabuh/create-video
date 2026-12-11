@@ -34,3 +34,4 @@ Mục đích: mỗi concept đã dùng (video, component, phản hồi của use
 | 2026-11-29-spike-aplus | Chữ poster hiện theo đúng từ đang đọc trên footage phủ kín màn hình có máy quay đẩy chậm | per-video | A+: "tốt hơn A, chốt" |
 | 2026-11-29-spike-kien-thuc | Huy hiệu phán quyết ở góc: vòng nét đứt, đóng dấu X đỏ khi nêu lỗi, lật thành tích xanh khi nêu cách sửa, cuối video thành điện thoại | per-video | "ok được, sau này cải thiện thêm" (2026-11-29) |
 | 2026-11-29-spike-kien-thuc | Mẫu quảng cáo giả: dòng vi phạm bị gạch rồi gõ lại dòng đúng | per-video | "ok được, sau này cải thiện thêm" |
+| khai-giang-lop-facebook-chatgpt | Bó hoa và ô viết bài, lấy câu khách hỏi để mở bài quảng cáo | per-video | User chê kịch bản, yêu cầu đổi đề xuất. |

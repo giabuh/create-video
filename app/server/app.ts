@@ -11,6 +11,7 @@ import {chatRoutes} from './routes/chats.ts';
 import {jobRoutes} from './routes/jobs.ts';
 import {libraryRoutes} from './routes/library.ts';
 import {projectRoutes} from './routes/projects.ts';
+import {samplesRoutes} from './routes/samples.ts';
 import {settingsRoutes} from './routes/settings.ts';
 import {syncRoutes} from './routes/sync.ts';
 import {uploadRoutes} from './routes/uploads.ts';
@@ -20,7 +21,7 @@ import {voiceRoutes} from './routes/voices.ts';
 
 // Only the file types the UI/Remotion fetch; never dotfiles, JSON, or voices/_uploads.
 const STATIC_EXTS: Record<string, readonly string[]> = {
-  library: MEDIA_EXTS, music: MUSIC_EXTS, sfx: MUSIC_EXTS, brands: IMAGE_EXTS, projects: ['.mp4', '.png', '.jpg', '.wav'], voices: AUDIO_REF_EXTS,
+  library: MEDIA_EXTS, music: MUSIC_EXTS, sfx: MUSIC_EXTS, brands: IMAGE_EXTS, projects: ['.mp4', '.png', '.jpg', '.wav'], voices: AUDIO_REF_EXTS, samples: ['.mp4', '.json'],
 };
 
 export function createApp(deps: Deps): Hono {
@@ -42,7 +43,7 @@ export function createApp(deps: Deps): Hono {
     {type: 'worker', status: deps.worker.status()},
     {type: 'chatBusy', chatId: deps.chat.busy()},
   ]));
-  for (const r of [projectRoutes, libraryRoutes, uploadRoutes, voiceRoutes, settingsRoutes, jobRoutes, syncRoutes, chatRoutes]) api.route('/', r(deps));
+  for (const r of [projectRoutes, libraryRoutes, uploadRoutes, voiceRoutes, settingsRoutes, jobRoutes, syncRoutes, chatRoutes, samplesRoutes]) api.route('/', r(deps));
   app.route('/api', api);
 
   for (const [dir, exts] of Object.entries(STATIC_EXTS)) {

@@ -13,6 +13,7 @@ Start a video with `/make-reel` (Codex: read `.claude/skills/make-reel/SKILL.md`
 - Render: `make render P=projects/<slug>` (next free reel-v<N>, same audio peak limiter as the app; needs render-props.json from Prepare).
 - Preview UI for the user: `cd studio && npx remotion studio`
 - Voice audition: `VieNeu-TTS/.venv/bin/python tools/voice_try.py --voice phuong --text "..." --variants '[{"speed":1.05},{"temperature":0.6}]'`
+- Effects gallery (app Library tab "Chuyển cảnh & hiệu ứng"): `make samples` (`ARGS=--force` / `--only group/name`). Every new transition, anim or shared motion card gets a sample (example props in `studio/src/samples/examples.ts`) in the same change.
 - Sync media with Google Drive: `tools/sync.sh push|pull` (rclone remote in config.json `sync.remote`).
 - Word timings for motion `at`/`itemsAt` (optional, once per machine): `node tools/whisper/setup.mjs` (builds whisper.cpp into `.whisper/`).
 - App (visual UI for the user): `cd app && npm start`  → http://127.0.0.1:5317 (production build; `studio/src` edits rebuild
@@ -44,6 +45,7 @@ Start a video with `/make-reel` (Codex: read `.claude/skills/make-reel/SKILL.md`
    every waiver (`audit.allow`) with its reason to the user. Then render one still per scene and look at it (overflow,
    covered faces, wrong shot), then get a fresh `worker-sonnet` expert review of the storyboard + still sheet + `audit.json`
    against `docs/style/expert-review.md` and fix its findings.
+   In Codex sessions, Codex performs this review directly. The user prohibits Sonnet, Haiku, and Opus workers across all Codex sessions.
    Landscape videos use `--platform youtube` / `--safe youtube` below instead of tiktok.
    After every render: `python3 .claude/skills/ffmpeg-skill/scripts/check.py <mp4> --platform tiktok` and
    `python3 .claude/skills/ffmpeg-skill/scripts/look.py <mp4> --safe tiktok -o projects/<slug>/preview/safe.png`;

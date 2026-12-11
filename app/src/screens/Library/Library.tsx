@@ -6,6 +6,7 @@ import {useLibrary, useMusic, useSfx} from '../../api/hooks.ts';
 import {useUploads} from '../../api/upload.ts';
 import {Button, Drawer, DropZone, EmptyState, ErrorState, Input, PageHeader, Segmented, Skeleton, Tabs, fmtSec} from '../../ui/index.ts';
 import {Detail} from './Detail.tsx';
+import {EffectsTab} from './Effects.tsx';
 import {DriveButton, DriveDrawer} from './DriveSync.tsx';
 import {MEDIA_EXTS} from '../../../shared/exts.ts';
 import {MusicTab} from './Music.tsx';
@@ -105,7 +106,7 @@ function MediaTab(): React.JSX.Element {
 }
 
 export function LibraryScreen(): React.JSX.Element {
-  const [tab, setTab] = useState<'media' | 'music' | 'sfx'>('media');
+  const [tab, setTab] = useState<'media' | 'music' | 'sfx' | 'effects'>('media');
   const lib = useLibrary();
   const music = useMusic();
   const sfx = useSfx();
@@ -115,13 +116,14 @@ export function LibraryScreen(): React.JSX.Element {
       <PageHeader title="Thư viện" subtitle="Ảnh, video học viên và nhạc nền. File gốc không bị sửa — app tạo bản chuẩn hoá trong library/." actions={<DriveButton onClick={() => setDrive(true)} />} />
       <DriveDrawer open={drive} onOpenChange={setDrive} />
       <div className={s.tabs}>
-        <Tabs<'media' | 'music' | 'sfx'> aria-label="Loại thư viện" value={tab} onChange={setTab} tabs={[
+        <Tabs<'media' | 'music' | 'sfx' | 'effects'> aria-label="Loại thư viện" value={tab} onChange={setTab} tabs={[
           {value: 'media', label: `Ảnh & video${lib.data ? ` · ${Object.keys(lib.data.data).length}` : ''}`},
           {value: 'music', label: `Nhạc${music.data ? ` · ${music.data.length}` : ''}`},
           {value: 'sfx', label: `Hiệu ứng âm thanh${sfx.data ? ` · ${sfx.data.length}` : ''}`},
+          {value: 'effects', label: 'Chuyển cảnh & hiệu ứng'},
         ]} />
       </div>
-      {tab === 'media' ? <MediaTab /> : tab === 'music' ? <MusicTab /> : <SfxTab />}
+      {tab === 'media' ? <MediaTab /> : tab === 'music' ? <MusicTab /> : tab === 'sfx' ? <SfxTab /> : <EffectsTab />}
     </>
   );
 }

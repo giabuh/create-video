@@ -1,0 +1,640 @@
+{
+  "template": "free",
+  "brand": "demo",
+  "voice": "phuong",
+  "targetSeconds": 60,
+  "tts": {
+    "speed": 1,
+    "pauseAfter": 0.4
+  },
+  "captions": {
+    "size": 52,
+    "maxWords": 6,
+    "box": true
+  },
+  "music": {
+    "file": "Tears of Joy - Michael Ramir C.mp3",
+    "volume": 0.2,
+    "duckTo": 0.05,
+    "fadeOut": 1.25
+  },
+  "sfx": {
+    "volume": 0.2,
+    "minGap": 0,
+    "scene": "none",
+    "cut": "none",
+    "media": "none",
+    "cta": "none",
+    "hold": [],
+    "motion": {
+      "default": "none"
+    }
+  },
+  "scenes": [
+    {
+      "id": "hook",
+      "say": "Biết nhắn tin Zalo là học được quảng cáo Phây Búc.",
+      "caption": "Biết nhắn tin Zalo là học được quảng cáo Facebook.",
+      "highlight": [
+        "Facebook"
+      ],
+      "transition": "cut",
+      "pauseAfter": 0.5,
+      "media": [],
+      "motion": [
+        {
+          "component": "khai-giang-lop-facebook/Hook",
+          "props": {
+            "photo": "hook-woman-stressed-laptop.jpg",
+            "text": "Biết nhắn tin Zalo là học được quảng cáo Facebook.",
+            "itemsAt": [
+              "Biết",
+              "nhắn",
+              "tin",
+              "Zalo",
+              "là",
+              "học",
+              "được",
+              "quảng",
+              "cáo",
+              "Phây"
+            ]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "khai-giang-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "Biết",
+          "duration": 0.3
+        },
+        {
+          "component": "khai-giang-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-message-pop-alert.mp3",
+          "at": {
+            "word": "Phây",
+            "offset": 0.3
+          },
+          "duration": 0.3
+        }
+      ],
+      "notes": "Hook: thật sự có người trên hình, bong bóng gõ câu hứa. Brief: người mới, sợ thuật ngữ; hứa: biết nhắn tin là học được."
+    },
+    {
+      "id": "roi",
+      "say": "Nhìn rối vậy thôi, thật ra chỉ có ba tầng.",
+      "caption": "Nhìn rối vậy thôi, thật ra chỉ có 3 tầng.",
+      "highlight": [
+        "3 tầng"
+      ],
+      "transition": "cut",
+      "pauseAfter": 0.5,
+      "media": [],
+      "motion": [
+        {
+          "component": "khai-giang-lop-facebook/Tangle",
+          "props": {
+            "pieces": [
+              "Mục tiêu",
+              "Đối tượng",
+              "Ngân sách",
+              "Vị trí",
+              "Bài đăng",
+              "Hình ảnh",
+              "Lịch chạy",
+              "Tiêu đề",
+              "Nút bấm",
+              "Báo cáo",
+              "Chuyển đổi",
+              "Tệp khách"
+            ],
+            "big": "3",
+            "unit": "tầng",
+            "itemsAt": [
+              "Nhìn",
+              "thật",
+              "ba"
+            ]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "khai-giang-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-hard-pop-click.mp3",
+          "at": {
+            "word": "thật",
+            "offset": -0.05
+          },
+          "duration": 0.3
+        },
+        {
+          "component": "khai-giang-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-message-pop-alert.mp3",
+          "at": "ba",
+          "duration": 0.3
+        }
+      ],
+      "notes": "Mảnh giao diện rơi vào rồi gọn thành 3 hàng"
+    },
+    {
+      "id": "ba-tang",
+      "say": "Chiến dịch là mục tiêu. Nhóm quảng cáo là chọn ai thấy. Quảng cáo là bài khách đọc.",
+      "caption": "Chiến dịch là mục tiêu. Nhóm quảng cáo là chọn ai thấy. Quảng cáo là bài khách đọc.",
+      "highlight": [
+        "mục tiêu",
+        "chọn ai thấy",
+        "bài khách đọc"
+      ],
+      "transition": "cut",
+      "pauseAfter": 0.5,
+      "media": [],
+      "motion": [
+        {
+          "component": "khai-giang-lop-facebook/Tiers",
+          "props": {
+            "tiers": [
+              "Chiến dịch|Mục tiêu",
+              "Nhóm quảng cáo|Chọn ai thấy",
+              "Quảng cáo|Bài khách đọc"
+            ],
+            "itemsAt": [
+              "Chiến",
+              "Nhóm",
+              "bài"
+            ]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "khai-giang-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "Chiến",
+          "duration": 0.3
+        },
+        {
+          "component": "khai-giang-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "Nhóm",
+          "duration": 0.3
+        },
+        {
+          "component": "khai-giang-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "bài",
+          "duration": 0.3
+        }
+      ],
+      "notes": "Ba bong bóng lồng nhau"
+    },
+    {
+      "id": "khong-can",
+      "say": "Không cần tự mò một mình, không sợ học chậm.",
+      "caption": "Không cần tự mò một mình, không sợ học chậm.",
+      "highlight": [
+        "tự mò một mình",
+        "học chậm"
+      ],
+      "transition": "cut",
+      "pauseAfter": 0.5,
+      "media": [],
+      "motion": [
+        {
+          "component": "khai-giang-lop-facebook/NoNeed",
+          "props": {
+            "items": [
+              "Tự mò một mình?|Có giảng viên kèm 1-1 tại lớp",
+              "Sợ học chậm?|Học đến khi thành thạo, hỗ trợ sau khóa"
+            ],
+            "itemsAt": [
+              "tự",
+              "sợ"
+            ]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "khai-giang-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "tự",
+          "duration": 0.3
+        },
+        {
+          "component": "khai-giang-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "ting-positive-notification.mp3",
+          "at": {
+            "word": "tự",
+            "offset": 0.6
+          },
+          "duration": 0.3
+        },
+        {
+          "component": "khai-giang-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "sợ",
+          "duration": 0.3
+        },
+        {
+          "component": "khai-giang-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "ting-positive-notification.mp3",
+          "at": {
+            "word": "sợ",
+            "offset": 0.6
+          },
+          "duration": 0.3
+        }
+      ],
+      "notes": "Chat nỗi lo bị gạch, câu trả lời gửi lại"
+    },
+    {
+      "id": "ai-viet",
+      "say": "Không giỏi viết? Ây Ai viết nháp, bạn chỉ sửa cho đúng ý.",
+      "caption": "Không giỏi viết? AI viết nháp, bạn chỉ sửa cho đúng ý.",
+      "highlight": [
+        "AI viết nháp",
+        "sửa"
+      ],
+      "transition": "cut",
+      "pauseAfter": 0.5,
+      "media": [],
+      "motion": [
+        {
+          "component": "khai-giang-lop-facebook/AiDraft",
+          "props": {
+            "ask": "Mình không giỏi viết. Viết giúp mình bài bán bánh nhé",
+            "draft": "Bánh bông lan mềm thơm, ăn là mê. Nhắn tin để đặt bánh nhé!",
+            "edits": [
+              "ăn là mê|hợp làm quà tặng"
+            ],
+            "note": "Bạn chỉ sửa cho đúng ý",
+            "label": "Minh họa",
+            "itemsAt": [
+              "Không",
+              "Ây",
+              "nháp",
+              "sửa"
+            ]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "khai-giang-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "Không",
+          "duration": 0.3
+        },
+        {
+          "component": "khai-giang-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-message-pop-alert.mp3",
+          "at": "Ây",
+          "duration": 0.3
+        },
+        {
+          "component": "khai-giang-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "click-modern-click-box-check.mp3",
+          "at": "sửa",
+          "duration": 0.3
+        }
+      ],
+      "notes": "Khung chat AI gõ nháp, bạn sửa vài chữ (nhãn Minh họa)"
+    },
+    {
+      "id": "truoc-sau",
+      "say": "Cùng một món bánh: trước chỉ ghi giá, sau nói rõ vì sao nên mua.",
+      "caption": "Cùng một món bánh: trước chỉ ghi giá, sau nói rõ vì sao nên mua.",
+      "highlight": [
+        "trước",
+        "sau"
+      ],
+      "transition": "cut",
+      "pauseAfter": 0.5,
+      "media": [],
+      "motion": [
+        {
+          "component": "khai-giang-lop-facebook/BeforeAfter",
+          "props": {
+            "title": "Cùng một món bánh",
+            "label": "Minh họa",
+            "beforeTag": "Trước",
+            "afterTag": "Sau",
+            "before": [
+              "Bánh bông lan",
+              "Giá: •••"
+            ],
+            "after": [
+              "Bánh bông lan",
+              "Mềm, thơm, hợp làm quà tặng",
+              "Nhắn tin để đặt bánh nhé"
+            ],
+            "circle": 1,
+            "itemsAt": [
+              "trước",
+              "sau",
+              "vì"
+            ]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "khai-giang-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "trước",
+          "duration": 0.3
+        },
+        {
+          "component": "khai-giang-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "sau",
+          "duration": 0.3
+        },
+        {
+          "component": "khai-giang-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "sparkle-magic-sparkle-touch.mp3",
+          "at": "vì",
+          "duration": 0.3
+        }
+      ],
+      "notes": "Hai bài đăng minh họa, khoanh chỗ khác nhau; không giá, không kết quả"
+    },
+    {
+      "id": "lop-that",
+      "say": "Ở Tin học Sao Việt, giảng viên kèm một một, học đến khi thành thạo.",
+      "caption": "Ở Tin học Sao Việt, giảng viên kèm 1-1, học đến khi thành thạo.",
+      "highlight": [
+        "kèm 1-1",
+        "thành thạo"
+      ],
+      "transition": "cut",
+      "pauseAfter": 0.5,
+      "media": [
+        {
+          "src": "video-ngang-giang-vien-kem-hoc-vien-autocad.mp4",
+          "from": 0.5,
+          "effect": "zoom-in",
+          "fit": "cover",
+          "focus": [
+            0.42,
+            0.5
+          ]
+        }
+      ],
+      "motion": [
+        {
+          "component": "khai-giang-lop-facebook/Proof",
+          "props": {
+            "tag": "Tin học Sao Việt",
+            "lines": [
+              "Giảng viên kèm 1-1",
+              "Học đến khi thành thạo"
+            ],
+            "itemsAt": [
+              "Tin",
+              "kèm",
+              "thành"
+            ]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "khai-giang-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "kèm",
+          "duration": 0.3
+        },
+        {
+          "component": "khai-giang-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "thành",
+          "duration": 0.3
+        }
+      ],
+      "notes": "Footage thật: giảng viên kèm học viên"
+    },
+    {
+      "id": "uu-dai",
+      "say": "Đang giảm ba mươi lăm phần trăm học phí, lớp ở Thuận An và Dĩ An.",
+      "caption": "Đang giảm 35% học phí, lớp ở Thuận An và Dĩ An.",
+      "highlight": [
+        "35%",
+        "Thuận An",
+        "Dĩ An"
+      ],
+      "transition": "cut",
+      "pauseAfter": 0.5,
+      "media": [
+        {
+          "src": "video-doc-hoc-vien-tre-thuc-hanh-lap-trinh-va-van-phong.mp4",
+          "from": 4,
+          "effect": "zoom-in",
+          "fit": "cover",
+          "focus": [
+            0.5,
+            0.5
+          ]
+        }
+      ],
+      "motion": [
+        {
+          "component": "khai-giang-lop-facebook/Offer",
+          "props": {
+            "big": "35%",
+            "label": "giảm học phí",
+            "places": [
+              "Thuận An",
+              "Dĩ An"
+            ],
+            "itemsAt": [
+              "ba",
+              "Thuận",
+              "Dĩ"
+            ]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "khai-giang-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "ting-positive-notification.mp3",
+          "at": "ba",
+          "duration": 0.3
+        },
+        {
+          "component": "khai-giang-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "Thuận",
+          "duration": 0.3
+        },
+        {
+          "component": "khai-giang-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-dry-pop-up.mp3",
+          "at": "Dĩ",
+          "duration": 0.3
+        }
+      ],
+      "notes": "Footage lớp + bong bóng 35% + chip địa điểm"
+    },
+    {
+      "id": "cta",
+      "say": "Nhắn tin ngay để biết lịch khai giảng: không tám bảy sáu, chín hai chín, một bốn năm.",
+      "caption": "Nhắn tin ngay để biết lịch khai giảng: 0876 929 145.",
+      "highlight": [
+        "0876 929 145"
+      ],
+      "transition": "cut",
+      "pauseAfter": 2.5,
+      "media": [],
+      "motion": [
+        {
+          "component": "khai-giang-lop-facebook/Cta",
+          "props": {
+            "ask": "Nhắn tin ngay để biết lịch khai giảng",
+            "phone": "0876 929 145",
+            "places": [
+              "Thuận An",
+              "Dĩ An"
+            ],
+            "itemsAt": [
+              "Nhắn",
+              "không"
+            ]
+          },
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "khai-giang-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "pop-message-pop-alert.mp3",
+          "at": "Nhắn",
+          "duration": 0.3
+        },
+        {
+          "component": "khai-giang-lop-facebook/Beat",
+          "props": {},
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "ting-positive-notification.mp3",
+          "at": "không",
+          "duration": 0.3
+        }
+      ],
+      "notes": "Bong bóng CTA, số điện thoại là nhân vật chính"
+    }
+  ]
+}

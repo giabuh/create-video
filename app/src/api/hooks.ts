@@ -1,6 +1,6 @@
 import {useMutation, useQuery, useQueryClient, type QueryClient, type UseMutationResult, type UseQueryResult} from '@tanstack/react-query';
 import type {
-  BrandFile, BrandSummary, Config, DriveStatus, Job, Json, LibraryEntry, LibraryResponse, MusicFile, PreviewResult, ProjectDetail, ProjectMeta,
+  BrandFile, BrandSummary, Config, DriveStatus, Job, Json, LibraryEntry, LibraryResponse, MusicFile, SamplesResponse, PreviewResult, ProjectDetail, ProjectMeta,
   ProjectSummary, Tries, Versioned, VoiceInfo,
 } from '../../shared/types.ts';
 import {toast} from '../ui/index.ts';
@@ -9,7 +9,7 @@ import {dropJob} from './events.ts';
 import {toastSaveError} from './saveError.ts';
 
 export const qk = {
-  projects: ['projects'], project: (slug: string) => ['project', slug] as const, library: ['library'], music: ['music'], sfx: ['sfx'], voices: ['voices'],
+  projects: ['projects'], project: (slug: string) => ['project', slug] as const, library: ['library'], samples: ['samples'], music: ['music'], sfx: ['sfx'], voices: ['voices'],
   tries: ['tries'], drive: (slug: string) => ['drive', slug] as const, config: ['config'], brands: ['brands'], templates: ['templates'], jobs: ['jobs'],
 } as const;
 
@@ -73,6 +73,7 @@ export function useDeleteLibraryEntry(): UseMutationResult<void, HttpError, stri
     onError: (e) => toastSaveError(e, 'Không xoá được', {conflict: false})});
 }
 
+export const useSamples = () => useGet<SamplesResponse>(qk.samples, '/samples');
 export const useMusic = () => useGet<MusicFile[]>(qk.music, '/music');
 export const useSfx = () => useGet<MusicFile[]>(qk.sfx, '/sfx');
 export const useDeleteSfx = () => useByIdMutation(qk.sfx, (name) => `/sfx/${enc(name)}`, 'DELETE');
