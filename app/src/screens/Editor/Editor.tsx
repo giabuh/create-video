@@ -3,10 +3,13 @@ import {MessageSquare} from 'lucide-react';
 import {useParams} from 'react-router';
 import {useProject} from '../../api/hooks.ts';
 import {useChatBusy} from '../../api/chat.ts';
-import {ErrorState, Skeleton} from '../../ui/index.ts';
+import {useScript} from '../../api/script.ts';
+import {ErrorState, Segmented, Skeleton} from '../../ui/index.ts';
 import {EditorProvider, useEditor} from './EditorContext.tsx';
 import {ChatBody} from '../../shell/ChatBody.tsx';
 import {PreviewPane} from './PreviewPane.tsx';
+import {ScriptPane} from './ScriptPane.tsx';
+import {defaultPane, hasScript, type Pane} from './scriptView.ts';
 import {TopBar} from './TopBar.tsx';
 import s from './Editor.module.css';
 
@@ -36,7 +39,10 @@ function useEditorKeys(): void {
 
 function EditorBody(): React.JSX.Element {
   useEditorKeys();
-  const {detail, renderProps} = useEditor();
+  const {detail, renderProps, slug, storyboard} = useEditor();
+  const script = useScript(slug);
+  const [picked, setPicked] = useState<Pane | null>(null);
+  const pane = picked ?? defaultPane(script.data, storyboard.scenes.length);
   const workRef = useRef<HTMLDivElement>(null);
   const drag = useRef({x: 0, width: 0});
   const [workSize, setWorkSize] = useState({width: 0, height: 0});
@@ -55,14 +61,21 @@ function EditorBody(): React.JSX.Element {
   const {width, height} = renderProps ?? detail.size;
   const ratio = width > 0 && height > 0 ? width / height : 9 / 16;
   // Reserve space for a height-fitted preview and the workspace padding.
-  const previewWidth = Math.max(PREVIEW_MIN, workSize.height * ratio + 48);
+  // the script is read, so it gets more than half of the width; the video keeps its height-fitted column
+  const previewWidth = pane === 'script' ? Math.max(PREVIEW_MIN, workSize.width * 0.56) : Math.max(PREVIEW_MIN, workSize.height * ratio + 48);
   const chatWidth = clampWidth(requestedWidth ?? workSize.width - previewWidth);
   const resizeChat = (width: number) => setRequestedWidth(clampWidth(width));
   return (
     <div className={s.root}>
       <TopBar />
       <div ref={workRef} className={s.work} style={{'--chat-width': `${chatWidth}px`} as React.CSSProperties}>
-        <div className={s.center}><PreviewPane /></div>
+        <div className={s.center}>
+          {hasScript(script.data) && (
+            <Segmented className={s.paneSwitch} size="sm" aria-label="Phần đang xem" value={pane} onChange={(v) => setPicked(v as Pane)}
+              options={[{value: 'script', label: 'Kịch bản'}, {value: 'video', label: 'Video'}]} />
+          )}
+          <div className={s.pane} data-pane={pane}>{pane === 'script' ? <ScriptPane /> : <PreviewPane />}</div>
+        </div>
         <aside id="editor-chat" className={s.chat} data-chat-docked aria-labelledby="editor-chat-heading">
           <div className={s.splitter} role="separator" tabIndex={0} aria-label="Đổi độ rộng chat"
             aria-controls="editor-chat" aria-orientation="vertical"
@@ -103,7 +116,7 @@ export function EditorScreen(): React.JSX.Element {
       <div className={s.root} aria-busy>
         <div className={s.top}><Skeleton height={40} /></div>
         <div className={s.work}>
-          <div className={s.center}><Skeleton width="100%" height="100%" radius={18} /></div>
+          <div className={s.center}><div className={s.pane}><Skeleton width="100%" height="100%" radius={18} /></div></div>
           <div className={s.chat}><Skeleton height={400} radius={14} /></div>
         </div>
       </div>

@@ -10,7 +10,9 @@
   padding: clamp(12px, 1.4vw, 24px);
   background: var(--desk);
 }
-.center > :first-child { flex: 1 1 0; min-height: 0; }
+.paneSwitch { flex: none; align-self: center; margin-bottom: var(--sp-2); }
+.pane { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+.pane > * { flex: 1 1 0; min-height: 0; }
 .chat {
   position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0;
   background: var(--dock); border-left: 1px solid var(--edge);
@@ -37,7 +39,9 @@
   .root { height: auto; min-height: 100%; }
   .work { grid-template-columns: minmax(0, 1fr); }
   .center { padding: var(--sp-2); }
-  .center > :first-child { flex: none; height: max(454px, 59dvh); }
+  .pane { flex: none; height: max(454px, 59dvh); }
+  .pane[data-pane='script'] { height: auto; }
+  .pane[data-pane='script'] > * { flex: none; }
   .chat { height: max(360px, 48dvh); border-left: 0; border-top: 1px solid var(--edge); }
   .splitter { display: none; }
 }
