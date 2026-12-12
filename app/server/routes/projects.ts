@@ -101,6 +101,8 @@ export function projectRoutes({jobs, worker}: Deps): Hono {
     await mkdir(safeJoin('projects'), {recursive: true});
     await mkdir(dir).catch(e => { throw (e as NodeJS.ErrnoException).code === 'EEXIST' ? new HttpError(409, 'project exists') : e; });
     await writeFile(safeJoin('projects', slug, 'storyboard.json'), JSON.stringify(sb, null, 2) + '\n', {flag: 'wx'});
+    // a new video starts at the script: the agent fills this in, prepare() refuses voice until it is approved
+    await writeFile(safeJoin('projects', slug, 'script.json'), JSON.stringify({version: 1, status: 'brief'}, null, 2) + '\n', {flag: 'wx'});
     return c.json(await summarize(jobs, slug, await readConfig()), 201);
   });
 

@@ -21,8 +21,8 @@ export function parseLastJsonLine(stdout: string): Json {
   throw new Error('no JSON object line in process output');
 }
 
-type Out = {code: number | null; stdout: string; stderr: string};
-function collect(command: string, args: string[]): Promise<Out> {
+export type Out = {code: number | null; stdout: string; stderr: string};
+export function collect(command: string, args: string[]): Promise<Out> {
   return new Promise((resolve, reject) => {
     const p = spawn(command, args, {cwd: repoRoot(), stdio: ['ignore', 'pipe', 'pipe']});
     let stdout = '', stderr = '';

@@ -140,3 +140,21 @@ export type ApiError = {error: string; details?: unknown};
 /** GET /api/samples: effects gallery clips from samples/index.json plus how many projects use each. */
 export type SampleItem = {group: 'transition' | 'anim' | 'motion'; name: string; title: string; description: string; file: string; uses: number};
 export type SamplesResponse = {items: SampleItem[]; missing?: true};
+
+/** projects/<slug>/script.json (contract: docs/superpowers/specs/2026-12-11-script-gate-and-playbooks-design.md). */
+export type ScriptStatus = 'brief' | 'directions' | 'writing' | 'review' | 'approved';
+export type ScriptDirection = {id: string; framework: string; hook: string; premise: string; why?: string};
+export type ScriptBeat = {id: string; role: string; section?: string | null; text: string; onScreen?: string; visual?: string};
+export type ScriptFile = {
+  version: 1; status: ScriptStatus; kind?: 'ad' | 'intro' | 'knowledge'; form?: 'short' | 'long'; derivedFrom?: string | null;
+  brief?: {audience?: string; need?: string; promise?: string; proof?: string[]; action?: string; targetSeconds?: number; format?: string};
+  directions?: ScriptDirection[]; chosen?: string | null; framework?: string | null; throughline?: string; beats?: ScriptBeat[];
+  review?: {by: string; fixed: number; hash: string}; approved?: {at: string; by: 'app' | 'cli'; hash: string};
+};
+export type ScriptFinding = {rule: string; beat: string | null; message: string};
+export type ScriptCheck = {errors: ScriptFinding[]; warnings: ScriptFinding[]; estimate: {beats: Record<string, number>; total: number}; hash: string; approved: boolean};
+/** GET /api/projects/:slug/script. script null + broken null = the project has no script.json. */
+export type ScriptPayload = {
+  script: ScriptFile | null; check: ScriptCheck | null; rev: string | null; broken: string | null;
+  titles: {roles: Record<string, string>; frameworks: Record<string, string>};
+};
