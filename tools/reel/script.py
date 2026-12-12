@@ -41,13 +41,18 @@ def revision(s: dict) -> str:
     return _digest(s)
 
 
+def _record(s: dict, key: str) -> dict:
+    """The review / approval record, or {} when a hand edit left something else there."""
+    return s[key] if isinstance(s.get(key), dict) else {}
+
+
 def is_approved(s: dict) -> bool:
-    return s.get("status") == "approved" and (s.get("approved") or {}).get("hash") == content_hash(s)
+    return s.get("status") == "approved" and _record(s, "approved").get("hash") == content_hash(s)
 
 
 def estimate(s: dict, pause: float) -> dict:
     """Estimated seconds per beat and in total: tokens / RATE plus the pause after each beat."""
-    beats = {b["id"]: round(len(tokens(b.get("text") or "")) / RATE + pause, 1)
+    beats = {b["id"]: round(len(tokens(b["text"] if isinstance(b.get("text"), str) else "")) / RATE + pause, 1)
              for b in s.get("beats") or [] if isinstance(b, dict) and isinstance(b.get("id"), str)}
     return {"beats": beats, "total": round(sum(beats.values()), 1)}
 
@@ -89,7 +94,7 @@ def check(s: dict, confirmed: list[str], research: str, pause: float = 0.3) -> d
         _check_directions(s, pb, errors)
     else:
         _check_beats(s, pb, confirmed, research, est, errors, warnings)
-    if status == "review" and (s.get("review") or {}).get("hash") != content_hash(s):
+    if status == "review" and _record(s, "review").get("hash") != content_hash(s):
         # edited after submit (or "review" written by hand): the owner must not approve what no reviewer saw
         errors.append(_f("review_stale", "Kịch bản đã thay đổi sau khi nộp: cần quay lại viết (revise), chấm lại rồi nộp lại."))
     return result()
@@ -217,7 +222,7 @@ def submit(s: dict, result: dict) -> dict:
     """The agent hands the script to the owner. `result` is check(s, ...) for the current content."""
     _need(s, "writing")
     _no_errors(result, "nộp")
-    if (s.get("review") or {}).get("hash") != content_hash(s):
+    if _record(s, "review").get("hash") != content_hash(s):
         raise ScriptError("Chưa ghi nhận chấm kịch bản cho nội dung hiện tại: cho reviewer chấm, sửa theo góp ý, rồi chạy `reviewed`.")
     s["status"] = "review"
     return s

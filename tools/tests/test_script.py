@@ -261,6 +261,18 @@ def test_review_status_needs_a_review_of_the_current_content():
         S.approve(by_hand, run(by_hand), "cli")
 
 
+def test_malformed_hand_edits_are_findings_not_crashes():
+    s = base()
+    s["beats"][0]["text"] = 5
+    assert rules(run(s)["errors"]) == ["beats"]
+    s = base("review")
+    s["review"] = "ok"
+    assert "review_stale" in rules(run(s)["errors"])
+    s = base("approved")
+    s["approved"] = "yes"
+    assert S.is_approved(s) is False and run(s)["approved"] is False
+
+
 def write(proj, s):
     (proj / "script.json").write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
 
