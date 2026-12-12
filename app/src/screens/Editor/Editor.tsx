@@ -74,7 +74,8 @@ function EditorBody(): React.JSX.Element {
             <Segmented className={s.paneSwitch} size="sm" aria-label="Phần đang xem" value={pane} onChange={(v) => setPicked(v as Pane)}
               options={[{value: 'script', label: 'Kịch bản'}, {value: 'video', label: 'Video'}]} />
           )}
-          <div className={s.pane} data-pane={pane}>{pane === 'script' ? <ScriptPane /> : <PreviewPane />}</div>
+          {/* until the script answer arrives nothing is shown, so the view does not start on the video and jump to the script */}
+          <div className={s.pane} data-pane={pane}>{script.isPending ? <Skeleton width="100%" height="100%" radius={18} /> : pane === 'script' ? <ScriptPane /> : <PreviewPane />}</div>
         </div>
         <aside id="editor-chat" className={s.chat} data-chat-docked aria-labelledby="editor-chat-heading">
           <div className={s.splitter} role="separator" tabIndex={0} aria-label="Đổi độ rộng chat"
