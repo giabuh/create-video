@@ -3,6 +3,7 @@ import {mkdtempSync, readFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {expect, test} from '@playwright/test';
+import {approveScript} from './scriptFixture.ts';
 import type {PreviewResult, ProjectDetail} from '../shared/types.ts';
 
 const API = `${process.env.REEL_API_URL ?? 'http://127.0.0.1:5316'}/api`;
@@ -32,6 +33,7 @@ test.beforeAll(async () => {
   const cur = await (await fetch(`${API}/projects/${slug}`)).json();
   const put = await fetch(`${API}/projects/${slug}/storyboard`, {method: 'PUT', headers: {'content-type': 'application/json'}, body: JSON.stringify({storyboard, baseMtime: cur.storyboard.mtime})});
   expect(put.ok).toBe(true);
+  approveScript(ROOT, slug); // POST /projects created a brief-stage script.json; the "voice job then render" test needs it approved
 });
 
 test.afterAll(async () => {
