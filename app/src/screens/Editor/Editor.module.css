@@ -11,6 +11,7 @@
   background: var(--desk);
 }
 .paneSwitch { flex: none; align-self: center; margin-bottom: var(--sp-2); }
+.center[data-switch] { padding-top: var(--sp-1); } /* the switch row takes the place of the top padding, so the preview keeps its height */
 .pane { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
 .pane > * { flex: 1 1 0; min-height: 0; }
 .chat {

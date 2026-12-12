@@ -69,7 +69,7 @@ function EditorBody(): React.JSX.Element {
     <div className={s.root}>
       <TopBar />
       <div ref={workRef} className={s.work} style={{'--chat-width': `${chatWidth}px`} as React.CSSProperties}>
-        <div className={s.center}>
+        <div className={s.center} data-switch={hasScript(script.data) || undefined}>
           {hasScript(script.data) && (
             <Segmented className={s.paneSwitch} size="sm" aria-label="Phần đang xem" value={pane} onChange={(v) => setPicked(v as Pane)}
               options={[{value: 'script', label: 'Kịch bản'}, {value: 'video', label: 'Video'}]} />
