@@ -8,6 +8,26 @@ description: Create or revise course ads, course introductions and knowledge vid
 Use project rules in CLAUDE.md (also AGENTS.md). Work from the repo root. Read only the relevant stage.
 For a question, answer it without starting a build. Reuse the current project's decisions and files.
 
+## Shared progress in the Editor
+
+For both Codex and Claude, in the app or terminal, read `python3 tools/workflow.py show projects/<slug>` before changes.
+Resume unfinished tasks. Work in the relevant stage (1 direction, 2 script, 3 visuals and voice, 4 scenes,
+5 draft checks, 6 export). Keep the stages stable and adapt the work to this video.
+
+For each meaningful activity record a short Vietnamese title and purpose at the start and a concise result or blocker at the end.
+Use the actual engine (`codex` or `claude`), a stable task ID and the same stage for updates. Example:
+
+```sh
+python3 tools/workflow.py task projects/<slug> opening 2 doing --by codex --title "Rà câu mở đầu" --why "Người xem cần biết ngay lớp này có phù hợp với họ."
+python3 tools/workflow.py task projects/<slug> opening 2 done --by codex --note "Giữ câu hỏi để người mới nhận ra khó khăn của mình." --beat hook
+```
+
+Use `blocked` with the next action when stuck. Link a relevant script ID with `--beat` or a scene ID with `--scene`.
+Never log private reasoning, secrets or raw commands. A task cannot approve a script or an export.
+Use the actual results from script, draft and render tools. Never hand-edit workflow.json.
+
+## Resume
+
 - **New or unapproved script.** Follow `docs/style/reel-script.md`. Only the owner chooses and approves.
   The app saves button actions before sending the message. Verify the current state before continuing.
   In chat use `python3 tools/script.py approve projects/<slug>` only on explicit approval.
@@ -56,7 +76,7 @@ Keep claims, sources and credits for knowledge videos.
 
 ## Export
 
-When a finished video or MP4 is requested, continue directly through `make render P=projects/<slug>`
+Present the checked draft and wait for the owner's export decision. Once requested, run `make render P=projects/<slug>`
 at full quality once the draft passes. Use the next version, then do the rule 7 delivery checks once.
 Point to Bản render and give the path. For preview edits use Editor and skip intermediate MP4s.
 On acceptance commit storyboard and script, update the concept verdict, and record learning per rule 11.

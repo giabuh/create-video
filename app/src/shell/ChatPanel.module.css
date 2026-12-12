@@ -178,7 +178,8 @@ button.note:hover {
   flex: none;
 }
 .composer {
-  padding: 10px;
+  --composer-pad: 10px;
+  padding: var(--composer-pad);
   border-radius: 16px;
   border: 1px solid var(--line-strong);
   background: var(--panel);
@@ -413,7 +414,7 @@ button.note:hover {
     display: none;
   }
   .composer {
-    padding: 7px;
+    --composer-pad: 7px;
   }
   .tools {
     gap: 0;

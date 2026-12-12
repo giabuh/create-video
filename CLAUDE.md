@@ -4,6 +4,10 @@ Course ads, course introductions and knowledge videos: real footage + web media 
 Specs: `docs/superpowers/specs/2026-11-18-reel-pipeline-design.md` and `docs/superpowers/specs/2026-11-29-scene-kit-and-quality-gate-design.md`. Talk to the user in Vietnamese.
 For video work follow `.claude/skills/make-reel/SKILL.md` from the current stage, including plain-language requests. Use only the relevant local Remotion reference.
 
+For every video change in Codex or Claude (app or terminal), run `python3 tools/workflow.py show projects/<slug>`.
+Use `tools/workflow.py task` per the shared make-reel skill to record each meaningful action and outcome in Vietnamese.
+Do not log questions as work. Show the checked draft and wait for the owner's export decision before rendering.
+
 ## Commands (run from repo root)
 - Ingest: `python3 tools/ingest.py` (reads optional `<file>.license.json` sidecar; rejects NC/ND). Then describe each new file in `library/media-index.json` (`description`, `tags`, `goodRanges`, `visibleText`) by viewing `library/thumbs/<name>.jpg` (full file for images, 6-frame sheet via `look.py` for videos); more than 5 files -> delegate to a subagent.
 - Usage (least-used first): `python3 tools/usage.py` (media, incl. layer props); `python3 tools/usage.py --motion` (motion component/variant + last project's combo).
@@ -48,7 +52,7 @@ For video work follow `.claude/skills/make-reel/SKILL.md` from the current stage
    Revisions: focus on changed scenes and affected transitions. Reuse inspected frames and cached voice.
    Fix all errors together, answer all warnings and show each waiver with its reason. Verify fixes once.
    Further passes require a specific unresolved defect. Skip repeated creative reviews and intermediate MP4s.
-   When a final video is requested, export at full quality after the checks pass.
+   When the owner requests export after seeing the draft, render at full quality after the checks pass.
    In Codex sessions, Codex performs this review directly. The user prohibits Sonnet, Haiku, and Opus workers across all Codex sessions.
    Landscape videos use `--platform youtube` / `--safe youtube` below instead of tiktok.
    After every render: `python3 .claude/skills/ffmpeg-skill/scripts/check.py <mp4> --platform tiktok` and
@@ -64,3 +68,17 @@ For video work follow `.claude/skills/make-reel/SKILL.md` from the current stage
 12. Script first: no style, scene or voice work before `projects/<slug>/script.json` is approved. The user picks a direction and
    approves the script (app "Kịch bản" view, or "chọn <id>" / "duyệt" in chat); run `tools/script.py choose` / `approve` only on
    their word, never write `review` / `approved` by hand, and have the script reviewed (`docs/style/script-review.md`) before `submit`.
+
+## Agent skills
+
+### Issue tracker
+
+Track issues and specs in local Markdown under `.scratch/<feature-slug>/`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Use the five default triage labels in each issue's `Status:` line. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Use a single-context layout with `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.

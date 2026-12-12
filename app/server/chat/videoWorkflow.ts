@@ -1,7 +1,5 @@
-import {existsSync} from 'node:fs';
-import {readdir} from 'node:fs/promises';
 import {safeJoin} from '../paths.ts';
-import {runScript} from '../scriptTool.ts';
+import {workflow} from '../workflow.ts';
 import type {AccessMode, Engine} from '../../shared/types.ts';
 
 // Only route the current message. A pasted transcript or a handoff must not trigger a production run.
@@ -23,21 +21,18 @@ function referenceFor(text: string) {
 
 export async function videoWorkflow(slug: string | null, engine: Engine, text: string, access: AccessMode) {
   if (!slug || access === 'read') return '';
-  const base = ' For video work follow .claude/skills/make-reel/SKILL.md at the current stage. Answer questions without starting production.';
-  if (existsSync(safeJoin('projects', slug, 'script.json'))) {
-    // Use the same approval hash as Prepare. Status alone is stale after a manual edit.
-    const result = await runScript('show', slug).catch(() => null);
-    if (!result?.reply.check?.approved)
-      return base + ' Script approval is missing or stale. Resolve it before any style, scene, voice or render work.';
-  } else {
-    const audio = await readdir(safeJoin('projects', slug, 'audio')).catch(() => []);
-    if (!audio.some(file => file.endsWith('.wav'))) return base + ' Start with script approval before any production work.';
-  }
+  const base = ' For video work follow .claude/skills/make-reel/SKILL.md at the current stage. Answer questions without starting production or writing progress.' +
+    ` For changes first read python3 tools/workflow.py show projects/${slug}. Record each meaningful task via python3 tools/workflow.py task projects/${slug} <id> <stage> doing --by ${engine} --title "<Vietnamese action>" --why "<purpose>" then update that same task to done or blocked with --note and --beat or --scene where relevant.` +
+    ' Show the checked draft and wait for the owner to request export after seeing it. Never infer script or export approval from unrelated feedback.';
+  const progress = await workflow(safeJoin('projects', slug)).catch(() => null);
+  const stage = progress ? ` Current project stage: ${progress.current}/6.` : '';
+  if (!progress?.canProduce)
+    return base + stage + ' Script approval is missing or stale. Resolve it before any style, scene, voice or render work.';
   const skill = referenceFor(text.replace(/^\[(?:cảnh|CTA)[^\]]*\]\s*/i, ''));
   const folder = engine === 'codex' ? '.agents' : '.claude';
   const ref = skill ? folder + '/skills/remotion-' + skill + '/SKILL.md' : '';
   return (
-    base +
+    base + stage +
     ' For a draft, batch edits and run make draft P=projects/' +
     slug +
     '. Inspect the review sheets once, focusing on changed scenes. Fix concrete issues together. Avoid repeat reviews and intermediate MP4s.' +

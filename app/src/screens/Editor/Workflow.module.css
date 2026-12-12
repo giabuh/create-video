@@ -1,0 +1,61 @@
+.root {
+  --indent: 39px;
+  margin: calc(-1 * var(--composer-pad)) calc(-1 * var(--composer-pad)) var(--composer-pad);
+  border-radius: 15px 15px 0 0;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--paper) 94%, var(--accent-soft));
+  color: var(--text);
+  overflow: hidden;
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+.root button, .root a {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 0; border: none;
+  color: var(--accent-text); background: transparent; cursor: pointer; text-align: left;
+  font: inherit; font-weight: 600; text-decoration: none;
+}
+.root :is(button, a):focus-visible {outline: 2px solid var(--accent-text); outline-offset: -2px; border-radius: 6px;}
+.root svg { flex: none; }
+.list { max-height: min(46dvh, max(100px, 100dvh - 385px)); overflow-y: auto; overscroll-behavior: contain; padding: 7px 13px; }
+.fold { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows var(--dur) var(--ease), visibility var(--dur); }
+.fold[data-open=true] { grid-template-rows: 1fr; visibility: visible; }
+.fold > div { min-height: 0; overflow: hidden; }
+.row { position: relative; }
+.root[data-expanded=true] .row:not(:last-child)::before,
+.root[data-expanded=true] .row[data-done=true]::before,
+.root[data-expanded=true] .row[data-active=true]:not([data-last=true])::before {
+  content: ''; position: absolute; width: 1px; background: var(--line-strong); top: 19px; bottom: -18px; left: 13px; pointer-events: none;
+}
+.root .heading, .root .close { display: flex; gap: 9px; width: 100%; min-height: 37px; color: var(--text); border-radius: 7px; }
+.root .heading:hover, .root .close:hover { background: var(--panel-2); }
+.heading small, .close small { margin-left: auto; font-size: var(--fs-xs); color: var(--muted); font-weight: 500; }
+.heading strong { font-weight: 600; }
+.row[data-active=false][data-done=false] .heading strong { font-weight: 500; color: var(--muted); }
+.num {
+  position: relative; flex: none; display: grid; place-items: center; border-radius: 50%;
+  width: 27px; height: 27px; border: 1px solid var(--edge-chat); color: var(--muted);
+  background: var(--paper); font-size: var(--fs-xs);
+}
+.row[data-done=true] .num { background: var(--success-soft); border-color: transparent; }
+.row[data-done=true] :is(small,.num), .task svg[data-done=true] { color: var(--success-text); }
+.row[data-active=true] .num { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 700; animation: arrive var(--dur) var(--ease); }
+.row[data-active=true] strong { font-weight: 700; }
+.row[data-active=true] .heading small { color: var(--accent-text); font-weight: 600; }
+.chevron { transition: transform var(--dur) var(--ease); }
+.heading[aria-expanded=false] .chevron, .actions [aria-expanded=true] .chevron { transform: rotate(180deg); }
+.more { margin: 2px 0 0 var(--indent); color: var(--text-2); font-size: var(--fs-xs); line-height: 1.6; animation: arrive var(--dur) var(--ease); }
+.actions { display: flex; flex-wrap: wrap; gap: 0 15px; }
+.more :is(button, a):hover { text-decoration: underline; text-underline-offset: 3px; }
+.task { padding: 8px 0; border-top: 1px solid var(--line); }
+.task b { display: flex; align-items: center; gap: 6px; color: var(--text); font-weight: 600; }
+.task small { margin-left: auto; font-size: inherit; color: var(--muted); }
+.more [data-error=true] { color: var(--danger-text); }
+.root .close { padding: 7px 13px; background: var(--bg-sunken); border-top: 1px solid var(--line); border-radius: 0; }
+@keyframes arrive { from { opacity: .45; transform: translateY(3px); } }
+@container (max-width: 400px) {
+  .root { --indent: 33px; }
+  .list { padding: 6px 9px; }
+  .root .heading, .root .close { gap: 6px; font-size: var(--fs-xs); }
+  .heading small { font-size: 12px; }
+  .actions { column-gap: 10px; }
+}

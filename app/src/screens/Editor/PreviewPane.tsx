@@ -22,7 +22,7 @@ const mediaError = ({error}: {error: Error}): React.ReactNode => {
   return <div className={s.fallback} role="alert"><Film size={22} aria-hidden /><span>{src ? `Không tải được media: ${src}` : `Không dựng được bản xem trước: ${error.message}`}</span></div>;
 };
 
-export default memo(function PreviewPane({lastPosition}: {lastPosition: React.RefObject<number>}): React.JSX.Element {
+export default memo(function PreviewPane({lastPosition, jump}: {lastPosition: React.RefObject<number>; jump?: {id: string}}): React.JSX.Element {
   const {slug, storyboard, update, seekToScene, renderProps, stale, errors, previewOk, previewing, playerRef} = useEditor();
   const [initialFrame] = useState(lastPosition.current);
   const [editing, setEditing] = useState(() => window.innerWidth > 850);
@@ -42,6 +42,16 @@ export default memo(function PreviewPane({lastPosition}: {lastPosition: React.Re
   const timeRef = useRef<HTMLSpanElement>(null);
   const drag = useRef<{pointerId: number; frame: number; resume: boolean; timer?: ReturnType<typeof setTimeout>} | null>(null);
   const ready = !!renderProps && previewOk && motion === 'ok';
+  // A chat link may arrive before the player or the target scene's timings.
+  const followed = useRef<typeof jump>(undefined);
+  useEffect(() => {
+    if (!ready || !jump || followed.current === jump || !playerRef.current) return;
+    const scene = renderProps?.scenes.find(sc => sc.id === jump.id);
+    if (!scene || !renderProps) return;
+    followed.current = jump;
+    playerRef.current.pause();
+    playerRef.current.seekTo(Math.round(scene.start * renderProps.fps));
+  }, [jump, ready, renderProps, playerRef]);
   const fps = renderProps?.fps ?? 30;
   const lastFrame = renderProps ? Math.max(0, Math.ceil(renderProps.totalSeconds * fps) - 1) : 0;
 

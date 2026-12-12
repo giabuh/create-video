@@ -15,6 +15,8 @@ it('routes approved requests to the matching project skill on both providers', a
     const route = (text: string) => videoWorkflow('p1', engine, text, 'workspace');
     const approval = await route('Tôi duyệt kịch bản.');
     expect(approval).toContain('make draft P=projects/p1');
+    expect(approval).toContain('tools/workflow.py show projects/p1');
+    expect(approval).toContain(`--by ${engine}`);
     expect(approval).toContain(dir + '/skills/remotion-markup/SKILL.md');
     expect(await route('[cảnh c3 · 0:11.0 · khung 330] Chỉnh phụ đề')).toContain(dir + '/skills/remotion-captions/SKILL.md');
     expect(await route('thêm bản đồ')).toContain('remotion-maps');

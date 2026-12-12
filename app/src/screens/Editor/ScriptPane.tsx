@@ -69,7 +69,7 @@ function ScriptOutline({beats, role, selected, onJump}: {
 }
 
 /** The script of this video: brief, directions to pick from, beats to approve. Reads only; every edit goes through the chat. */
-export const ScriptPane = memo(function ScriptPane({slug}: {slug: string}): React.JSX.Element {
+export const ScriptPane = memo(function ScriptPane({slug, line}: {slug: string; line?: {id: string}}): React.JSX.Element {
   const [page, setPage] = useState<{stage: string; value: string}>();
   const [reading, setReading] = useState(false);
   const [selected, setSelected] = useState('');
@@ -94,6 +94,15 @@ export const ScriptPane = memo(function ScriptPane({slug}: {slug: string}): Reac
   const busy = !!useChatBusy(slug);
   const q = useScript(slug);
   const act = useScriptAction(slug);
+  useLayoutEffect(() => {
+    if (!line) return;
+    const i = q.data?.script?.beats?.findIndex(b => b.id === line.id) ?? -1;
+    if (i < 0) return;
+    setPage({stage: 'lines', value: 'lines'});
+    setSelected(line.id);
+    const frame = requestAnimationFrame(() => rows.current?.children[i]?.scrollIntoView({block: 'center'}));
+    return () => cancelAnimationFrame(frame);
+  }, [line]);
   if (q.isError) return <ErrorState title="Không tải được kịch bản" error={q.error} onRetry={() => void q.refetch()} />;
   if (!q.data) return <Skeleton width="100%" height="100%" radius={18} />;
   const p = q.data;

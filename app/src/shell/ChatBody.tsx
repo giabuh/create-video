@@ -74,9 +74,11 @@ export function ChatBody({
   active,
   autoFocus = true,
   onPane,
+  workflow,
 }: {
   active: boolean;
   autoFocus?: boolean;
+  workflow?: React.ReactNode;
   onPane?: (pane: 'script' | 'video') => void;
 }) {
   const {pathname} = useLocation();
@@ -652,6 +654,7 @@ export function ChatBody({
           </div>
         )}
         <div className={s.composer}>
+          {workflow}
           {!!files.length && (
             <div className={s.files}>
               {files.map((f, i) => (

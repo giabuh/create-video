@@ -1,4 +1,6 @@
 import {Hono} from 'hono';
+import {workflow} from '../workflow.ts';
+import {safeJoin} from '../paths.ts';
 import {runScript, SCRIPT_CONFLICT} from '../scriptTool.ts';
 import type {ScriptReply} from '../scriptTool.ts';
 import {withSlugLock} from '../slugLock.ts';
@@ -33,6 +35,11 @@ async function act(chat: Deps['chat'], slug: string, cmd: 'choose' | 'approve', 
 
 export function scriptRoutes(deps: Deps): Hono {
   const app = new Hono();
+  app.get('/projects/:slug/workflow', async c => {
+    const slug = c.req.param('slug');
+    await needProject(slug);
+    return c.json(await workflow(safeJoin('projects', slug)));
+  });
   app.get('/projects/:slug/script', async c => {
     const slug = c.req.param('slug');
     await needProject(slug);

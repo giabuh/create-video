@@ -17,13 +17,14 @@ describe('mergeJobs', () => {
 });
 
 describe('keysForPath', () => {
-  it('script.json refreshes only the script query', () => {
-    expect(keysForPath('projects/p/script.json')).toEqual([qk.script('p')]);
+  it('script and terminal progress updates refresh the project workflow', () => {
+    expect(keysForPath('projects/p/script.json')).toEqual([qk.script('p'), qk.workflow('p')]);
+    expect(keysForPath('projects/p/workflow.json')).toEqual([qk.workflow('p')]);
   });
 
   it('skips render chunks, temp files and TTS audio, keeps real project files', () => {
     for (const f of ['reel-v3.tmp.mp4', 'reel-v3.tmp.mp4.part', 'a.aac', 'b.ts', 'audio/x.wav', 'audio/x.words.json']) expect(keysForPath(`projects/p/${f}`)).toEqual([]);
-    for (const f of ['storyboard.json', 'reel-v3.mp4', 'timings.json']) expect(keysForPath(`projects/p/${f}`)).toHaveLength(2);
+    for (const f of ['storyboard.json', 'reel-v3.mp4', 'timings.json']) expect(keysForPath(`projects/p/${f}`)).toEqual([qk.project('p'), qk.projects, qk.workflow('p')]);
     expect(keysForPath('projects')).toHaveLength(1);
   });
 });

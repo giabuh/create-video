@@ -43,14 +43,21 @@ const NOISE = /(\.tmp(\.|$)|\.(aac|ts|wav)$|\.words\.json$)/;
 export function keysForPath(path: string): (readonly unknown[])[] {
   const p = path.split('/');
   switch (p[0]) {
-    case 'projects': return !p[1] ? [qk.projects] : NOISE.test(path) ? [] : p[2] === 'script.json' ? [qk.script(p[1])] : [qk.project(p[1]), qk.projects];
+    case 'projects': {
+      if (!p[1]) return [qk.projects];
+      if (NOISE.test(path)) return [];
+      const progress = qk.workflow(p[1]);
+      if (p[2] === 'workflow.json') return [progress];
+      if (p[2] === 'script.json') return [qk.script(p[1]), progress];
+      return [qk.project(p[1]), qk.projects, progress];
+    }
     case 'library': return [qk.library];
     case 'music': return [qk.music];
     case 'sfx': return [qk.sfx];
     case 'brands': return [qk.brands];
-    case 'config.json': return [qk.config, qk.voices];
+    case 'config.json': return [qk.config, qk.voices, ['workflow']];
     case 'voices': return [p[1] === 'tries' ? qk.tries : qk.voices];
-    case 'studio': return p[1] === 'src' ? [qk.templates] : [];
+    case 'studio': return p[2] === 'videos' && p[3] ? [qk.templates, qk.workflow(p[3])] : p[1] === 'src' ? [qk.templates] : [];
     default: return [];
   }
 }

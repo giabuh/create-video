@@ -11,6 +11,7 @@ import {toastSaveError} from './saveError.ts';
 export const qk = {
   projects: ['projects'], project: (slug: string) => ['project', slug] as const, library: ['library'], samples: ['samples'], music: ['music'], sfx: ['sfx'], voices: ['voices'],
   tries: ['tries'], drive: (slug: string) => ['drive', slug] as const, config: ['config'], brands: ['brands'], templates: ['templates'], jobs: ['jobs'],
+  workflow: (slug: string) => ['workflow', slug] as const,
   script: (slug: string) => ['script', slug] as const,
 } as const;
 

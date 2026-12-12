@@ -6,7 +6,7 @@ from pathlib import Path
 from .align import align_spoken, estimate_words, scene_words, whisper_ready, whisper_words
 from .cache import cache_key, legacy_key, raw_key
 from .config import ROOT, apply_template, load_json, resolve_names, resolve_scene_voice, resolve_video, write_json
-from .script import gate as script_gate
+from .script import gate as script_gate, revision as content_digest
 from .shots import shots
 from .props import AnchorError, build_render_props, sfx_files_for
 from .pronounce import apply_pronounce, load_pronounce
@@ -14,6 +14,7 @@ from .tts import postprocess, probe_duration, synth_raw, synth_to_file
 from .validate import validate
 from .verify import CHARS_PER_SECOND, scene_seed, score_take  # CHARS_PER_SECOND also estimates scenes not synthesized yet
 from .videos_index import write_videos_index
+from .workflow import revision
 
 MAX_TAKES = 3  # first take + 2 retries with the next seeds
 
@@ -151,6 +152,7 @@ def prepare(proj: Path, get_model=None, synth: bool = True, on_progress=None) ->
     """Validate, (optionally) synthesize, write render-props.json (+ timings.json when synth). Never raises on bad input."""
     proj = Path(proj)
     slug = proj.name
+    rev = revision(proj) if synth else None
     sb = load_json(proj / "storyboard.json")
     cfg = apply_template(load_json(ROOT / "config.json"), sb)
     write_videos_index(ROOT)
@@ -252,7 +254,8 @@ def prepare(proj: Path, get_model=None, synth: bool = True, on_progress=None) ->
                 "targetSeconds": sb.get("targetSeconds")}
     write_json(proj / "render-props.json", props)
     if synth:
-        write_json(proj / "timings.json", {"scenes": timings, "totalSeconds": props["totalSeconds"]})
+        write_json(proj / "timings.json", {"scenes": timings, "totalSeconds": props["totalSeconds"],
+                                          "revision": rev, "propsHash": content_digest(props)})
     return {"ok": True, "stage": None, "errors": [], "stale": stale, "totalSeconds": props["totalSeconds"],
             "targetSeconds": sb.get("targetSeconds"), "shots": shots(props["scenes"]), "warnings": warnings,
             "words": {k: v for k, v in engines.items() if k in needed}}

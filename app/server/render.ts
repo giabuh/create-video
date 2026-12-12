@@ -6,6 +6,7 @@ import {promisify} from 'node:util';
 import {bundle} from '@remotion/bundler';
 import {combineChunks, makeCancelSignal, renderMedia, selectComposition, type RenderMediaOptions} from '@remotion/renderer';
 import type {JobCtx} from './jobs.ts';
+import {checkExport, recordExport} from './workflow.ts';
 import {limiterArgs} from './limiter.ts';
 import {readJson} from './store.ts';
 import {repoRoot, safeJoin} from './paths.ts';
@@ -89,7 +90,7 @@ export async function renderVersion(slug: string, ctx: JobCtx, worker: VoiceWork
   let rendering = false; // friendly media errors only apply to Remotion's own select/render calls
   try {
     ctx.signal.throwIfAborted();
-    const {props, name} = await withSlugLock(slug, async () => {
+    const {props, name, revision} = await withSlugLock(slug, async () => {
       let sbBytes = await readFile(sbPath);
       const voice = async () => {
         ctx.progress(null, 'Kiểm tra giọng');
@@ -104,11 +105,12 @@ export async function renderVersion(slug: string, ctx: JobCtx, worker: VoiceWork
         if (!(await readFile(sbPath)).equals(sbBytes)) throw new Error('Storyboard thay đổi trong lúc tạo giọng — hãy bấm Render lại');
       }
       ctx.signal.throwIfAborted();
+      const {revision} = await checkExport(path.dirname(sbPath), true);
       const props = (await readJson<RenderProps>(safeJoin('projects', slug, 'render-props.json'))).data;
       const {name} = await nextVersion(slug);
       snapshot = safeJoin('projects', slug, `${name}.storyboard.json`);
       await writeFile(snapshot, sbBytes);
-      return {props, name};
+      return {props, name, revision};
     });
     const bundleStart = Date.now();
     const serveUrl = await getServeUrl(slug, p => ctx.progress(0.15 + 0.1 * p / 100, 'Đóng gói'));
@@ -142,6 +144,7 @@ export async function renderVersion(slug: string, ctx: JobCtx, worker: VoiceWork
     await rename(tmp, safeJoin('projects', slug, `${name}.mp4`));
     tmp = null; snapshot = null; // mp4 is final; keep its snapshot even if the meta write fails
     await recordRender(slug, name, {startedAt, endedAt: Date.now(), bundleMs, renderMs: Date.now() - renderStart});
+    await recordExport(path.dirname(sbPath), name, revision);
     return {version: name, file: `projects/${slug}/${name}.mp4`};
   } catch (e) {
     await Promise.all([tmp as string | null, snapshot as string | null].map(f => f && rm(f, {force: true})));

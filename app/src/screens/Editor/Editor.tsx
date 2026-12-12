@@ -1,4 +1,4 @@
-import {lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {useParams} from 'react-router';
 import {useProject} from '../../api/hooks.ts';
 import {FileText, Film, PanelRightClose, PanelRightOpen, RectangleHorizontal, RectangleVertical} from 'lucide-react';
@@ -10,6 +10,7 @@ import {EditorProvider, useEditor} from './EditorContext.tsx';
 import {ChatBody} from '../../shell/ChatBody.tsx';
 import {ScriptPane} from './ScriptPane.tsx';
 import {defaultPane, hasScript, type Pane} from './scriptView.ts';
+import {Workflow} from './Workflow.tsx';
 import {TopBar} from './TopBar.tsx';
 import s from './Editor.module.css';
 
@@ -64,10 +65,18 @@ function EditorBody(): React.JSX.Element {
   const pane = picked ?? defaultPane(script.data, storyboard.scenes.length);
   const [narrow, setNarrow] = useState(() => matchMedia('(max-width: 850px)').matches);
   const [mobileChat, setMobileChat] = useState(false);
+  const [line, setLine] = useState<{id: string}>();
+  const [scene, setScene] = useState<{id: string}>();
   const switchPane = useCallback((next: Pane) => {
     setPicked(next);
     setMobileChat(false);
+    setScene(undefined);
   }, []);
+  const workflow = useMemo(() => <Workflow jump={(next, id) => {
+    switchPane(next);
+    if (id && next === 'script') setLine({id});
+    if (id && next === 'video') setScene({id});
+  }} />, [switchPane]);
   const visible = !narrow || mobileChat;
   const chatRef = useRef<HTMLElement>(null);
   const open = useChatOpen();
@@ -122,7 +131,7 @@ function EditorBody(): React.JSX.Element {
         <div className={s.center} inert={narrow && mobileChat}>
           <div className={s.bar}>
             {withScript ? (
-              <Segmented className={s.paneSwitch} size="sm" aria-label="Phần đang xem" value={pane} onChange={(v) => setPicked(v as Pane)}
+              <Segmented className={s.paneSwitch} size="sm" aria-label="Phần đang xem" value={pane} onChange={(v) => switchPane(v as Pane)}
                 options={[{value: 'script', icon: <FileText size={16} />, label: 'Kịch bản'}, {value: 'video', icon: <Film size={16} />, label: 'Video'}]} />
             ) : <b>Xem trước</b>}
             <span className={s.format}><Format size={16} />{width} × {height}{storyboard.scenes.length > 0 && ` · ${storyboard.scenes.length} cảnh`}</span>
@@ -131,10 +140,10 @@ function EditorBody(): React.JSX.Element {
           </div>
           {/* until the script answer arrives nothing is shown, so the view does not start on the video and jump to the script */}
           <div className={s.pane} data-pane={pane}>{script.isPending ? <Skeleton width="100%" height="100%" radius={18} /> : <>
-            {withScript && <div className={s.document} hidden={pane !== 'script'}><ScriptPane slug={slug} /></div>}
+            {withScript && <div className={s.document} hidden={pane !== 'script'}><ScriptPane slug={slug} line={line} /></div>}
             {pane === 'video' && (storyboard.scenes.length ? (
               <Suspense fallback={<Skeleton width="100%" height="100%" />}>
-                <PreviewPane lastPosition={lastFrame} />
+                <PreviewPane lastPosition={lastFrame} jump={scene} />
               </Suspense>
             ) : (
               <EmptyPreview needsReview={withScript && !script.data?.check?.approved} onReview={() => switchPane('script')} />
@@ -168,7 +177,7 @@ function EditorBody(): React.JSX.Element {
             }}
           />
           {narrow && <Button size="sm" variant="ghost" icon={<PanelRightClose size={16} />} onClick={() => setMobileChat(false)}>Về {pane === 'script' ? 'kịch bản' : 'video'}</Button>}
-          <EditorChat active={visible} autoFocus={false} onPane={withScript ? switchPane : undefined} />
+          <EditorChat workflow={workflow} active={visible} autoFocus={false} onPane={withScript ? switchPane : undefined} />
         </aside>
       </div>
     </div>

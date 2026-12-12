@@ -25,6 +25,7 @@ from reel.audit_rules import (  # noqa: E402
 )
 from reel.config import ROOT as DEFAULT_ROOT, load_json, write_json  # noqa: E402
 from reel.facts import confirmed_lines  # noqa: E402
+from reel.workflow import draft_revision, revision  # noqa: E402
 from reel.review import publish, review_plan  # noqa: E402
 from reel.media_refs import media_uses  # noqa: E402
 
@@ -135,6 +136,7 @@ def _audit(args, work: Path | None) -> int:
         if rule not in ALL_RULES:
             return _precondition(f"unknown waiver rule {rule!r}; valid: {', '.join(sorted(ALL_RULES))}")
 
+    rev = draft_revision(proj, revision(proj)) if not args.no_render else None
     measure_path = proj / "audit-measure.json"
     if not args.no_render:
         runner = DEFAULT_ROOT / "app" / "server" / "audit-run.ts"
@@ -205,6 +207,7 @@ def _audit(args, work: Path | None) -> int:
     elapsed = round(time.monotonic() - t0, 2)
 
     report = {
+        "revision": rev,
         "errors": errors,
         "warnings": warnings,
         "waived": waived,

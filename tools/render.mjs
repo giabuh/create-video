@@ -4,6 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {existsSync, readdirSync, renameSync, rmSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {checkExport, recordExport} from '../app/server/workflow.ts';
 import {limiterArgs} from '../app/server/limiter.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -17,10 +18,12 @@ const max = Math.max(0, ...readdirSync(dir).flatMap(f => { const m = /^reel-v(\d
 const name = `reel-v${max + 1}`;
 const tmp = path.join(dir, `${name}.tmp.mp4`), lim = path.join(dir, `${name}.lim.mp4`);
 try {
+  const {revision} = await checkExport(dir);
   execFileSync('npx', ['remotion', 'render', 'Reel', tmp, `--props=${path.join(dir, 'render-props.json')}`], {cwd: path.join(root, 'studio'), stdio: 'inherit'});
   execFileSync('ffmpeg', limiterArgs(tmp, lim), {stdio: 'inherit'});
   renameSync(lim, tmp);
   renameSync(tmp, path.join(dir, `${name}.mp4`));
+  await recordExport(dir, name, revision);
   console.log(`-> ${path.join(arg, name)}.mp4`);
 } catch (e) {
   rmSync(tmp, {force: true}); rmSync(lim, {force: true});

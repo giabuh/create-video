@@ -172,3 +172,13 @@ export type ScriptPayload = {
   script: ScriptFile | null; check: ScriptCheck | null; rev: string | null; broken: string | null;
   titles: {roles: Record<string, string>; frameworks: Record<string, string>};
 };
+
+export type WorkflowTask = {
+  id?: string; title: string; why?: string; note?: string; beat?: string; scene?: string;
+  state: 'pending' | 'doing' | 'done' | 'blocked'; by?: Engine;
+};
+export type WorkflowStage = {
+  title: string; status: string; completed: boolean; summary: string; tasks: WorkflowTask[];
+  issues: {level: 'errors' | 'warnings'; message: string; beat?: string; relatedBeat?: string; scene?: string}[];
+};
+export type VideoWorkflow = {canProduce: boolean; current: number; stages: WorkflowStage[]; revision: string};
