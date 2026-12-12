@@ -116,11 +116,21 @@ export type SyncStatus = {
 };
 export type WorkerStatus = {state: 'starting' | 'idle' | 'loading' | 'ready' | 'error'; device: 'cuda' | 'cpu' | null; error: string | null};
 export type LimitInfo = {status: string; resetsAt: number | null; utilization: number | null; type: string | null}; // resetsAt = epoch seconds
+export type AccessMode = 'read' | 'workspace' | 'full';
+export type ChatQuestion = {id: string; text: string; options?: string[]; multiple?: boolean};
+export type ChatAnswer = {allow?: boolean; answers?: Record<string, string[]>};
 export type ChatEvent =
-  | {kind: 'user'; text: string; account: string; at: number; images?: string[]} // images: stored names (chat images route)
+  | {kind: 'request'; id: string; title: string; detail?: string; questions?: ChatQuestion[]}
+  | {kind: 'resolved'; id: string; answer: ChatAnswer}
+  | {kind: 'plan'; steps: {text: string; status: 'pending' | 'running' | 'done'}[]}
+  | {kind: 'usage'; input?: number; output?: number; cached?: number; context?: number; window?: number; model?: string}
+  | {kind: 'output'; id: string; text: string}
+  | {kind: 'checkpoint'; id: string; files: string[]}
+  | {kind: 'notice'; text: string}
+  | {kind: 'user'; text: string; account: string; at: number; images?: string[]; followup?: boolean} // images: stored names (chat images route)
   | {kind: 'delta'; text: string}
   | {kind: 'text'; text: string}
-  | {kind: 'tool'; name: string; summary: string}
+  | {kind: 'tool'; name: string; summary: string; id?: string; detail?: string; status?: 'running' | 'done' | 'error'; output?: string; durationMs?: number}
   | {kind: 'done'; costUsd: number | null; durationMs: number | null}
   | {kind: 'error'; message: string; limit?: {account: string; resetsAt: number | null}};
 export type Engine = 'claude' | 'codex';
