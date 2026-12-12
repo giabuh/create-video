@@ -1,6 +1,6 @@
 # Script review (before the owner sees a script)
 
-A fresh reviewer (`worker-sonnet`; in Codex sessions Codex reviews directly) reads `projects/<slug>/script.json`, the
+The active assistant reviews once using `projects/<slug>/script.json`, the
 playbook for its kind (`docs/style/playbooks/<kind>.md`), `brands/<brand>/taste.md` and the output of
 `python3 tools/script.py check projects/<slug>`. The tool already measures structure, lengths and facts. Judge what it cannot:
 
@@ -16,8 +16,7 @@ playbook for its kind (`docs/style/playbooks/<kind>.md`), `brands/<brand>/taste.
 7. **Warnings.** For each warning of the check, say whether bending the rule is justified here.
 8. **Owner's taste.** Does anything repeat a pattern the owner rejected in `taste.md` or the playbook's "Learned rules"?
 
-Report: one line per finding with severity (nghiêm trọng / quan trọng / nhỏ), the beat id, and a rewritten sentence in
-Vietnamese. End with `VERDICT: OK` or `VERDICT: NEEDS_FIXES`.
+Apply concrete fixes together. On revision check the changed beats and their connections. Surface only unresolved decisions and warnings to the owner.
 
 After applying the findings the author runs `python3 tools/script.py reviewed projects/<slug> --by <reviewer> --fixed <n>`
 and then `submit`. `submit` refuses when no review is recorded for the current content.

@@ -1,0 +1,31 @@
+# Script development
+
+1. Read the brand's confirmed facts, taste, pronunciation and missing shots, the concept log, the relevant
+   `docs/style/playbooks/<kind>.md` and the scene kit's banned defaults once. Determine `kind` (ad, intro, knowledge)
+   and `form` (short or long). Ask once if genuinely ambiguous. For knowledge videos follow
+   `docs/style/knowledge-video.md` and create a sourced `research.md` first.
+2. **Brief** (in `projects/<YYYY-MM-DD>-<slug>/script.json`; the app creates the file with a new project, otherwise create
+   it as `{"version": 1, "status": "brief"}`): `kind`, `form`, and `brief` = `audience`, `need` (their pain or
+   question), `promise`, `proof` (confirmed facts or `research.md` claims), one closing `action`, `targetSeconds`
+   (playbook default unless the user gave a length), `format` (`1080x1920` or `1920x1080`). Ask once for any missing
+   ad fact; never invent. Template (default `free`), voice, brand and music stay in `storyboard.json`.
+3. **Directions (first stop):** write 2-3 `directions`, each on a different framework of the playbook (`id`, `framework`,
+   `hook`, `premise`, `why`), set `status: "directions"`, run `python3 tools/script.py check projects/<slug>`, show the
+   directions to the user in Vietnamese and stop.
+   - The user picks in chat ("chọn d2") -> `python3 tools/script.py choose projects/<slug> d2`.
+   - The message "Tôi chọn hướng ..." comes from the app's button: the choice is already saved, do not run `choose`.
+   - Skip this stop only when the user dictated the script or named the direction: set `framework` (`free` for a
+     dictated script, transcribed faithfully) and `status: "writing"` yourself, with `directions: []`.
+4. **Script (second stop):** write `throughline` (one visual object or idea through the whole video) and `beats`
+   (`id`, `role`, `text` in normal spelling, `onScreen`, `visual`; `section` for long forms). One idea per beat.
+   - `python3 tools/script.py check projects/<slug>`: fix every error; fix or answer every warning.
+   - Review the script yourself once against `docs/style/script-review.md`. Apply the findings together.
+     Record the real reviewer and number of fixes via `python3 tools/script.py reviewed projects/<slug> --by <reviewer> --fixed <n>`
+     and `python3 tools/script.py submit projects/<slug>`.
+   - In the app point to Kịch bản and mention remaining warnings with reasons. Outside the app show a compact
+     table of beat, role, text, on-screen text, visual and duration. Wait for approval.
+   - Approval in chat ("duyệt") -> `python3 tools/script.py approve projects/<slug>`. The message "Tôi duyệt kịch bản."
+     comes from the app's button: already saved, do not run `approve`.
+   - Feedback -> `python3 tools/script.py revise projects/<slug>`, edit, then check, review, `reviewed`, `submit` again.
+   - Never write `"review"`, `"approved"` or the `approved` block by hand, and never run `choose` / `approve`
+     without the user's word. No style, scene or voice work before the script is approved.

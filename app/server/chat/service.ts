@@ -11,6 +11,7 @@ import {HttpError, needProject, needEditable} from '../routes/util.ts';
 import {chatModels, listAccounts} from './accounts.ts';
 import {imageExists, imagePath, localImageDir} from './images.ts';
 import {repoRoot} from '../paths.ts';
+import {videoWorkflow} from './videoWorkflow.ts';
 import {codexPrompt, listSkills} from './skills.ts';
 import {appendEvent, readEvents, readIndex, updateIndex} from './store.ts';
 
@@ -21,12 +22,9 @@ const titleOf = (t: string) => {
   return s.length > 60 ? s.slice(0, 59) + '…' : s;
 };
 const systemAppend = (screen: string, slug: string | null) =>
-  `The user is chatting with you from the reel app's chat panel; the app is running (project rule 10 in CLAUDE.md/AGENTS.md: point them to the app instead of describing frames). ` +
-  `They are on app screen "${screen}"${slug ? `, working on projects/${slug}` : ''}.` +
-  ` The people using this app never edit by hand: make every change yourself (storyboard.json or code), and regenerate the voice after you change a scene's \`say\`.` +
-  ` A tag like "[cảnh <id> · m:ss.s · khung N]" or "[CTA · m:ss.s · khung N]" points at that scene and frame of the current preview; you can render a still at frame N (CLAUDE.md "Still" command) to look at it.` +
-  ` A tag like "[kịch bản · câu <id>]" points at that beat of the project's script.json.` +
-  ` Messages "Tôi chọn hướng <id>: ..." and "Tôi duyệt kịch bản." come from the app's Chọn / Duyệt buttons after script.json was already updated: do not run choose or approve again, continue with the next step of the make-reel skill.`;
+  `Reel app screen ${screen}${slug ? ', project projects/' + slug : ''}. Work directly on files when asked. Point the user to Editor or Bản render. ` +
+  `[cảnh <id> · m:ss.s · khung N] and [CTA · …] refer to preview frame N. [kịch bản · câu <id>] refers to a script beat. ` +
+  `The app saves "Tôi chọn hướng …" and "Tôi duyệt kịch bản." before sending. Verify current script state, then continue make-reel without repeating choose or approve.`;
 
 type Run = ChatRun & {
   ac: AbortController;
@@ -400,7 +398,8 @@ export class ChatService {
             signal: run.ac.signal,
             systemAppend:
               systemAppend(m.screen, slug) +
-              ' Use structured plan updates for multi-step work and the question tool for choices when available.' +
+              (await videoWorkflow(slug, chat.engine, m.text, access)) +
+              ' Use structured questions when a choice is needed.' +
               ' Stay within the selected project. Follow the script approval gate. Respect permission mode ' +
               access +
               '.',

@@ -13,12 +13,16 @@ function fail(msg: string): never {
   process.exit(2);
 }
 
-function parseArgs(argv: string[]): {projectDir: string; step: number} {
+function parseArgs(argv: string[]): {projectDir: string; step: number; review?: string} {
   let projectDir: string | null = null;
   let step = 6;
+  let review: string | undefined;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--step') {
+    if (a === '--review-dir') {
+      review = argv[++i];
+      if (!review) fail('missing --review-dir');
+    } else if (a === '--step') {
       const next = argv[++i];
       if (!next || !/^\d+$/.test(next) || Number(next) < 1) fail(`invalid --step: ${next ?? ''}`);
       step = Number(next);
@@ -35,11 +39,11 @@ function parseArgs(argv: string[]): {projectDir: string; step: number} {
     }
   }
   if (!projectDir) fail('usage: node app/server/audit-run.ts <projectDir> [--step 6]');
-  return {projectDir: path.resolve(projectDir), step};
+  return {projectDir: path.resolve(projectDir), step, review};
 }
 
 async function main() {
-  const {projectDir, step} = parseArgs(process.argv.slice(2));
+  const {projectDir, step, review} = parseArgs(process.argv.slice(2));
   const propsPath = path.join(projectDir, 'render-props.json');
   if (!existsSync(propsPath)) fail(`render-props.json missing in ${projectDir}: run tools/prepare.py again`);
 
@@ -56,17 +60,23 @@ async function main() {
   });
 
   const byFrame = new Map<number, AuditFrame>();
+  const picks = new Set<number>(review ? JSON.parse(await readFile(path.join(review, 'picks.json'), 'utf8')) : []);
+  const samples = new Set(picks);
+  for (let f = 0; f < composition.durationInFrames; f += step) samples.add(f);
+  const expected = [...samples].sort((a, b) => a - b);
   await renderFrames({
     composition,
     serveUrl,
     inputProps,
     outputDir: null,
-    everyNthFrame: step,
+    ...(review ? {frames: expected, imageFormat: 'jpeg' as const} : {everyNthFrame: step}),
     muted: true,
     chromiumOptions: CHROMIUM_OPTIONS,
     onStart: () => {},
     onFrameUpdate: () => {},
-    onFrameBuffer: () => {},
+    onFrameBuffer: (buffer, frame) => {
+      if (review && picks.has(frame)) return writeFile(path.join(review, frame + '.jpg'), buffer);
+    },
     onBrowserLog: (log) => {
       if (log.text.startsWith(PREFIX)) {
         const frame = JSON.parse(log.text.slice(PREFIX.length)) as AuditFrame;
@@ -75,8 +85,6 @@ async function main() {
     },
   });
 
-  const expected: number[] = [];
-  for (let f = 0; f < composition.durationInFrames; f += step) expected.push(f);
   const missing = expected.filter(f => !byFrame.has(f));
   if (missing.length > 0) {
     fail(`audit probe missing ${missing.length}/${expected.length} sampled frames (first: ${missing.slice(0, 5).join(', ')})`);

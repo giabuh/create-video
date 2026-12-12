@@ -1,4 +1,4 @@
-.PHONY: app dev stop restart test audit-selftest audit render samples push pull sync
+.PHONY: app dev stop restart test audit-selftest audit draft render samples push pull sync
 
 # App (http://127.0.0.1:5317), production build: smooth preview; studio/src edits rebuild (~2 s) and offer a reload.
 app:
@@ -17,12 +17,17 @@ restart: stop
 	$(MAKE) app
 
 test:
-	uv run --with pytest python -m pytest tools/tests -q
+	uv run --with pytest --with pillow python -m pytest tools/tests -q
 	cd studio && npx tsc --noEmit
 	cd app && npm test && npx tsc --noEmit
 
 audit-selftest:
 	node app/server/audit-run.selftest.ts
+
+# One pass for a new draft or an edit. Voice synthesis reuses per-scene audio.
+draft:
+	VieNeu-TTS/.venv/bin/python tools/prepare.py "$(P)" --brief
+	python3 tools/audit.py "$(P)" --review
 
 audit:
 	python3 tools/audit.py $(P)

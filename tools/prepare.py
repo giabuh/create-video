@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Validate a storyboard, synthesize cached per-scene voice, write timings.json + render-props.json.
 
-Usage: VieNeu-TTS/.venv/bin/python tools/prepare.py projects/<slug> [--preview] [--json]
+Usage: VieNeu-TTS/.venv/bin/python tools/prepare.py projects/<slug> [--preview] [--json] [--brief]
   --preview  no TTS: reuse cached audio, mark the rest stale, keep timings.json (runs with plain python3)
+  --brief    omit per-scene word timing logs, keep all warnings
   --json     print one JSON result line instead of the human summary
 """
 import json
@@ -22,7 +23,7 @@ def get_model():
 def main(argv: list[str]) -> int:
     args = [a for a in argv[1:] if not a.startswith("--")]
     flags = {a for a in argv[1:] if a.startswith("--")}
-    if len(args) != 1 or flags - {"--preview", "--json"}:
+    if len(args) != 1 or flags - {"--preview", "--json", "--brief"}:
         print(__doc__)
         return 2
     proj = (Path(args[0]) if Path(args[0]).is_absolute() else Path.cwd() / args[0]).resolve()
@@ -39,8 +40,11 @@ def main(argv: list[str]) -> int:
     print(f"Total: {res['totalSeconds']:.1f}s" + (f" (target {t}s)" if t else ""))
     if res.get("shots"):
         print(f"Shots: {res['shots']['count']}, avg {res['shots']['avg']}s (story target <= 2.5s)")
+    for warning in dict.fromkeys(res.get("warnings", [])):
+        print(f"Warning: {warning}")
     for sid, engine in (res.get("words") or {}).items():
-        print(f"Word timings {sid}: {engine}")
+        if "--brief" not in flags or "failed" in engine:
+            print(f"Word timings {sid}: {engine}")
     if res["stale"]:
         print(f"Stale (no voice yet): {', '.join(res['stale'])}")
     print(f"Wrote {proj / 'render-props.json'}")

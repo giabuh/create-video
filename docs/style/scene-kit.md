@@ -12,7 +12,7 @@ Read `studio/src/kit/CATALOG.md` (not the kit source) before coding. Default tem
   6. Sound plan (music mood, SFX accents).
   7. One **signature idea** carried through the video (e.g. drawn marker ring, stamp, notebook card). Check `docs/style/concepts.md` — never reuse the signature idea from this brand's previous video.
 - Write `studio/src/videos/<slug>/style.ts` exporting `export const K = makeTokens({...})` plus palette/surface helpers. Every component of the video imports `K` from `./style` — never invent ad-hoc springs or durations.
-- Render one style frame first, inspect it, and revise before building the rest of the scenes.
+- Render one style frame first, inspect it, and fix any issues before building the rest of the scenes. Reuse it on revisions.
 
 ## 2. Composition & Scene Form
 - **One hero per moment:** one focal subject or headline at a time; supporting elements step back.
@@ -31,7 +31,7 @@ Read `studio/src/kit/CATALOG.md` (not the kit source) before coding. Default tem
 
 ## 4. Script Guardrails
 The script is written and approved before any scene exists: see `docs/style/playbooks/<kind>.md` and
-`.claude/skills/make-reel/SKILL.md` steps 2-4. One scene per approved beat, same `id`.
+`docs/style/reel-script.md`. One scene per approved beat, same `id`.
 
 ## 5. Banned Defaults
 Never ship these patterns (append to this list whenever the user rejects a visual pattern):

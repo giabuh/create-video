@@ -224,6 +224,12 @@ export function Compare({versions, close}: {versions: VersionInfo[]; close: () =
   );
 }
 
+function sheetLabel(name: string) {
+  const sheet = /^reel-(changed|review)-(\d+)\.jpg$/.exec(name);
+  if (!sheet) return name;
+  return (sheet[1] === 'changed' ? 'Cảnh đã thay đổi' : 'Toàn bộ cảnh') + ' · Trang ' + Number(sheet[2]);
+}
+
 export function Results({slug, close}: {slug: string; close: () => void}) {
   const q = useQuery({
     queryKey: ['chat-results', slug],
@@ -232,6 +238,9 @@ export function Results({slug, close}: {slug: string; close: () => void}) {
     staleTime: 0,
   });
   const audit = q.data?.audit;
+  const frames = q.data?.frames ?? [];
+  const sheets = frames.filter(name => /^reel-(changed|review)-\d+\.jpg$/.test(name)).sort();
+  const other = frames.filter(name => !sheets.includes(name));
   return (
     <Dialog open size="lg" onOpenChange={close} title="Khung hình và kiểm tra video">
       {q.isLoading ? (
@@ -261,12 +270,12 @@ export function Results({slug, close}: {slug: string; close: () => void}) {
             <p>Chưa có báo cáo. Gõ /audit để yêu cầu kiểm tra.</p>
           )}
           <div className={s.frames}>
-            {q.data?.frames.map(name => {
+            {[...sheets, ...other].map(name => {
               const src = '/projects/' + slug + '/preview/' + encodeURIComponent(name) + '?v=' + q.dataUpdatedAt;
               return (
                 <a key={name} href={src} target="_blank" rel="noreferrer">
-                  <img src={src} alt={name} loading="lazy" />
-                  {name}
+                  <img src={src} alt="" loading="lazy" />
+                  {sheetLabel(name)}
                 </a>
               );
             })}

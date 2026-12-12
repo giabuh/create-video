@@ -1,13 +1,14 @@
-# create-video — rules for Claude
+# create-video — rules for Claude Code and Codex
 
 Course ads, course introductions and knowledge videos: real footage + web media + VieNeu-TTS voice + Remotion scene components. Vertical 1080x1920 by default (template `free`); template `explainer` may be landscape 1920x1080 (one format per video, storyboard `video`).
 Specs: `docs/superpowers/specs/2026-11-18-reel-pipeline-design.md` and `docs/superpowers/specs/2026-11-29-scene-kit-and-quality-gate-design.md`. Talk to the user in Vietnamese.
-Start a video with `/make-reel` (Codex: read `.claude/skills/make-reel/SKILL.md` and follow it).
+For video work follow `.claude/skills/make-reel/SKILL.md` from the current stage, including plain-language requests. Use only the relevant local Remotion reference.
 
 ## Commands (run from repo root)
 - Ingest: `python3 tools/ingest.py` (reads optional `<file>.license.json` sidecar; rejects NC/ND). Then describe each new file in `library/media-index.json` (`description`, `tags`, `goodRanges`, `visibleText`) by viewing `library/thumbs/<name>.jpg` (full file for images, 6-frame sheet via `look.py` for videos); more than 5 files -> delegate to a subagent.
 - Usage (least-used first): `python3 tools/usage.py` (media, incl. layer props); `python3 tools/usage.py --motion` (motion component/variant + last project's combo).
 - Script: `python3 tools/script.py check|choose|reviewed|submit|approve|revise projects/<slug>` (brief, directions and beats live in `projects/<slug>/script.json`; playbooks in `docs/style/playbooks/`; Prepare refuses voice until the script is approved).
+- Draft after approval: `make draft P=projects/<slug>` combines cached Prepare, full audit and review sheets in one run.
 - Prepare: `VieNeu-TTS/.venv/bin/python tools/prepare.py projects/<slug>`
 - Audit: `python3 tools/audit.py projects/<slug>` (measures rendered DOM, checks layout/facts/credits/footage text, writes `audit.json` and `CREDITS.md`; exit 1 on errors).
 - Still: `cd studio && npx remotion still Reel ../projects/<slug>/preview/<id>.png --frame=<n> --props=../projects/<slug>/render-props.json`
@@ -20,7 +21,7 @@ Start a video with `/make-reel` (Codex: read `.claude/skills/make-reel/SKILL.md`
 - App (visual UI for the user): `cd app && npm start`  → http://127.0.0.1:5317 (production build; `studio/src` edits rebuild
   and the app offers "Tải lại"). Working on the app's own code: `npm run dev` (HMR, API auto-restart).
   Or from repo root: `make app` / `make restart` / `make dev` / `make stop` / `make test` / `make audit P=projects/<slug>` / `make audit-selftest` / `make push|pull|sync` (Drive, `ARGS=--dry-run` to preview).
-- Tests: `uv run --with pytest python -m pytest tools/tests -q`, `cd studio && npx tsc --noEmit`, `cd app && npm test && npx tsc --noEmit` (E2E: `cd app && npm run e2e`, `cd app && npm run e2e:chat`).
+- Tests: `uv run --with pytest --with pillow python -m pytest tools/tests -q`, `cd studio && npx tsc --noEmit`, `cd app && npm test && npx tsc --noEmit` (E2E: `cd app && npm run e2e`, `cd app && npm run e2e:chat`).
 
 ## Rules
 1. Never invent ad facts (price, phone, dates, address, scores, results). Ask the user. Use only facts marked confirmed in
@@ -42,10 +43,12 @@ Start a video with `/make-reel` (Codex: read `.claude/skills/make-reel/SKILL.md`
    existing building blocks (`<Name>` + `<Name>Schema` via `motion/schema.ts`, Vietnamese `title`s, `defineMotion`).
    Template `explainer`: write per-video components under `studio/src/videos/<slug>/` against `docs/style/paper.md`
    (default `look.style: "paper"`, set `captions.safe: true` on new explainers; `"clean"` = `docs/style/explainer.md`).
-7. Before every draft: run `python3 tools/audit.py projects/<slug>`, fix every error, answer every warning, and show
-   every waiver (`audit.allow`) with its reason to the user. Then render one still per scene and look at it (overflow,
-   covered faces, wrong shot), then get a fresh `worker-sonnet` expert review of the storyboard + still sheet + `audit.json`
-   against `docs/style/expert-review.md` and fix its findings.
+7. After approval, batch all requested changes. Run `make draft P=projects/<slug>` once before showing a draft.
+   Inspect its labeled sheets against `docs/style/expert-review.md` directly. First draft: all scenes.
+   Revisions: focus on changed scenes and affected transitions. Reuse inspected frames and cached voice.
+   Fix all errors together, answer all warnings and show each waiver with its reason. Verify fixes once.
+   Further passes require a specific unresolved defect. Skip repeated creative reviews and intermediate MP4s.
+   When a final video is requested, export at full quality after the checks pass.
    In Codex sessions, Codex performs this review directly. The user prohibits Sonnet, Haiku, and Opus workers across all Codex sessions.
    Landscape videos use `--platform youtube` / `--safe youtube` below instead of tiktok.
    After every render: `python3 .claude/skills/ffmpeg-skill/scripts/check.py <mp4> --platform tiktok` and
@@ -57,7 +60,7 @@ Start a video with `/make-reel` (Codex: read `.claude/skills/make-reel/SKILL.md`
 11. Learning files: append on the spot when the user says something that belongs there, and say so in one line:
    `brands/<brand>/taste.md` (praise/rejections), `brands/<brand>/pronounce.md` (TTS fixes), `docs/style/concepts.md`
    (visual concepts + verdict), `brands/<brand>/wishlist.md` (missing shots), `docs/style/scene-kit.md` (banned defaults), `docs/style/playbooks/<kind>.md` "Learned rules" (script lessons that apply to a whole video type).
-   Read them all at the start of `/make-reel`.
+   Read these once when starting a video. On edits consult only the relevant changed material.
 12. Script first: no style, scene or voice work before `projects/<slug>/script.json` is approved. The user picks a direction and
    approves the script (app "Kịch bản" view, or "chọn <id>" / "duyệt" in chat); run `tools/script.py choose` / `approve` only on
    their word, never write `review` / `approved` by hand, and have the script reviewed (`docs/style/script-review.md`) before `submit`.

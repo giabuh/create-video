@@ -23,6 +23,7 @@ const actions: Record<string, string> = {
 };
 export const prompts: Record<string, string> = {
   plan: 'Hãy lập kế hoạch từng bước cho yêu cầu sau. Chờ tôi duyệt trước khi thay đổi tệp.',
+  draft: 'Dựng bản xem trước từ kịch bản đã duyệt bằng make draft. Kiểm tra các cảnh thay đổi trong Editor, chưa xuất MP4.',
   audit: 'Kiểm tra video bằng tools/audit.py cho dự án hiện tại. Báo lỗi, cảnh báo và các ngoại lệ.',
   render: 'Kiểm tra điều kiện duyệt kịch bản và chất lượng trước khi render phiên bản mới cho dự án hiện tại. Không ghi đè bản cũ.',
   voice: 'Kiểm tra kịch bản đã được duyệt trước khi tạo giọng cho dự án hiện tại.',

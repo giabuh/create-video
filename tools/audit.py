@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Measure rendered layout and verify facts, credits and footage text for a video project.
 
-Usage: python3 tools/audit.py projects/<slug> [--step N] [--no-render]
+Usage: python3 tools/audit.py projects/<slug> [--step N] [--no-render | --review]
 Exit codes: 0 = no errors, 1 = errors found, 2 = precondition / runner error.
 """
 import argparse
@@ -9,6 +9,7 @@ import os
 import subprocess
 import sys
 import time
+from tempfile import TemporaryDirectory
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -24,6 +25,7 @@ from reel.audit_rules import (  # noqa: E402
 )
 from reel.config import ROOT as DEFAULT_ROOT, load_json, write_json  # noqa: E402
 from reel.facts import confirmed_lines  # noqa: E402
+from reel.review import publish, review_plan  # noqa: E402
 from reel.media_refs import media_uses  # noqa: E402
 
 
@@ -32,18 +34,27 @@ def _precondition(msg: str) -> int:
     return 2
 
 
-def _print_group(title: str, rows: list[dict], *, show_reason: bool = False) -> None:
+def _print_group(title: str, rows: list[dict], *, show_reason: bool = False, brief: bool = False) -> None:
     if not rows:
         return
     print(f"\n{title} ({len(rows)}):")
-    for r in rows:
+    # Collapse repeated layout findings per scene, retaining all evidence in audit.json.
+    groups = {}
+    for i, row in enumerate(rows):
+        key = (row.get("scene"), row["rule"]) if brief and row["rule"] in {
+            "outside_safe", "text_small", "text_load", "line_unread", "text_overflow", "off_canvas", "overlap"
+        } else i
+        groups.setdefault(key, []).append(row)
+    for group in groups.values():
+        r = group[0]
         sc = r.get("scene") or "-"
         t = f"{r.get('time', 0.0):.2f}s"
         rule = r.get("rule", "")
         text = r.get("text", "")
         extra = f" — lý do: {r['reason']}" if show_reason and r.get("reason") else ""
         detail = f" ({r['detail']})" if not show_reason and r.get("detail") else ""
-        print(f"  {sc:20s} {t:>6s}  {rule:24s} {text}{extra}{detail}")
+        suffix = f" (×{len(group)}, chi tiết trong audit.json)" if len(group) > 1 else ""
+        print(f"  {sc:20s} {t:>6s}  {rule:24s} {text}{extra}{detail}{suffix}")
 
 
 def _write_credits(proj: Path, uses: list[dict], media_index: dict) -> None:
@@ -71,9 +82,31 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description="Audit a video project against layout, fact, and media rules.")
     ap.add_argument("project", help="Project directory (e.g. projects/<slug>)")
     ap.add_argument("--step", type=int, default=6, help="Frame sampling step (default 6)")
-    ap.add_argument("--no-render", action="store_true", help="Reuse existing audit-measure.json without rendering")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--review", action="store_true", help="Collect review sheets in the same render pass")
+    mode.add_argument("--no-render", action="store_true", help="Reuse existing audit-measure.json without rendering")
     args = ap.parse_args(argv)
 
+    if args.step < 1:
+        ap.error("--step must be positive")
+    if args.review:
+        try:
+            import PIL  # noqa: F401
+        except ImportError:
+            return _precondition("Review sheets require Pillow. Run uv run --with pillow python tools/audit.py <project> --review")
+        proj = Path(args.project).resolve()
+        if not proj.is_dir():
+            return _precondition(f"Project directory missing: {proj}")
+        preview = proj / "preview"
+        if preview.is_symlink():
+            return _precondition("Review requires a local preview directory")
+        preview.mkdir(exist_ok=True)
+        with TemporaryDirectory(prefix=".review-", dir=preview) as work:
+            return _audit(args, Path(work))
+    return _audit(args, None)
+
+
+def _audit(args, work: Path | None) -> int:
     t0 = time.monotonic()
     root = Path(os.environ["REEL_ROOT"]).resolve() if os.environ.get("REEL_ROOT") else DEFAULT_ROOT
     proj = (Path(args.project) if Path(args.project).is_absolute() else Path.cwd() / args.project).resolve()
@@ -105,8 +138,15 @@ def main(argv: list[str]) -> int:
     measure_path = proj / "audit-measure.json"
     if not args.no_render:
         runner = DEFAULT_ROOT / "app" / "server" / "audit-run.ts"
+        cmd = ["node", str(runner), str(proj), "--step", str(args.step)]
+        if work:
+            plan = review_plan(props, args.step)
+            if not plan:
+                return _precondition("No scenes to inspect")
+            write_json(work / "picks.json", sorted({f for sc in plan for f in sc["picks"]}))
+            cmd += ["--review-dir", str(work)]
         proc = subprocess.run(
-            ["node", str(runner), str(proj), "--step", str(args.step)],
+            cmd,
             cwd=str(DEFAULT_ROOT),
             capture_output=True,
             text=True,
@@ -175,10 +215,12 @@ def main(argv: list[str]) -> int:
     write_json(proj / "audit.json", report)
     _write_credits(proj, uses, media_index)
 
-    _print_group("Lỗi", errors)
-    _print_group("Cảnh báo", warnings)
+    _print_group("Lỗi", errors, brief=bool(work))
+    _print_group("Cảnh báo", warnings, brief=bool(work))
     _print_group("Đã miễn", waived, show_reason=True)
-    if decorative:
+    if work:
+        print(publish(proj, work, plan, measure, not errors))
+    if decorative and not work:
         print(f"\nChữ trang trí ({len(decorative)}):")
         for d in decorative:
             sc = d.get("scene") or "-"
