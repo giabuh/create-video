@@ -1,6 +1,6 @@
 import {QueryClient} from '@tanstack/react-query';
 import {describe, expect, it} from 'vitest';
-import {getChatDraft, insertChatText, onChatEvent, resetChatDrafts, takeChatInsert} from './chat.ts';
+import {getChatDraft, insertChatText, onChatEvent, resetChatDrafts, sendChatText, takeChatAutoSend, takeChatInsert} from './chat.ts';
 
 describe('chat draft lifecycle', () => {
   it('delta -> reset -> text', () => {
@@ -22,5 +22,13 @@ describe('chat insert store', () => {
     insertChatText('[cảnh b · 0:05.0 · khung 150] ');
     expect(takeChatInsert()).toBe('[cảnh a · 0:01.0 · khung 30] [cảnh b · 0:05.0 · khung 150] ');
     expect(takeChatInsert()).toBe('');
+  });
+});
+
+describe('auto-send queue', () => {
+  it('is taken once', () => {
+    sendChatText('Tôi duyệt kịch bản.');
+    expect(takeChatAutoSend()).toBe('Tôi duyệt kịch bản.');
+    expect(takeChatAutoSend()).toBe('');
   });
 });

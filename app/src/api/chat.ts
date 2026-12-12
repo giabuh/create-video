@@ -73,3 +73,9 @@ let insert = '';
 export function insertChatText(text: string): void { insert += text; emit(); }
 export const useChatInsert = (): string => useSyncExternalStore(subscribe, () => insert);
 export function takeChatInsert(): string { const t = insert; insert = ''; if (t) emit(); return t; }
+
+// A message to send right away (the script view's Chọn / Duyệt). The chat body sends it, or keeps it as a draft when it cannot send now.
+let autoSend = '';
+export function sendChatText(text: string): void { autoSend = text; emit(); }
+export const useChatAutoSend = (): string => useSyncExternalStore(subscribe, () => autoSend);
+export function takeChatAutoSend(): string { const t = autoSend; autoSend = ''; if (t) emit(); return t; }

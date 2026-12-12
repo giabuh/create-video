@@ -11,6 +11,7 @@ import {toastSaveError} from './saveError.ts';
 export const qk = {
   projects: ['projects'], project: (slug: string) => ['project', slug] as const, library: ['library'], samples: ['samples'], music: ['music'], sfx: ['sfx'], voices: ['voices'],
   tries: ['tries'], drive: (slug: string) => ['drive', slug] as const, config: ['config'], brands: ['brands'], templates: ['templates'], jobs: ['jobs'],
+  script: (slug: string) => ['script', slug] as const,
 } as const;
 
 const useGet = <T>(key: readonly unknown[], path: string): UseQueryResult<T> => useQuery({queryKey: key, queryFn: ({signal}) => api<T>(path, {signal})});

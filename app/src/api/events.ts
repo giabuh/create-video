@@ -43,7 +43,7 @@ const NOISE = /(\.tmp(\.|$)|\.(aac|ts|wav)$|\.words\.json$)/;
 export function keysForPath(path: string): (readonly unknown[])[] {
   const p = path.split('/');
   switch (p[0]) {
-    case 'projects': return !p[1] ? [qk.projects] : NOISE.test(path) ? [] : [qk.project(p[1]), qk.projects];
+    case 'projects': return !p[1] ? [qk.projects] : NOISE.test(path) ? [] : p[2] === 'script.json' ? [qk.script(p[1])] : [qk.project(p[1]), qk.projects];
     case 'library': return [qk.library];
     case 'music': return [qk.music];
     case 'sfx': return [qk.sfx];

@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import type {Job} from '../../shared/types.ts';
+import {qk} from './hooks.ts';
 import {isLive, keysForPath, mergeJobs, voiceToast} from './events.ts';
 
 const job = (id: string, state: Job['state']): Job => ({id, kind: 'render', lane: 'render', project: null, label: id, ref: null, state, progress: null, step: '', startedAt: 1, endedAt: null, etaSeconds: null, log: [], result: null, error: null, cancellable: true});
@@ -16,6 +17,10 @@ describe('mergeJobs', () => {
 });
 
 describe('keysForPath', () => {
+  it('script.json refreshes only the script query', () => {
+    expect(keysForPath('projects/p/script.json')).toEqual([qk.script('p')]);
+  });
+
   it('skips render chunks, temp files and TTS audio, keeps real project files', () => {
     for (const f of ['reel-v3.tmp.mp4', 'reel-v3.tmp.mp4.part', 'a.aac', 'b.ts', 'audio/x.wav', 'audio/x.words.json']) expect(keysForPath(`projects/p/${f}`)).toEqual([]);
     for (const f of ['storyboard.json', 'reel-v3.mp4', 'timings.json']) expect(keysForPath(`projects/p/${f}`)).toHaveLength(2);

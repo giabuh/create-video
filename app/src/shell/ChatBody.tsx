@@ -3,7 +3,7 @@ import {ArrowUp, Copy, ImagePlus, MessageSquare, X} from 'lucide-react';
 import {matchPath, useLocation} from 'react-router';
 import type {Engine} from '../../shared/types.ts';
 import {Button, DropdownMenu, EmptyState, IconButton, Select, Spinner, Textarea, toast} from '../ui/index.ts';
-import {chatImageUrl, takeChatInsert, useChat, useChatAccounts, useChatBusy, useChatDraft, useChatInsert, useChatModels, useChatSkills, useChats, useCreateChat, useSendChat, useStopChat, uploadChatImage} from '../api/chat.ts';
+import {chatImageUrl, takeChatAutoSend, takeChatInsert, useChat, useChatAutoSend, useChatAccounts, useChatBusy, useChatDraft, useChatInsert, useChatModels, useChatSkills, useChats, useCreateChat, useSendChat, useStopChat, uploadChatImage} from '../api/chat.ts';
 import {acceptImages, CHAT_IMAGE_ACCEPT, MAX_CHAT_IMAGES, uploadName} from './chatImages.ts';
 import {copyText} from './clipboard.ts';
 import {isInterrupted, limitText} from './chatView.ts';
@@ -125,24 +125,34 @@ export function ChatBody({active, autoFocus = true}: {active: boolean; autoFocus
   const sendingNow = useRef(false); // guard against duplicate submits before React updates
   const locked = busy !== null || running || sending;
   const canSend = !locked && !!acct && (!!text.trim() || files.length > 0);
-  const submit = async () => {
-    if (!canSend || sendingNow.current) return;
-    const t = text.trim();
+  const submit = async (direct?: string) => {
+    if (direct === undefined ? !canSend : locked || !acct) return;
+    if (sendingNow.current) return;
+    const t = (direct ?? text).trim();
     sendingNow.current = true; setSending(true);
     try {
       let id = chatId;
       if (id === null) { id = (await create.mutateAsync({slug})).id; setPicked(id); }
       const n = id === chatId ? events.length : 0;
       const images: string[] = [];
-      for (const f of files) images.push(await uploadChatImage(id, f, uploadName(f)));
+      if (direct === undefined) for (const f of files) images.push(await uploadChatImage(id, f, uploadName(f)));
       await send.mutateAsync({id, text: t, images: images.length ? images : undefined, account: acct, model: mdl === 'default' ? undefined : mdl, effort: eff === 'default' ? undefined : eff, screen: pathname, slug});
       setWaiting({id, n});
-      setText('');
-      setFiles([]);
+      if (direct === undefined) { setText(''); setFiles([]); }
     } catch (e) {
       toast({title: 'Không gửi được', description: e instanceof Error ? e.message : String(e), tone: 'error'});
+      if (direct !== undefined) setText((cur) => (cur ? `${cur}\n${direct}` : direct));
     } finally { sendingNow.current = false; setSending(false); }
   };
+  // Chọn / Duyệt in the script view: send now, or leave the message in the input when a turn is running or no account is ready.
+  const auto = useChatAutoSend();
+  useEffect(() => {
+    if (!auto) return;
+    const t = takeChatAutoSend();
+    if (!t) return; // StrictMode re-run after the first one took the text
+    if (locked || !acct) setText((cur) => (cur ? `${cur}\n${t}` : t));
+    else void submit(t);
+  }, [auto]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className={s.wrap}
