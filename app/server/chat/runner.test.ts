@@ -20,7 +20,7 @@ beforeAll(async () => { await makeTestRoot(); process.env.REEL_CLAUDE_BIN = FAKE
 
 describe('turnArgs', () => {
   it('new vs resume', () => {
-    expect(turnArgs({sessionId: 'S', resume: false, systemAppend: 'X'})).toEqual(['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--dangerously-skip-permissions', '--session-id', 'S', '--append-system-prompt', 'X']);
+    expect(turnArgs({sessionId: 'S', resume: false, systemAppend: 'X'})).toEqual(['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--permission-mode', 'dontAsk', '--session-id', 'S', '--append-system-prompt', 'X']);
     expect(turnArgs({sessionId: 'S', resume: true, systemAppend: 'X'})).toContain('--resume');
     expect(turnArgs({sessionId: 'S', resume: true, systemAppend: 'X', model: 'haiku', effort: 'max'}).slice(-4)).toEqual(['--model', 'haiku', '--effort', 'max']);
   });
@@ -80,9 +80,9 @@ const cdx: Account = {name: 'codex', engine: 'codex', configDir: null};
 
 describe('codexArgs', () => {
   it('new vs resume', () => {
-    expect(codexArgs({sessionId: '', resume: false, systemAppend: 'a "b"'})).toEqual(['exec', '--json', '--yolo', '--skip-git-repo-check', '-c', 'developer_instructions="a \\"b\\""', '-']);
-    expect(codexArgs({sessionId: 'T', resume: true, systemAppend: 'x'})).toEqual(['exec', 'resume', '--json', '--yolo', '--skip-git-repo-check', '-c', 'developer_instructions="x"', 'T', '-']);
-    expect(codexArgs({sessionId: 'T', resume: true, systemAppend: 'x', model: 'gpt-6-sol', effort: 'ultra'}).slice(7, -2)).toEqual(['-m', 'gpt-6-sol', '-c', 'model_reasoning_effort="ultra"']);
+    expect(codexArgs({sessionId: '', resume: false, systemAppend: 'a "b"'})).toEqual(['exec', '--json', '--skip-git-repo-check', '-c', 'developer_instructions="a \\"b\\""', '-']);
+    expect(codexArgs({sessionId: 'T', resume: true, systemAppend: 'x'})).toEqual(['exec', 'resume', '--json', '--skip-git-repo-check', '-c', 'developer_instructions="x"', 'T', '-']);
+    expect(codexArgs({sessionId: 'T', resume: true, systemAppend: 'x', model: 'gpt-6-sol', effort: 'ultra'}).slice(6, -2)).toEqual(['-m', 'gpt-6-sol', '-c', 'model_reasoning_effort="ultra"']);
   });
 });
 

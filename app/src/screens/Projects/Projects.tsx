@@ -97,7 +97,7 @@ function NewDialog({open, onOpenChange}: {open: boolean; onOpenChange(o: boolean
     });
   };
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title="Dự án mới" description="Chọn mẫu, brand và giọng — rồi bàn kịch bản với Claude trong trình sửa."
+    <Dialog open={open} onOpenChange={onOpenChange} title="Dự án mới" description="Chọn mẫu, brand và giọng — rồi bàn kịch bản với Claude hoặc Codex trong trình sửa."
       footer={<><Button variant="ghost" onClick={() => onOpenChange(false)}>Huỷ</Button><Button variant="primary" loading={create.isPending} loadingText="Đang tạo…" disabled={!valid} onClick={submit}>Tạo dự án</Button></>}>
       <form className={s.form} onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <Field label="Tên dự án" error={err} hint={name.trim() ? `Thư mục: projects/${slugify(name)}` : undefined}>
@@ -141,7 +141,7 @@ export function ProjectsScreen(): React.JSX.Element {
       <div className={s.grid}>
         {shown.map((p) => <Card key={p.slug} p={p} />)}
         <button type="button" className={s.new} onClick={openNew}>
-          <Plus size={28} aria-hidden /><b>Tạo dự án mới</b><span>Chọn mẫu, brand và giọng — rồi bàn kịch bản với Claude</span>
+          <Plus size={28} aria-hidden /><b>Tạo dự án mới</b><span>Chọn mẫu, brand và giọng — rồi bàn kịch bản với Claude hoặc Codex</span>
         </button>
       </div>
       {shown.length === 0 && <p className={s.sub}>Không có dự án khớp bộ lọc.</p>}

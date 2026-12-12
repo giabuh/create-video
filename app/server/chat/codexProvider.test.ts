@@ -154,7 +154,7 @@ it('rejects stale replies and keeps secret prompts out of persisted events', asy
       if (e.kind === 'text') stale = expect(controls.answer(id, {})).rejects.toThrow();
     },
   });
-  expect(events.map(e => e.kind)).toEqual(['request', 'text', 'done']);
+  expect(events.map(e => e.kind)).toEqual(['request', 'resolved','text', 'done']);
   await stale;
 });
 

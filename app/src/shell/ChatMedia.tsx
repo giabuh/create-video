@@ -3,7 +3,7 @@ import {Camera, Eraser, ExternalLink, FileText, Film, Music, X} from 'lucide-rea
 import {chatImageUrl, insertChatText, uploadChatImage} from '../api/chat.ts';
 import {Button, Dialog, IconButton} from '../ui/index.ts';
 import {CHAT_IMAGE_ACCEPT, MAX_CHAT_IMAGE_BYTES, uploadName} from './chatImages.ts';
-import {MAX_MEDIA_BYTES, mediaTypes} from './ChatMediaTypes.ts';
+import {MAX_MEDIA_BYTES, mediaTypes} from '../../shared/chatMedia.ts';
 import s from './ChatMedia.module.css';
 
 export const ACCEPT = [CHAT_IMAGE_ACCEPT, ...Object.keys(mediaTypes)].join(',');

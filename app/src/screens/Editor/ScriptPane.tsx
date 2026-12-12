@@ -1,3 +1,4 @@
+import {useChatBusy} from '../../api/chat.ts';
 import {Check, MessageSquarePlus} from 'lucide-react';
 import {insertChatText, sendChatText} from '../../api/chat.ts';
 import {useScript, useScriptAction, type ScriptAction} from '../../api/script.ts';
@@ -27,6 +28,7 @@ function Findings({errors, warnings}: {errors: ScriptFinding[]; warnings: Script
 /** The script of this video: brief, directions to pick from, beats to approve. Reads only; every edit goes through the chat. */
 export function ScriptPane(): React.JSX.Element {
   const {slug} = useEditor();
+  const busy=!!useChatBusy(slug);
   const q = useScript(slug);
   const act = useScriptAction(slug);
   if (q.isError) return <ErrorState title="Không tải được kịch bản" error={q.error} onRetry={() => void q.refetch()} />;
@@ -36,7 +38,7 @@ export function ScriptPane(): React.JSX.Element {
     return (
       <section className={s.pane} aria-label="Kịch bản">
         <p role="alert" className={s.error}>{p.broken ?? 'Dự án này chưa có kịch bản.'}</p>
-        <p>Nhờ Claude sửa file kịch bản trong khung chat.</p>
+        <p>Nhờ AI sửa file kịch bản trong khung chat.</p>
       </section>
     );
   }
@@ -70,7 +72,7 @@ export function ScriptPane(): React.JSX.Element {
             {brief.proof?.length ? <div><dt>Bằng chứng</dt><dd>{brief.proof.join(' · ')}</dd></div> : null}
           </dl>
         </section>
-      ) : <p className={s.meta}>Claude đang hỏi và điền brief trong khung chat.</p>}
+      ) : <p className={s.meta}>AI đang hỏi và điền brief trong khung chat.</p>}
 
       {directions.length > 0 && (
         <section className={s.block} aria-label="Các hướng">
@@ -83,7 +85,7 @@ export function ScriptPane(): React.JSX.Element {
                 <p>{d.premise}</p>
                 {d.why && <p className={s.meta}>{d.why}</p>}
                 {choosing && p.rev && (
-                  <Button variant="primary" size="sm" aria-label={`Chọn hướng ${d.id}`} loading={act.isPending}
+                  <Button variant="primary" size="sm" disabled={busy} aria-label={`Chọn hướng ${d.id}`} loading={act.isPending}
                     onClick={() => run({action: 'choose', id: d.id, rev: p.rev!}, chooseMessage(d))}>Chọn</Button>
                 )}
                 {script.chosen === d.id && <span className={s.chosen}><Check size={14} aria-hidden /> Đã chọn</span>}
@@ -119,9 +121,9 @@ export function ScriptPane(): React.JSX.Element {
 
       {script.status === 'review' && (
         <footer className={s.foot}>
-          <Button variant="primary" disabled={!canApprove(p) || !p.rev} loading={act.isPending}
+          <Button variant="primary" disabled={busy||!canApprove(p) || !p.rev} loading={act.isPending}
             onClick={() => p.rev && run({action: 'approve', rev: p.rev}, APPROVE_MESSAGE)}>Duyệt kịch bản</Button>
-          <span className={s.meta}>{canApprove(p) ? 'Muốn sửa gì, bấm "Góp ý câu này" rồi nói trong chat.' : 'Còn lỗi cần Claude sửa trước khi duyệt.'}</span>
+          <span className={s.meta}>{busy?'Chờ trợ lý hoàn tất để duyệt.':canApprove(p) ? 'Muốn sửa gì, bấm "Góp ý câu này" rồi nói trong chat.' : 'Còn lỗi cần AI sửa trước khi duyệt.'}</span>
         </footer>
       )}
     </section>

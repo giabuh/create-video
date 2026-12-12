@@ -250,7 +250,7 @@ export async function runClaude(o: ProviderTurn): Promise<void> {
       }
       const id = msg.request_id, req = object(msg.request);
       if (msg.type === 'control_cancel_request' && typeof id === 'string') {
-        pending.delete(id);
+        if(pending.delete(id))o.onEvent({kind:'resolved',id,answer:{}});
         continue;
       }
       if (msg.type === 'control_request' && typeof id === 'string') {

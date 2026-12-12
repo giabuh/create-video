@@ -1,3 +1,4 @@
+import {useParams} from 'react-router';
 import {useState} from 'react';
 import {ArrowDown, ArrowUp, Copy, Trash2} from 'lucide-react';
 import type {Storyboard} from '../../../shared/types.ts';
@@ -9,7 +10,8 @@ import s from './ScenePanel.module.css';
 /** Edits one scene in place. Changes the storyboard only through update(fn). */
 export function ScenePanel({storyboard, id, update, onSelect}: {storyboard: Storyboard; id: string; update(fn: (sb: Storyboard) => Storyboard): void; onSelect?(id: string | null): void}): React.JSX.Element | null {
   const [ask, setAsk] = useState(false);
-  const busy = useChatBusy() !== null;
+  const {slug}=useParams();
+  const busy = useChatBusy(slug) !== null;
   const i = storyboard.scenes.findIndex((x) => x.id === id);
   const scene = storyboard.scenes[i];
   if (!scene) return null;

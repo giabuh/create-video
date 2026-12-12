@@ -114,7 +114,7 @@ it('collects single, multiple and free answers together and shows the confirmed 
   expect(log.querySelectorAll('input[type=checkbox]')).toHaveLength(2);
   for (const input of inputs) act(() => input.click());
   expect(button('Gửi câu trả lời').disabled).toBe(true);
-  const field = log.querySelector('textarea')!;
+  const field = log.querySelector<HTMLTextAreaElement>('textarea[name="2"]')!;
   act(() => {
     field.setRangeText('  Mùa hè  ');
     field.dispatchEvent(new Event('input', {bubbles: true}));

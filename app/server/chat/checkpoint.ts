@@ -79,6 +79,13 @@ function diff(before: Sources, after: Sources): SourceChange[] {
     .map(path => ({path, before: before[path] ?? null, after: after[path] ?? null}));
 }
 
+async function identity(slug:string){
+  const dir=path.join(repoRoot(),'projects',slug);
+  if(!await directory(dir))return null;
+  const {dev,ino,birthtimeNs}=await lstat(dir,{bigint:true});
+  return [dev,ino,birthtimeNs].join('-');
+}
+
 async function load(dir: string, slug: string, side: 'before' | 'after'): Promise<Sources> {
   if (!await directory(dir)) throw new HttpError(404, 'Không tìm thấy mốc này.');
   const raw = await text(path.join(dir, side + '.json')).catch(e => {
@@ -89,6 +96,7 @@ async function load(dir: string, slug: string, side: 'before' | 'after'): Promis
   try { data = JSON.parse(raw); } catch { throw unsafe(); }
   if (!isObj(data) || !isObj(data.sources)) throw unsafe();
   if (data.slug !== slug) throw new HttpError(404, 'Không tìm thấy mốc này.');
+  if(data.projectId!==await identity(slug))throw new HttpError(409,'Dự án gốc đã bị xóa hoặc thay thế.');
   const sources: Sources = {};
   for (const [name, content] of Object.entries(data.sources)) {
     if (!sourcePath(slug, name) || typeof content !== 'string') throw unsafe();
@@ -99,7 +107,7 @@ async function load(dir: string, slug: string, side: 'before' | 'after'): Promis
 
 async function save(dir: string, slug: string, side: 'before' | 'after', sources: Sources) {
   await directory(dir, true);
-  await writeFile(path.join(dir, side + '.json'), JSON.stringify({slug, sources}), {flag: 'wx', mode: 0o600}).catch(e => {
+  await writeFile(path.join(dir, side + '.json'), JSON.stringify({slug, sources,projectId:await identity(slug)}), {flag: 'wx', mode: 0o600}).catch(e => {
     if (e.code === 'EEXIST') throw new HttpError(409, 'Mốc này đã được lưu.');
     throw e;
   });

@@ -269,7 +269,7 @@ async function runServer(o: ProviderTurn): Promise<Terminal> {
       }
       if (!threadId || p.threadId !== threadId) continue;
       if (method === 'serverRequest/resolved') {
-        for (const [key, request] of requests) if (request.rpcId === p.requestId) requests.delete(key);
+        for (const [key, request] of requests) if (request.rpcId === p.requestId) {requests.delete(key);o.onEvent({kind:'resolved',id:key,answer:{}})}
         continue;
       }
       if (method === 'turn/started' && !turnId) ready(p.turn.id);

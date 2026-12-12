@@ -17,7 +17,7 @@ export function Sidebar({onChat}: {onChat(): void}): React.JSX.Element {
       <div className={s.logo}><Mark /><div><b>Reel Studio</b><small>create-video</small></div></div>
       <NavList />
       <div className={s.bottom}>
-        <Button variant="ghost" icon={<MessageSquare size={18} aria-hidden />} onClick={onChat}>Chat với Claude{busy && <span className={s.dot} aria-label="Claude đang chạy" />}</Button>
+        <Button variant="ghost" icon={<MessageSquare size={18} aria-hidden />} onClick={onChat}>Chat với AI{busy && <span className={s.dot} aria-label="AI đang chạy" />}</Button>
         <JobsPanel />
         <SystemStats />
         <WorkerStatus />

@@ -20,7 +20,7 @@ function MobileNav({onChat}: {onChat(): void}): React.JSX.Element {
     <header className={s.mobile}>
       <Link to="/" className={s.brand}><Mark />Reel Studio</Link>
       <div className={s.mobileActions}>
-      <IconButton label="Chat với Claude" onClick={onChat} icon={<span className={s.chatIcon}><MessageSquare size={22} aria-hidden />{busy && <span className={s.dot} aria-hidden />}</span>} />
+      <IconButton label="Chat với AI" onClick={onChat} icon={<span className={s.chatIcon}><MessageSquare size={22} aria-hidden />{busy && <span className={s.dot} aria-hidden />}</span>} />
       <Popover open={open} onOpenChange={setOpen} align="end" trigger={<IconButton label="Mở menu điều hướng" icon={<Menu size={22} aria-hidden />} />}>
         <div className={s.mobileMenu}>
           <NavList onNavigate={() => setOpen(false)} />

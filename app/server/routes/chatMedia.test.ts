@@ -7,7 +7,6 @@ import {imageDir} from '../chat/images.ts';
 import {makeClaudeHome} from '../chat/testHome.ts';
 import {safeJoin, repoRoot} from '../paths.ts';
 import {makeTestRoot} from '../testRoot.ts';
-import {chatMediaRoutes} from './chatMedia.ts';
 import {setup} from './testApp.ts';
 
 beforeEach(async () => {
@@ -20,7 +19,6 @@ beforeEach(async () => {
 
 async function session() {
   const deps = setup();
-  deps.app.route('/api', chatMediaRoutes({...deps, ports: [5317]}));
   const create = async () => (await (await deps.req('/api/chats', {method: 'POST', json: {slug: 'p1'}})).json()).id as string;
   const base = '/api/chats/' + await create();
   return {...deps, base, create};

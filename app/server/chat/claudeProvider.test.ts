@@ -137,7 +137,7 @@ it('rejects cancelled permissions and responds to unsupported controls without g
   });
   expect(await accepted).toBe(false);
   expect(events.at(-1)?.kind).toBe('done');
-  expect(events.some(e => e.kind === 'resolved')).toBe(false);
+  expect(events).toContainEqual({kind:'resolved', id:'old',answer:{}});
 });
 
 it('keeps reading if the previous result crosses an in-flight follow-up', async () => {

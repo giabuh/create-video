@@ -17,7 +17,7 @@ export function Rail({onChat}: {onChat(): void}): React.JSX.Element {
       <Mark />
       <NavList compact />
       <div className={s.bottom}>
-        <IconButton label="Chat với Claude" onClick={onChat} icon={<span className={s.badgeWrap}><MessageSquare size={22} />{busy && <span className={s.dot} aria-hidden />}</span>} />
+        <IconButton label="Chat với AI" onClick={onChat} icon={<span className={s.badgeWrap}><MessageSquare size={22} />{busy && <span className={s.dot} aria-hidden />}</span>} />
         <Popover side="right" align="end" trigger={
           <IconButton label={count ? `Tác vụ (${count} đang chạy)` : 'Tác vụ'} icon={
             <span className={s.badgeWrap}><Briefcase size={22} />{count > 0 && <span className={s.badge} aria-hidden>{count}</span>}</span>

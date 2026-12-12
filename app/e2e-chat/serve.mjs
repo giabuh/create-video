@@ -16,15 +16,30 @@ symlinkSync(path.join(home, '.claude', 'projects'), path.join(home, '.claude-acc
 mkdirSync(path.join(home, '.codex'));
 writeFileSync(path.join(home, '.codex', 'auth.json'), '{}');
 
-const child = spawn('npm', ['start'], {cwd: root, stdio: 'inherit', env: {
-  ...process.env, NO_OPEN: '1', REEL_API_PORT: '5336', REEL_UI_PORT: '5337',
-  REEL_CLAUDE_BIN: path.join(root, 'server/chat/fake-claude.mjs'), REEL_CODEX_BIN: path.join(root, 'server/chat/fake-codex.mjs'), REEL_CLAUDE_HOME: home, REEL_CHAT_DIR: chats,
-}});
+const child = spawn(
+  'sh',
+  ['-c', 'vite build --outDir "$CHAT_BUILD" && concurrently -k "node server/index.ts" "vite preview --outDir $CHAT_BUILD"'],
+  {
+    cwd: root,
+    stdio: 'inherit',
+    env: {
+      ...process.env,
+      NO_OPEN: '1',
+      CHAT_BUILD: path.join(home, 'build'),
+      REEL_API_PORT: '5336',
+      REEL_UI_PORT: '5337',
+      REEL_CLAUDE_BIN: path.join(root, 'server/chat/fake-claude.mjs'),
+      REEL_CODEX_BIN: path.join(root, 'server/chat/fake-codex.mjs'),
+      REEL_CLAUDE_HOME: home,
+      REEL_CHAT_DIR: chats,
+    },
+  },
+);
 // Playwright signals our whole process group, so npm's grandchildren (api, vite) get the signal too
-const stop = (sig) => () => child.kill(sig);
+const stop = sig => () => child.kill(sig);
 process.on('SIGINT', stop('SIGINT'));
 process.on('SIGTERM', stop('SIGTERM'));
-child.on('exit', (code) => {
+child.on('exit', code => {
   rmSync(home, {recursive: true, force: true});
   rmSync(chats, {recursive: true, force: true});
   process.exit(code ?? 0);

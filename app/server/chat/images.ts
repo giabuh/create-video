@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {lstat, mkdir} from 'node:fs/promises';
 import path from 'node:path';
-import {mediaTypes} from '../../src/shell/ChatMediaTypes.ts';
+import {mediaTypes} from '../../shared/chatMedia.ts';
 import {chatDir} from './store.ts';
 
 export const MAX_IMAGES = 4;

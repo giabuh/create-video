@@ -39,7 +39,7 @@ export function EditorProvider({slug, detail, children}: {slug: string; detail: 
   const playerRef = useRef<PlayerRef | null>(null);
   const seq = useRef(0);
   const {mutateAsync} = usePreview(slug);
-  const busy = useChatBusy() !== null;
+  const busy = useChatBusy(slug) !== null;
   const busyRef = useRef(busy);
   busyRef.current = busy;
   const hist = useRef(createHistory()).current; // the provider is keyed by slug in Editor.tsx, so history never crosses projects

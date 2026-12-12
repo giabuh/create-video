@@ -1,4 +1,5 @@
-import {readdir} from 'node:fs/promises';
+import {repoRoot} from '../paths.ts';
+import {readFile, readdir, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {beforeEach, describe, expect, it} from 'vitest';
 import type {ChatDetail, ChatMeta, ServerEvent} from '../../shared/types.ts';
@@ -29,7 +30,12 @@ const send = (req: ReturnType<typeof setup>['req'], id: string, text: string, ac
 describe('chat routes', () => {
   it('accounts come from the claude home', async () => {
     const {req} = setup();
-    expect((await (await req('/api/chat/accounts')).json()).map((a: {name: string}) => a.name)).toEqual(['claude', 'claude2', 'claude10', 'codex']);
+    expect((await (await req('/api/chat/accounts')).json()).map((a: {name: string}) => a.name)).toEqual([
+      'claude',
+      'claude2',
+      'claude10',
+      'codex',
+    ]);
   });
 
   it('two turns: new then resume, persisted without deltas, title set, busy events', async () => {
@@ -49,12 +55,20 @@ describe('chat routes', () => {
     expect(d.events.filter(e => e.kind === 'done')).toHaveLength(2);
     expect(d.chat).toMatchObject({title: 'Làm video IELTS', account: 'claude2', started: true, slug: 'p1'});
     expect(seen.some(e => e.type === 'chat' && e.event.kind === 'delta')).toBe(true);
-    expect(seen.filter(e => e.type === 'chatBusy').map(e => (e as {chatId: string | null}).chatId)).toEqual([c.id, null, c.id, null]);
+    expect(seen.filter(e => e.type === 'chatBusy').map(e => (e as {chatId: string | null}).chatId)).toEqual([
+      c.id,
+      c.id,
+      null,
+      c.id,
+      c.id,
+      null,
+    ]);
   });
 
   it('409 while busy, stop → Đã dừng', async () => {
     const {req, chat} = setup();
-    const a = await newChat(req), b = await newChat(req);
+    const a = await newChat(req),
+      b = await newChat(req);
     expect((await send(req, a.id, 'SLOW')).status).toBe(202);
     expect((await send(req, b.id, 'hi')).status).toBe(409);
     expect((await req(`/api/chats/${b.id}/stop`, {method: 'POST'})).status).toBe(409);
@@ -79,7 +93,10 @@ describe('chat routes', () => {
   it('hostile screen (NUL, newline) is neutralised: 202 and the turn ends normally', async () => {
     const {req, chat} = setup();
     const c = await newChat(req);
-    const r = await req(`/api/chats/${c.id}/messages`, {method: 'POST', json: {text: 'hi', account: 'claude', screen: '/a\u0000b\n"x', slug: null}});
+    const r = await req(`/api/chats/${c.id}/messages`, {
+      method: 'POST',
+      json: {text: 'hi', account: 'claude', screen: '/a\u0000b\n"x', slug: null},
+    });
     expect(r.status).toBe(202);
     await chat.idle();
     const d: ChatDetail = await (await req(`/api/chats/${c.id}`)).json();
@@ -89,7 +106,14 @@ describe('chat routes', () => {
   it('model and effort are passed as flags and remembered on the chat', async () => {
     const {req, chat} = setup();
     const c = await newChat(req);
-    expect((await req(`/api/chats/${c.id}/messages`, {method: 'POST', json: {text: 'hi', account: 'claude', model: 'haiku', effort: 'low', screen: '/', slug: null}})).status).toBe(202);
+    expect(
+      (
+        await req(`/api/chats/${c.id}/messages`, {
+          method: 'POST',
+          json: {text: 'hi', account: 'claude', model: 'haiku', effort: 'low', screen: '/', slug: null},
+        })
+      ).status,
+    ).toBe(202);
     await chat.idle();
     const d: ChatDetail = await (await req(`/api/chats/${c.id}`)).json();
     expect(d.events.find(e => e.kind === 'text')).toMatchObject({text: expect.stringMatching(/ model=haiku effort=low /)});
@@ -102,9 +126,15 @@ describe('chat routes', () => {
     expect((await send(req, c.id, '   ')).status).toBe(400);
     expect((await send(req, c.id, 'x'.repeat(20_001))).status).toBe(400);
     expect((await send(req, c.id, 'hi', 'claude3')).status).toBe(400); // no credentials → not an account
-    expect((await req(`/api/chats/${c.id}/messages`, {method: 'POST', json: {text: 'hi', account: 'claude', slug: '../x'}})).status).toBe(400);
-    expect((await req(`/api/chats/${c.id}/messages`, {method: 'POST', json: {text: 'hi', account: 'claude', model: 'gpt; rm'}})).status).toBe(400);
-    expect((await req(`/api/chats/${c.id}/messages`, {method: 'POST', json: {text: 'hi', account: 'claude', effort: 'ultra'}})).status).toBe(400);
+    expect((await req(`/api/chats/${c.id}/messages`, {method: 'POST', json: {text: 'hi', account: 'claude', slug: '../x'}})).status).toBe(
+      400,
+    );
+    expect(
+      (await req(`/api/chats/${c.id}/messages`, {method: 'POST', json: {text: 'hi', account: 'claude', model: 'gpt; rm'}})).status,
+    ).toBe(400);
+    expect(
+      (await req(`/api/chats/${c.id}/messages`, {method: 'POST', json: {text: 'hi', account: 'claude', effort: 'ultra'}})).status,
+    ).toBe(400);
     expect((await req('/api/chats', {method: 'POST', json: {slug: '../x'}})).status).toBe(400);
     expect((await req('/api/chats/not-a-uuid')).status).toBe(404);
     expect((await req('/api/chats/00000000-0000-4000-8000-000000000000')).status).toBe(404);
@@ -113,7 +143,7 @@ describe('chat routes', () => {
 
   it('codex chat: engine on create, account must match, second turn resumes the stored thread', async () => {
     const {req, chat} = setup();
-    const r = await req('/api/chats', {method: 'POST', json: {slug: null, engine: 'codex'}});
+    const r = await req('/api/chats', {method: 'POST', json: {slug: 'p1', engine: 'codex'}});
     expect(r.status).toBe(201);
     const c: ChatMeta = await r.json();
     expect(c).toMatchObject({engine: 'codex', account: 'codex', threadId: null});
@@ -122,17 +152,23 @@ describe('chat routes', () => {
     await chat.idle();
     const d1: ChatDetail = await (await req(`/api/chats/${c.id}`)).json();
     expect(d1.chat.threadId).toMatch(/^[0-9a-f-]{36}$/);
-    expect(d1.events.map(e => e.kind)).toEqual(['user', 'tool', 'text', 'done']);
+    expect(d1.events.map(e => e.kind)).toEqual(['user', 'tool', 'text', 'checkpoint', 'done']);
     expect((await send(req, c.id, 'again', 'codex')).status).toBe(202);
     await chat.idle();
     const d2: ChatDetail = await (await req(`/api/chats/${c.id}`)).json();
-    expect(d2.events.filter(e => e.kind === 'text').at(-1)).toEqual({kind: 'text', text: `engine=codex mode=resume thread=${d1.chat.threadId} dev=yes prompt=again`});
+    expect(d2.events.filter(e => e.kind === 'text').at(-1)).toEqual({
+      kind: 'text',
+      text: `engine=codex mode=resume thread=${d1.chat.threadId} dev=yes prompt=again`,
+    });
   });
 
   it('codex: model list from models_cache.json, -m and reasoning effort passed, effort checked against the model', async () => {
     const {req, chat} = setup();
     const models = await (await req('/api/chat/models')).json();
-    expect(models.codex).toEqual([{value: 'gpt-a', efforts: ['low', 'ultra']}, {value: 'gpt-b', efforts: ['low', 'max']}]);
+    expect(models.codex).toEqual([
+      {value: 'gpt-a', efforts: ['low', 'ultra']},
+      {value: 'gpt-b', efforts: ['low', 'max']},
+    ]);
     expect(models.claude.map((m: {value: string}) => m.value)).toEqual(['opus', 'sonnet', 'haiku']);
     const c: ChatMeta = await (await req('/api/chats', {method: 'POST', json: {engine: 'codex'}})).json();
     const post = (json: object) => req(`/api/chats/${c.id}/messages`, {method: 'POST', json: {text: 'hi', account: 'codex', ...json}});
@@ -156,7 +192,9 @@ describe('chat routes', () => {
   });
 });
 
-const PNG = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64')) as Uint8Array<ArrayBuffer>;
+const PNG = Uint8Array.from(
+  Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64'),
+) as Uint8Array<ArrayBuffer>;
 const upload = (req: ReturnType<typeof setup>['req'], id: string, file: string, body: Uint8Array<ArrayBuffer> = PNG) =>
   req(`/api/chats/${id}/images/${encodeURIComponent(file)}`, {method: 'PUT', body, headers: {'content-type': 'application/octet-stream'}});
 const sendRaw = (req: ReturnType<typeof setup>['req'], id: string, body: object) =>
@@ -198,12 +236,16 @@ describe('chat images', () => {
   it('images go to the prompt and the user event', async () => {
     const {req, chat} = setup();
     const c = await newChat(req);
-    const n1 = (await (await upload(req, c.id, 'a.png')).json()).name, n2 = (await (await upload(req, c.id, 'b.png')).json()).name;
+    const n1 = (await (await upload(req, c.id, 'a.png')).json()).name,
+      n2 = (await (await upload(req, c.id, 'b.png')).json()).name;
     expect((await sendRaw(req, c.id, {text: 'xem ảnh', images: [n1, n2]})).status).toBe(202);
     await chat.idle();
     const d: ChatDetail = await (await req(`/api/chats/${c.id}`)).json();
     expect(d.events.find(e => e.kind === 'user')).toMatchObject({images: [n1, n2]});
-    const text = d.events.filter(e => e.kind === 'text').map(e => (e as {text: string}).text).join('\n');
+    const text = d.events
+      .filter(e => e.kind === 'text')
+      .map(e => (e as {text: string}).text)
+      .join('\n');
     expect(text).toContain(`Attached images (open each file to look at it):\n- ${path.join(chatDir(), 'images', c.id, n1)}`);
     expect(text).toContain(`- ${path.join(chatDir(), 'images', c.id, n2)}`);
   });
@@ -226,5 +268,77 @@ describe('chat images', () => {
     expect((await sendRaw(req, c.id, {text: 'x', images: [ok]})).status).toBe(400);
     expect((await sendRaw(req, c.id, {text: 'x', images: ['../x.png']})).status).toBe(400);
     expect((await sendRaw(req, c.id, {text: '', images: []})).status).toBe(400);
+  });
+});
+
+describe('interactive sessions', () => {
+  it('keeps approvals live, rejects stale replies and restores only the checkpointed changes', async () => {
+    const {req, chat} = setup();
+    const c = await newChat(req);
+    const base = '/api/chats/' + c.id;
+    const post = (route: string, json: object) => req(base + route, {method: 'POST', json});
+    expect((await send(req, c.id, 'PERMIT')).status).toBe(202);
+    await expect.poll(async () => (await chat.get(c.id))?.events.at(-1)?.kind).toBe('request');
+    const file = path.join(repoRoot(), 'projects/p1/storyboard.json');
+    const old = await readFile(file, 'utf8');
+    const updated = '{"scenes":[]}';
+    await writeFile(file, updated);
+    expect((await sendRaw(req, c.id, {mode: 'steer', text: 'more'})).status).toBe(409);
+    expect((await post('/answer', {id: '1', allow: false})).status).toBe(204);
+    expect((await post('/answer', {id: '1', allow: true})).status).toBe(409);
+    await chat.idle();
+    const events = (await chat.get(c.id))!.events;
+    expect(events.find(e => e.kind === 'resolved')).toMatchObject({id: '1', answer: {allow: false}});
+    const checkpoint = events.find(e => e.kind === 'checkpoint')!;
+    const route = '/checkpoints/' + checkpoint.id;
+    expect((await (await req(base + route)).json()).changes).toMatchObject([{before: old, after: updated}]);
+    const result = await (await post(route, {})).json();
+    expect(await readFile(file, 'utf8')).toBe(old);
+    expect((await post('/checkpoints/' + result.backupId, {})).status).toBe(200);
+    expect(await readFile(file, 'utf8')).toBe(updated);
+  });
+  it('never starts a turn for a queue request arriving after stop', async () => {
+    const {req, chat} = setup();
+    const c = await newChat(req);
+    await send(req, c.id, 'SLOW');
+    expect((await req('/api/chats/' + c.id, {method: 'PATCH', json: {archived: true}})).status).toBe(409);
+    chat.stop(c.id);
+    expect((await sendRaw(req, c.id, {mode: 'queue', text: 'late'})).status).toBe(409);
+    await chat.idle();
+    expect((await sendRaw(req, c.id, {mode: 'queue', text: 'late'})).status).toBe(409);
+    expect((await chat.get(c.id))?.events.filter(e => e.kind === 'user')).toHaveLength(1);
+  });
+  it('stores independent project turns, edits the persistent queue and pauses it on stop', async () => {
+    const {req, chat} = setup();
+    const c = await newChat(req);
+    const other: ChatMeta = await (await req('/api/chats', {method: 'POST', json: {slug: 'p2'}})).json();
+    const post = (path: string, json: object) => req('/api/chats/' + path, {method: 'POST', json});
+    expect((await send(req, c.id, 'SLOW')).status).toBe(202);
+    expect((await post(other.id + '/messages', {text: 'SLOW', account: 'claude', slug: 'p2'})).status).toBe(202);
+    expect((await post(c.id + '/messages', {text: 'queued', account: 'claude', slug: 'p1', mode: 'queue'})).status).toBe(202);
+    const get = async () => (await req('/api/chats/' + c.id)).json();
+    const [item] = (await get()).chat.queue;
+    expect((await post(c.id + '/queue', {id: item.id, action: 'edit', text: 'later'})).status).toBe(200);
+    chat.stopAll();
+    await chat.idle();
+    expect((await get()).chat.queue[0].text).toBe('later');
+    expect((await post(c.id + '/queue', {id: item.id, action: 'run'})).status).toBe(200);
+    await chat.idle();
+    expect((await get()).chat.queue).toEqual([]);
+    expect((await get()).events.at(-1).kind).toBe('done');
+  });
+  it('forks at a transcript boundary into a different engine with independent state', async () => {
+    const {req, chat} = setup();
+    const c = await newChat(req);
+    await send(req, c.id, 'First');
+    await chat.idle();
+    const fork = await req('/api/chats/' + c.id + '/fork', {method: 'POST', json: {engine: 'codex', index: 0}});
+    expect(fork.status).toBe(201);
+    const copy = await fork.json();
+    expect(copy).toMatchObject({engine: 'codex', slug: 'p1', started: false});
+    expect((await chat.get(copy.id))?.events[0]).toMatchObject({kind: 'user', text: 'First'});
+    await send(req, copy.id, 'Second', 'codex');
+    await chat.idle();
+    expect((await chat.get(copy.id))?.events.some(e => e.kind === 'text' && e.text.includes('First'))).toBe(true);
   });
 });

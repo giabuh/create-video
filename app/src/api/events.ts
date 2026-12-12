@@ -173,7 +173,7 @@ export function useServerEvents(): void {
       es.onmessage = (m) => {
         try {
           const ev = JSON.parse(m.data) as ServerEvent;
-          if (ev.type === 'chat' || ev.type === 'chatBusy') onChatEvent(ev, qc);
+          if (ev.type === 'chat' || ev.type === 'chatBusy' || ev.type==='chatChanged') onChatEvent(ev, qc);
           else onEvent(ev, onChanged);
         } catch { /* ignore malformed frame */ }
       };

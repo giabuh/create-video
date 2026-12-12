@@ -10,7 +10,7 @@ import {safeJoin} from '../paths.ts';
 import {CHROMIUM_OPTIONS, getServeUrl} from '../render.ts';
 import {readJson} from '../store.ts';
 import type {RenderProps} from '../../shared/types.ts';
-import {MAX_MEDIA_BYTES, mediaTypes} from '../../src/shell/ChatMediaTypes.ts';
+import {MAX_MEDIA_BYTES, mediaTypes} from '../../shared/chatMedia.ts';
 import {imageDir, imageExists, localImageDir, newImageName} from '../chat/images.ts';
 import {UUID_RE} from '../chat/service.ts';
 import {type Deps, HttpError, needProject, plainName} from './util.ts';

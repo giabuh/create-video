@@ -152,3 +152,12 @@ it('refuses lossy source snapshots instead of restoring corrupted text', async (
   await writeFile(file(board), Buffer.from([0xc0, 0xff]));
   await expect(beginCheckpoint(chat, slug)).rejects.toMatchObject({status: 409});
 });
+
+it('rejects old snapshots after replacing a project under the same slug',async()=>{
+  const key=await beginCheckpoint(chat,slug);
+  await finishCheckpoint(chat,slug,key);
+  await rm(file('projects/film'),{recursive:true});
+  await put(board,'replacement');
+  await expect(restoreCheckpoint(chat,slug,key,true)).rejects.toMatchObject({status:409});
+  expect(await read(board)).toBe('replacement');
+});

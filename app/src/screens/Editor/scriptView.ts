@@ -3,7 +3,7 @@ import type {ScriptCheck, ScriptDirection, ScriptFinding, ScriptPayload, ScriptS
 export type Pane = 'script' | 'video';
 
 export const STATUS_TEXT: Record<ScriptStatus, string> = {
-  brief: 'Claude đang viết brief', directions: 'Chờ bạn chọn hướng', writing: 'Claude đang viết kịch bản', review: 'Chờ bạn duyệt', approved: 'Đã duyệt',
+  brief: 'AI đang viết brief', directions: 'Chờ bạn chọn hướng', writing: 'AI đang viết kịch bản', review: 'Chờ bạn duyệt', approved: 'Đã duyệt',
 };
 
 /** Chat tag for one beat of the script, e.g. "[kịch bản · câu hook] ". */

@@ -19,10 +19,11 @@ const payloadOf = (r: ScriptReply): ScriptPayload => ({
 });
 
 /** An owner action from the app: the state is saved here; the client sends the chat message afterwards. */
-async function act(slug: string, cmd: 'choose' | 'approve', args: string[]): Promise<ScriptPayload> {
+async function act(chat: Deps['chat'], slug: string, cmd: 'choose' | 'approve', args: string[]): Promise<ScriptPayload> {
   await needProject(slug);
   return withSlugLock(slug, async () => {
     await needEditable(slug);
+    if (chat.projectBusy(slug)) throw new HttpError(409, 'Chờ trợ lý hoàn tất lượt hiện tại trước khi duyệt.');
     const {code, reply} = await runScript(cmd, slug, args);
     if (code === SCRIPT_CONFLICT) throw new HttpError(409, CONFLICT_MSG);
     if (!reply.ok) throw new HttpError(400, reply.errors?.join(' ') ?? 'Không thực hiện được.');
@@ -30,7 +31,7 @@ async function act(slug: string, cmd: 'choose' | 'approve', args: string[]): Pro
   });
 }
 
-export function scriptRoutes(_deps: Deps): Hono {
+export function scriptRoutes(deps: Deps): Hono {
   const app = new Hono();
   app.get('/projects/:slug/script', async c => {
     const slug = c.req.param('slug');
@@ -41,11 +42,11 @@ export function scriptRoutes(_deps: Deps): Hono {
   });
   app.post('/projects/:slug/script/choose', async c => {
     const b = await bodyOf(c);
-    return c.json(await act(c.req.param('slug'), 'choose', [field(b.id, ID_RE, 'id'), '--rev', field(b.rev, REV_RE, 'rev')]));
+    return c.json(await act(deps.chat, c.req.param('slug'), 'choose', [field(b.id, ID_RE, 'id'), '--rev', field(b.rev, REV_RE, 'rev')]));
   });
   app.post('/projects/:slug/script/approve', async c => {
     const b = await bodyOf(c);
-    return c.json(await act(c.req.param('slug'), 'approve', ['--by', 'app', '--rev', field(b.rev, REV_RE, 'rev')]));
+    return c.json(await act(deps.chat, c.req.param('slug'), 'approve', ['--by', 'app', '--rev', field(b.rev, REV_RE, 'rev')]));
   });
   return app;
 }

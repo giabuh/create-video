@@ -152,3 +152,8 @@
   .questions label { min-height: 44px; padding-block: 10px; }
   .questions textarea { font-size: 1rem; }
 }
+.batch{font-size:var(--fs-xs);color:var(--muted)}
+.batch>summary{display:flex;gap:8px;align-items:center;cursor:pointer;list-style:none;width:fit-content;padding:6px 3px}
+.batch>summary:hover{color:var(--text)}
+.batch[open]>summary svg:last-child{transform:rotate(90deg)}
+.batch>.activity+.activity{margin:0}

@@ -1,5 +1,4 @@
 import {useEffect, useLayoutEffect, useRef, useState} from 'react';
-import {MessageSquare} from 'lucide-react';
 import {useParams} from 'react-router';
 import {useProject} from '../../api/hooks.ts';
 import {useChatBusy} from '../../api/chat.ts';
@@ -20,8 +19,8 @@ const CHAT_MIN = 318;
 const PREVIEW_MIN = 320;
 
 function useEditorKeys(): void {
-  const {playerRef, undo, redo} = useEditor();
-  const busy = useChatBusy() !== null;
+  const {playerRef, undo, redo, slug} = useEditor();
+  const busy = useChatBusy(slug) !== null;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target instanceof Element ? e.target : null;
@@ -77,7 +76,7 @@ function EditorBody(): React.JSX.Element {
           {/* until the script answer arrives nothing is shown, so the view does not start on the video and jump to the script */}
           <div className={s.pane} data-pane={pane}>{script.isPending ? <Skeleton width="100%" height="100%" radius={18} /> : pane === 'script' ? <ScriptPane /> : <PreviewPane />}</div>
         </div>
-        <aside id="editor-chat" className={s.chat} data-chat-docked aria-labelledby="editor-chat-heading">
+        <aside id="editor-chat" className={s.chat} data-chat-docked aria-label="Chat">
           <div className={s.splitter} role="separator" tabIndex={0} aria-label="Đổi độ rộng chat"
             aria-controls="editor-chat" aria-orientation="vertical"
             aria-valuemin={CHAT_MIN} aria-valuemax={maxWidth} aria-valuenow={chatWidth}
@@ -100,8 +99,7 @@ function EditorBody(): React.JSX.Element {
               e.preventDefault();
             }}
           />
-          <h2 id="editor-chat-heading" className={s.chatHeading}><MessageSquare size={17} aria-hidden />Chat</h2>
-          <ChatBody active autoFocus={false} />
+          <ChatBody active autoFocus={false} onPane={hasScript(script.data)?setPicked:undefined} />
         </aside>
       </div>
     </div>

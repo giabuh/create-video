@@ -138,14 +138,18 @@ export type ChatAccount = {name: string; engine: Engine; limit: LimitInfo | null
 /** Models a chat may pick per engine, each with the efforts it supports. No model/effort on a turn = the CLI's own default. */
 export type ChatModelOption = {value: string; efforts: string[]};
 export type ChatModels = Record<Engine, ChatModelOption[]>;
-export type ChatMeta = {id: string; title: string; engine: Engine; account: string; model?: string; effort?: string; slug: string | null; started: boolean; threadId: string | null; createdAt: number; updatedAt: number};
-export type ChatDetail = {chat: ChatMeta; events: ChatEvent[]};
+export type ChatMessage = {text:string; images:string[]; account:string; model?:string; effort?:string; access?:AccessMode; slug:string|null; screen:string};
+export type QueuedMessage = ChatMessage & {id:string};
+export type ChatRun = {access:AccessMode; account:string; id:string; slug:string|null; since:number; interactive:boolean};
+export type ChatMeta = {access?:AccessMode; pinned?:boolean; archived?:boolean; queue?:QueuedMessage[]; parent?:string;id: string; title: string; engine: Engine; account: string; model?: string; effort?: string; slug: string | null; started: boolean; threadId: string | null; createdAt: number; updatedAt: number};
+export type ChatDetail = {chat: ChatMeta; events: ChatEvent[]; live?: {draft:string; output:Record<string,string>}};
 export type ServerEvent =
   | {type: 'changed'; path: string}             // posix path relative to repo root, e.g. "projects/_smoke/storyboard.json"
   | {type: 'job'; job: Job}
   | {type: 'worker'; status: WorkerStatus}
   | {type: 'chat'; chatId: string; event: ChatEvent}
-  | {type: 'chatBusy'; chatId: string | null};
+  | {type: 'chatBusy'; chatId: string | null; runs?:ChatRun[]; live?:Record<string,NonNullable<ChatDetail["live"]>>}
+  | {type:'chatChanged'; chatId:string};
 export type ApiError = {error: string; details?: unknown};
 /** GET /api/samples: effects gallery clips from samples/index.json plus how many projects use each. */
 export type SampleItem = {group: 'transition' | 'anim' | 'motion'; name: string; title: string; description: string; file: string; uses: number};
