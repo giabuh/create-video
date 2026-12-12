@@ -39,7 +39,7 @@ Prose guidance does not run by itself; prefer gates and tools that run.
 
 | # | Name | Covers | Size | Status |
 |---|------|--------|------|--------|
-| 1 | Brief, per-type script playbooks, script approval before building | no intro type, late script review | S-M | spec written: `2026-12-11-script-gate-and-playbooks-design.md`, awaiting owner review |
+| 1 | Brief, per-type script playbooks, script approval before building | no intro type, late script review | S-M | spec written: `2026-12-11-script-gate-and-playbooks-design.md`, spec approved 2026-12-11; plan `docs/superpowers/plans/2026-12-11-script-gate-and-playbooks.md` written, awaiting owner go-ahead; implement 1 before speccing 2-4 |
 | 2 | Source and media gathering, claims tied to sources, media search | manual gathering, weak claim checks, retrieval | M-L | not started |
 | 3 | Visual vocabulary and variety | thin knowledge visuals, shared skeleton | L | not started |
 | 4 | Series and screen-tutorial support | copied projects, bare screen recordings | M | not started |

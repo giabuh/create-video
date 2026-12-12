@@ -93,7 +93,7 @@ the docs, so the two cannot drift.
 | knowledge, short | 45-90 | vertical | Tips: `quick-tip`: hook, situation, tip, how, result. `tips-list`: hook, tip (2-5 times), recap. Sharing: `lesson-learned`: hook, story, mistake, lesson. `viewpoint`: hook, claim, reason, example, recap. Guides: `steps`: hook, step (2-5 times), recap. Knowledge: `mistakes`: hook, mistake (2-4 times), recap. `myth-truth`: hook, myth, truth, recap. `concept-example`: hook, concept, example, recap |
 | knowledge, long | 180-480 | landscape | `step-by-step`: hook, goal, step (3+ times, one section each), recap. `chapters`: hook, context, chapter (3-5 sections, each: idea, example, takeaway), recap. `case-study`: hook, context, problem, approach, lesson, recap |
 
-Seconds are default ranges, not limits (see `brief.targetSeconds` below). Every knowledge framework may end with an optional `cta` beat (soft: follow, or the centre's course). Any
+Seconds are default ranges, not limits (see `brief.targetSeconds` below). The exact role patterns (optional roles such as `offer` and `info`, repeat counts) are in `tools/reel/playbooks.py`, which is the source of truth; this table is the readable summary. Every knowledge framework may end with an optional `cta` beat (soft: follow, or the centre's course). Any
 framework may contain extra `bridge` beats. This is a starting set; frameworks are added when a video needs one.
 
 ## Check: `python3 tools/script.py check projects/<slug>`
@@ -105,17 +105,21 @@ Errors (block `submit` and Duyệt):
 - the file fails the schema: unknown `kind`, `form` or `framework`, a framework that does not belong to the kind
   and form, a missing brief field, a duplicate or empty beat id;
 - fewer than two directions on distinct frameworks when status is `directions` (unless directions are skipped);
-- the first beat is not `hook`, or the script has no closing beat (`cta` or `recap`);
+- the first beat is not `hook`, or the last beat is neither the framework's closing role (its last required role)
+  nor `cta`;
 - for `ad` and `intro`: a phone number, price, date, percentage or URL in `text` or `onScreen` that is not a
-  confirmed line of `brands/<brand>/facts.md` (reuses `tools/reel/facts.py`).
+  confirmed line of `brands/<brand>/facts.md` (the audit's token rules, `audit_rules.fact_findings`);
+- in status `review`: the review record does not match the current content (edited after `submit`, or the status
+  written by hand), so the owner cannot approve what no reviewer saw.
 
 Warnings (shown next to the beat, do not block; the owner decides):
 - a required role of the framework missing, out of order, or repeated outside its allowed count;
 - hook over the playbook's word limit (8 words for short forms, 14 for long forms);
 - estimated length more than 15% away from `brief.targetSeconds`, or `targetSeconds` outside the playbook range;
 - a sentence over 14 words; a beat with more than two sentences; no `throughline`;
-- for `knowledge`: a number found in neither `facts.md` nor `research.md` (same level as the audit rule
-  `unsourced_number`; sub-project 2 tightens this).
+- for `knowledge`: a phone number, price, date, percentage, URL or other number found in neither `facts.md` nor
+  `research.md`; for `ad` and `intro`: any other number found in neither (the audit rule `unsourced_number`).
+  The audit keeps its own stricter rule for the built video; sub-project 2 ties claims to beats.
 
 Structure and length rules are warnings because a good script may bend a framework, and the estimate is rough
 until the voice is measured (`prepare` reports the real length against `targetSeconds` as today).
@@ -135,6 +139,7 @@ rate from existing `timings.json` files per voice instead of guessing it; the ch
 and in total.
 
 Other commands of the same tool:
+- `show <slug>`: the script, its check result and its `rev` as JSON (what the app reads).
 - `choose <slug> <direction-id>`: sets `chosen` and `framework`, status `writing`.
 - `reviewed <slug> --by <reviewer> --fixed <n>`: records that the current content was reviewed (stores its hash).
 - `submit <slug>`: runs the check, refuses on errors or when no review is recorded for the current content,
@@ -172,9 +177,9 @@ A project without `script.json` that already has voice clips passes unchanged. P
 gated. The app's voice and render jobs go through `prepare()`, so they inherit the gate and show its message.
 
 Existing callers that voice a fresh project are the pipeline and worker tests (`tools/tests/test_pipeline.py`,
-`test_worker.py`), `app/server/voiceWorker.test.ts`, `routes/projects.test.ts` and the Playwright flow "voice job
-then render". Their fixtures write an approved `script.json` through one shared helper per language, so they
-exercise the same gate as real projects.
+`test_worker.py`) and the Playwright flow "voice job then render" (the server unit tests use a fake worker and
+never reach `prepare`). Their fixtures get an approved `script.json` through one shared helper per language (a
+pytest fixture; the real CLI commands in Playwright), so they exercise the same gate as real projects.
 
 The gate prevents a skipped step. It does not stop an agent that deliberately forges the approval; that still
 rests on the skill rule above.
@@ -183,18 +188,20 @@ rests on the skill rule above.
 
 Server:
 - `POST /projects` also writes `script.json` with `{"version": 1, "status": "brief"}`.
-- `GET /projects/:slug/script`: the script, the check result (errors, warnings, estimates) and the content hash.
-- `POST /projects/:slug/script/choose` `{id, hash}` and `POST /projects/:slug/script/approve` `{hash}`.
-  A hash that no longer matches returns 409 ("kịch bản vừa thay đổi, xem lại").
+- `GET /projects/:slug/script`: the script, the check result (errors, warnings, estimates), its `rev`, and the
+  Vietnamese titles of roles and frameworks.
+- `POST /projects/:slug/script/choose` `{id, rev}` and `POST /projects/:slug/script/approve` `{rev}`. `rev` is the hash of
+  the whole file as the owner saw it (the approval hash does not cover `directions` or `status`). A `rev` that no
+  longer matches returns 409 ("Kịch bản vừa thay đổi, hãy xem lại.").
 - One implementation: the routes run `python3 tools/script.py <cmd> --json` as a short-lived process. They do not
   use the TTS worker (`tools/worker.py`), which serves one request at a time and would make the script view wait
   behind a voice job. No rule logic is duplicated in TypeScript.
 - The chat system prompt (`app/server/chat/service.ts`) gains one sentence: the script tag format below, and that
   Chọn / Duyệt arrive as chat messages after the state is already saved.
 
-Client (`app/src/screens/Editor/ScriptPane.tsx`, a toggle in `TopBar.tsx`):
-- The Editor shows either the script view or the video view. A project whose script is not approved opens on the
-  script view.
+Client (`app/src/screens/Editor/ScriptPane.tsx`, a Kịch bản / Video switch above the pane in `Editor.tsx`):
+- The Editor shows either the script view or the video view. It opens on the script view until the script is
+  approved and the storyboard has scenes. A project without `script.json` shows the video view and no switch.
 - Sections: brief; direction cards with **Chọn**; the script table (text, on-screen text, visual idea, estimated
   seconds per beat and total, section headings for long forms); check findings next to the beat they concern;
   **Duyệt**, enabled only in status `review` with no errors (warnings stay visible and do not block).
@@ -239,7 +246,8 @@ Client (`app/src/screens/Editor/ScriptPane.tsx`, a toggle in `TopBar.tsx`):
 - `tools/tests/test_playbooks.py`: framework ids in code and docs match.
 - `app/server/routes/script.test.ts`: GET, choose, approve, 409 on a stale hash, project creation writes the file.
 - `app/src`: unit tests for the script tag and the view's state mapping; one Playwright flow with the fake Claude:
-  directions appear, Chọn, script appears, Duyệt, voice job is no longer blocked.
+  directions appear, Chọn, the chat receives the message, script appears, Duyệt, status `approved`. The gate itself
+  is covered by the pipeline tests and by the existing voice-and-render Playwright test.
 - Acceptance: one real course-introduction script (long form) taken through the flow in the app: chat request,
   brief, directions, Chọn, script, Duyệt, gate releases, the build starts with the existing pipeline. The course
   and its facts come from the owner. How good the built video looks is judged in sub-project 3, not here.
