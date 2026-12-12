@@ -5,6 +5,7 @@ import {Reel} from '@studio/Reel';
 import {loadVideoMotion} from '../../videoMotion.ts';
 import {Button, EmptyState, IconButton, Popover, Skeleton} from '../../ui/index.ts';
 import {useEditor} from './EditorContext.tsx';
+import {FrameCapture} from '../../shell/ChatMedia.tsx';
 import {insertChatText} from '../../api/chat.ts';
 import {sceneStart} from './editorState.ts';
 import {momentTag, sceneAtFrame} from './moment.ts';
@@ -190,6 +191,14 @@ export function PreviewPane(): React.JSX.Element {
             }} onChange={(event) => moveScrub(event.currentTarget.valueAsNumber)} />
           <IconButton size="sm" className={s.control} label="Xem toàn màn hình" icon={<Expand size={18} aria-hidden />}
             onClick={() => playerRef.current?.requestFullscreen()} />
+          <FrameCapture slug={slug} disabled={previewing} current={() => {
+            const p = playerRef.current;
+            if (!p) return null;
+            p.pause();
+            const frame = p.getCurrentFrame();
+            const scene = sceneAtFrame(renderProps, frame);
+            return {frame, props: renderProps, tag: scene ? momentTag(scene, frame, fps) : ''};
+          }} />
           <Button className={s.ask} size="sm" icon={<MessageSquarePlus size={16} aria-hidden />} disabled={!renderProps} onClick={() => {
             const p = playerRef.current;
             if (!p || !renderProps) return;
