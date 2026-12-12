@@ -1,25 +1,32 @@
-import {memo, useEffect, useImperativeHandle, useRef} from 'react';
+import {memo, useEffect, useImperativeHandle, useMemo, useRef} from 'react';
 import {Megaphone} from 'lucide-react';
 import {fmtClock, fmtSec} from '../../ui/index.ts';
 import {useEditor} from './EditorContext.tsx';
 import {sceneLabel, sceneRange} from './editorState.ts';
-import {sceneAtFrame} from './moment.ts';
 import {Thumb} from './SceneThumb.tsx';
 import s from './SceneStrip.module.css';
 
-export type SceneStripHandle = {showFrame(frame: number | null): void};
+export type SceneStripHandle = {showFrame(frame: number | null, id: string | null): void};
 
-type Metrics = {left: number; width: number; track: number};
+type Metrics = {chip: HTMLButtonElement; left: number; travel: number; max: number; scroll: number};
 
-/** Keep the playhead mid-strip: the film scrolls with playback instead of jumping at each cut (edges clamp it). */
-function follow(chip: HTMLButtonElement, progress: number, cache: {current: Map<HTMLButtonElement, Metrics>}): void {
+/** Read geometry only on scene changes and resize. Reading scrollLeft every frame forces layout. */
+function follow(chip: HTMLButtonElement, progress: number, cache: React.RefObject<Metrics | null>): void {
   const strip = chip.parentElement;
   if (!strip) return;
-  // Layout is read once per chip until the cache is cleared (resize / new render props), never per frame.
-  let m = cache.current.get(chip);
-  if (!m) cache.current.set(chip, m = {left: chip.offsetLeft - strip.offsetLeft, width: chip.offsetWidth, track: strip.clientWidth});
-  const target = m.left + 4 + (m.width - 8) * progress - m.track / 2; // .playhead: left 4px, inset 8px
-  if (Math.abs(target - strip.scrollLeft) >= 1) strip.scrollLeft = target;
+  if (cache.current?.chip !== chip) {
+    const width = strip.clientWidth;
+    cache.current = {
+      chip, left: chip.offsetLeft - strip.offsetLeft + 4 - width / 2,
+      travel: chip.offsetWidth - 8, max: strip.scrollWidth - width, scroll: strip.scrollLeft,
+    };
+  }
+  const m = cache.current;
+  const target = Math.max(0, Math.min(m.max, Math.round(m.left + m.travel * progress)));
+  if (target !== m.scroll) {
+    strip.scrollLeft = target;
+    m.scroll = target;
+  }
 }
 
 export const SceneStrip = memo(function SceneStrip({ref}: {ref: React.Ref<SceneStripHandle>}): React.JSX.Element | null {
@@ -27,34 +34,37 @@ export const SceneStrip = memo(function SceneStrip({ref}: {ref: React.Ref<SceneS
   const stripRef = useRef<HTMLDivElement>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const current = useRef<HTMLButtonElement | null>(null);
-  const currentRange = useRef<[number, number] | null>(null);
+  const ranges = useMemo(() => {
+    const map = new Map<string, [number, number]>();
+    for (const sc of renderProps?.scenes ?? []) map.set(sc.id, [sc.start, sc.start + sc.duration]);
+    const cta = sceneRange(renderProps, 'cta');
+    if (cta) map.set('cta', cta);
+    return map;
+  }, [renderProps]);
   const position = useRef(0);
-  const metrics = useRef(new Map<HTMLButtonElement, Metrics>());
+  const metrics = useRef<Metrics | null>(null);
 
   // Playback updates only the selected button. The filmstrip itself renders when the storyboard changes.
   useImperativeHandle(ref, () => ({
-    showFrame(frame) {
-      const id = frame === null ? null : sceneAtFrame(renderProps, frame);
+    showFrame(frame, id) {
       const chip = id === null ? null : buttons.current.get(id) ?? null;
       if (chip !== current.current) {
         current.current?.removeAttribute('aria-current');
         current.current = chip;
-        currentRange.current = id === null ? null : sceneRange(renderProps, id);
         chip?.setAttribute('aria-current', 'true');
       }
-      if (!chip || !renderProps || frame === null) return;
-      const [start, end] = currentRange.current ?? [0, 0];
+      if (!chip || !renderProps || frame === null || id === null) return;
+      const [start, end] = ranges.get(id) ?? [0, 0];
       const progress = end > start ? Math.max(0, Math.min(1, (frame - Math.round(start * renderProps.fps)) / ((end - start) * renderProps.fps))) : 0;
       position.current = progress;
-      follow(chip, progress, metrics); // before the --position write, so scrollLeft is read from clean layout
+      follow(chip, progress, metrics);
       chip.style.setProperty('--position', String(progress));
     },
-  }), [renderProps]);
+  }), [renderProps, ranges]);
 
   useEffect(() => {
     // The same scene can have new bounds after a storyboard edit.
-    currentRange.current = sceneRange(renderProps, current.current?.dataset.scene ?? '');
-    metrics.current.clear();
+    metrics.current = null;
     if (current.current) follow(current.current, position.current, metrics);
   }, [renderProps]);
 
@@ -65,7 +75,7 @@ export const SceneStrip = memo(function SceneStrip({ref}: {ref: React.Ref<SceneS
     const observer = new ResizeObserver(() => {
       if (strip.clientWidth === width) return;
       width = strip.clientWidth;
-      metrics.current.clear();
+      metrics.current = null;
       if (current.current) follow(current.current, position.current, metrics);
     });
     observer.observe(strip);
@@ -75,7 +85,7 @@ export const SceneStrip = memo(function SceneStrip({ref}: {ref: React.Ref<SceneS
   if (!renderProps) return null;
   const bg = renderProps.brand.colors.background;
   const chip = (id: string, label: string, aria: string, thumb: React.ReactNode) => {
-    const range = sceneRange(renderProps, id);
+    const range = ranges.get(id);
     const duration = range ? range[1] - range[0] : null;
     return (
       <button key={id} type="button" className={s.chip} data-scene={id} aria-label={aria}
@@ -91,7 +101,9 @@ export const SceneStrip = memo(function SceneStrip({ref}: {ref: React.Ref<SceneS
   };
 
   return (
-    <div ref={stripRef} className={s.strip} role="group" aria-label="Các cảnh">
+    <div ref={stripRef} onScroll={e => {
+      if (metrics.current) metrics.current.scroll = e.currentTarget.scrollLeft;
+    }} className={s.strip} role="group" aria-label="Các cảnh">
       {storyboard.scenes.map((sc) => chip(sc.id, sceneLabel(sc), `Tới cảnh ${sc.id}`, <Thumb scene={sc} bg={bg} />))}
       {renderProps.cta && chip('cta', 'CTA', 'Tới CTA', <Megaphone size={20} aria-hidden />)}
     </div>

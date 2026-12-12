@@ -157,3 +157,7 @@
 .batch>summary:hover{color:var(--text)}
 .batch[open]>summary svg:last-child{transform:rotate(90deg)}
 .batch>.activity+.activity{margin:0}
+[data-chat-docked] .timeline { gap: var(--sp-3); line-height: 1.65; }
+[data-chat-docked] .bubble { padding: var(--sp-3) var(--sp-4); }
+[data-chat-docked] .mine:last-child { animation: sent var(--dur) var(--ease); }
+@keyframes sent { from { opacity: .4; transform: translateY(5px); } }

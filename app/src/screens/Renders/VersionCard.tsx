@@ -1,12 +1,11 @@
 import {useEffect, useRef, useState} from 'react';
-import {Check, HardDrive, Pause, Play, FolderOpen, Trash2} from 'lucide-react';
+import {Check, Expand, Volume2, VolumeX, HardDrive, Pause, Play, FolderOpen, Trash2} from 'lucide-react';
 import type {Job, VersionInfo, VideoSize} from '../../../shared/types.ts';
-import {Button, Chip, IconButton, ProgressBar, Slider, Tooltip, fmtBytes, fmtPct} from '../../ui/index.ts';
+import {Button, fmtTime, Chip, IconButton, ProgressBar, Slider, Tooltip, fmtBytes, fmtPct} from '../../ui/index.ts';
 import type {DriveRow} from './driveRow.ts';
 import s from './Renders.module.css';
 
 const QUALITY = {draft: 'Nháp 0,5×'} as const;
-const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 export function VersionCard({v, size, register, row, onApprove, onRetry, onCancel, onDelete, onOpenFolder}: {
   v: VersionInfo; size: VideoSize; register(name: string, el: HTMLVideoElement | null): void; row: DriveRow; onApprove(): void; onRetry(): void; onCancel?(job: Job): void; onDelete(): void; onOpenFolder(): void;
@@ -15,6 +14,7 @@ export function VersionCard({v, size, register, row, onApprove, onRetry, onCance
   const blocked = v.approved && p?.state !== 'done';
   const ref = useRef<HTMLVideoElement>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [muted, setMuted] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [t, setT] = useState(0);
   const [dur, setDur] = useState(0);
@@ -23,6 +23,14 @@ export function VersionCard({v, size, register, row, onApprove, onRetry, onCance
   useEffect(() => { register(v.name, ref.current); return () => register(v.name, null); }, [v.name, register]);
   const toggle = () => { const el = ref.current; if (el) { if (el.paused) void el.play().catch(() => {}); else el.pause(); } };
 
+  const fullscreen = async () => {
+    const viewer = ref.current?.closest('div[data-viewer]');
+    if (!viewer) return;
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (viewer.requestFullscreen) await viewer.requestFullscreen();
+    else (ref.current as HTMLVideoElement & {webkitEnterFullscreen?(): void}).webkitEnterFullscreen?.();
+  };
+
   return (
     <article className={`${s.card} ${s.version}`} aria-label={v.name}>
       <div className={`${s.row} ${s.head}`}>
@@ -30,10 +38,10 @@ export function VersionCard({v, size, register, row, onApprove, onRetry, onCance
         {v.approved && <Chip tone="success">Đã duyệt</Chip>}
         {v.kind === 'draft' && <Chip>{QUALITY.draft}</Chip>}
       </div>
-      <div className={s.viewer}>
+      <div className={s.viewer} data-viewer>
         <div className={s.stage}>
           <div className={s.frame} style={{'--ar': width / height} as React.CSSProperties}>
-            <video ref={ref} src={`/${v.file}`} preload="metadata" playsInline onClick={toggle}
+            <video ref={ref} src={`/${v.file}`} preload="metadata" playsInline muted={muted} onClick={toggle}
               onLoadedMetadata={({currentTarget: video}) => {
                 setDur(video.duration);
                 if (video.videoWidth && video.videoHeight) setDimensions({width: video.videoWidth, height: video.videoHeight});
@@ -48,9 +56,11 @@ export function VersionCard({v, size, register, row, onApprove, onRetry, onCance
         </div>
         <div className={s.ctrl}>
           <IconButton label={`${playing ? 'Tạm dừng' : 'Phát'} ${v.name}`} icon={playing ? <Pause size={18} /> : <Play size={18} />} disabled={state !== 'ready'} onClick={toggle} />
-          <Slider aria-label={`Tua ${v.name}`} min={0} max={dur || 1} step={0.05} value={t} format={clock} disabled={state !== 'ready'}
+          <Slider aria-label={`Tua ${v.name}`} min={0} max={dur || 1} step={0.05} value={t} format={fmtTime} disabled={state !== 'ready'}
             onChange={(x) => { if (ref.current) ref.current.currentTime = x; setT(x); }} />
-          <span className={s.time}>{clock(t)} / {state === 'ready' ? clock(dur) : '–:––'}</span>
+          <span className={s.time}>{fmtTime(t)} / {state === 'ready' ? fmtTime(dur) : '–:––'}</span>
+          <IconButton size="sm" label={muted ? 'Bật tiếng' : 'Tắt tiếng'} icon={muted ? <VolumeX size={17} /> : <Volume2 size={17} />} onClick={() => setMuted(!muted)} />
+          <IconButton size="sm" label="Bật hoặc thoát toàn màn hình" icon={<Expand size={17} />} disabled={state !== 'ready'} onClick={() => void fullscreen()} />
         </div>
       </div>
       <div className={s.info}>
@@ -63,7 +73,7 @@ export function VersionCard({v, size, register, row, onApprove, onRetry, onCance
         </div>
         <dl className={s.meta}>
           <dt>Ngày tạo</dt><dd>{new Date(v.mtime).toLocaleString('vi-VN', {dateStyle: 'short', timeStyle: 'short'})}</dd>
-          <dt>Độ phân giải</dt><dd>{dimensions || v.kind === 'final' ? `${width}×${height}` : '—'}</dd>
+          <dt>Độ phân giải</dt><dd>{dimensions ? `${width} × ${height}` : '—'}</dd>
           <dt>Dung lượng</dt><dd>{fmtBytes(v.bytes)}</dd>
           <dt>Bản lưu storyboard</dt><dd>{v.hasSnapshot ? 'Có' : 'Không'}</dd>
         </dl>

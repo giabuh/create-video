@@ -1,9 +1,9 @@
-import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {Player} from '@remotion/player';
 import {Expand, Film, MessageSquarePlus, Pause, Play, Volume2, VolumeX} from 'lucide-react';
 import {Reel} from '@studio/Reel';
 import {loadVideoMotion} from '../../videoMotion.ts';
-import {Button, EmptyState, IconButton, Popover, Skeleton} from '../../ui/index.ts';
+import {Button, fmtTime, IconButton, Popover, Skeleton} from '../../ui/index.ts';
 import {useEditor} from './EditorContext.tsx';
 import {FrameCapture} from '../../shell/ChatMedia.tsx';
 import {insertChatText} from '../../api/chat.ts';
@@ -16,18 +16,16 @@ import s from './PreviewPane.module.css';
 
 const playbackEvents = ['play', 'pause', 'ended', 'fullscreenchange', 'mutechange', 'volumechange'] as const;
 const SCRUB_SETTLE_MS = 160;
-const timestamp = (frame: number, fps: number) => {
-  const seconds = Math.floor(frame / fps);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-};
 
 const mediaError = ({error}: {error: Error}): React.ReactNode => {
   const src = /(?:library|music|brands|projects)\/[^\s"')]+/.exec(error.message)?.[0];
   return <div className={s.fallback} role="alert"><Film size={22} aria-hidden /><span>{src ? `Không tải được media: ${src}` : `Không dựng được bản xem trước: ${error.message}`}</span></div>;
 };
 
-export function PreviewPane(): React.JSX.Element {
+export default memo(function PreviewPane({lastPosition}: {lastPosition: React.RefObject<number>}): React.JSX.Element {
   const {slug, storyboard, update, seekToScene, renderProps, stale, errors, previewOk, previewing, playerRef} = useEditor();
+  const [initialFrame] = useState(lastPosition.current);
+  const [editing, setEditing] = useState(() => window.innerWidth > 850);
   const [motion, setMotion] = useState<'loading' | 'ok' | Error>('loading'); // this video's own components (lazy chunk)
   useEffect(() => {
     let live = true;
@@ -43,15 +41,19 @@ export function PreviewPane(): React.JSX.Element {
   const seekRef = useRef<HTMLInputElement>(null);
   const timeRef = useRef<HTMLSpanElement>(null);
   const drag = useRef<{pointerId: number; frame: number; resume: boolean; timer?: ReturnType<typeof setTimeout>} | null>(null);
-  const ready = !!renderProps && previewOk && motion === 'ok' && storyboard.scenes.length > 0;
+  const ready = !!renderProps && previewOk && motion === 'ok';
   const fps = renderProps?.fps ?? 30;
   const lastFrame = renderProps ? Math.max(0, Math.ceil(renderProps.totalSeconds * fps) - 1) : 0;
 
   // Sync both controls from the same frame without rendering React on every tick.
   const paintFrame = useCallback((frame: number) => {
+    lastPosition.current = frame;
+    const id = sceneAtFrame(renderProps, frame);
+    stripRef.current?.showFrame(frame, id);
+    if (!pendingSel.current) setSceneId(id);
     const seek = seekRef.current;
     if (seek) {
-      const stamp = timestamp(frame, fps);
+      const stamp = fmtTime(frame / fps);
       if (seek.valueAsNumber !== frame) seek.value = String(frame);
       seek.style.setProperty('--played', `${frame / Math.max(1, lastFrame) * 100}%`);
       if (timeRef.current?.textContent !== stamp) {
@@ -59,18 +61,18 @@ export function PreviewPane(): React.JSX.Element {
         seek.setAttribute('aria-valuetext', stamp);
       }
     }
-    stripRef.current?.showFrame(frame);
-    if (!pendingSel.current) setSceneId(sceneAtFrame(renderProps, frame));
-  }, [fps, lastFrame, renderProps]);
+  }, [fps, lastFrame, renderProps, lastPosition]);
 
   useEffect(() => {
     const player = ready ? playerRef.current : null;
-    if (!player) { stripRef.current?.showFrame(null); return; }
+    if (!player) { stripRef.current?.showFrame(null, null); return; }
     const sync = () => setPlayback({
       playing: player.isPlaying(), muted: player.isMuted(),
       fullscreen: player.isFullscreen(), volume: player.getVolume(),
     });
-    const syncFrame = () => { if (!drag.current) paintFrame(Math.min(lastFrame, player.getCurrentFrame())); };
+    const syncFrame = () => {
+      if (!drag.current) paintFrame(Math.min(lastFrame, player.getCurrentFrame()));
+    };
     const finish = (event: PointerEvent) => {
       const pending = drag.current;
       if (!pending || pending.pointerId !== event.pointerId) return;
@@ -98,10 +100,6 @@ export function PreviewPane(): React.JSX.Element {
       window.removeEventListener('pointercancel', finish);
     };
   }, [ready, playerRef, paintFrame, lastFrame]);
-
-  useEffect(() => {
-    if (ready && !drag.current && playerRef.current) paintFrame(Math.min(lastFrame, playerRef.current.getCurrentFrame()));
-  }, [renderProps, ready, playerRef, paintFrame, lastFrame]);
 
   const select = (id: string | null) => {
     setSceneId(id);
@@ -134,17 +132,15 @@ export function PreviewPane(): React.JSX.Element {
   const total = lastFrame + 1;
   // Playback time updates the transport, independently of the composition.
   const player = useMemo(() => renderProps && (
-    <Player ref={playerRef} component={Reel} inputProps={renderProps} durationInFrames={total} fps={fps}
+    <Player initialFrame={Math.min(initialFrame, total - 1)} ref={playerRef} component={Reel} inputProps={renderProps} durationInFrames={total} fps={fps}
       compositionWidth={renderProps.width} compositionHeight={renderProps.height} controls={playback.fullscreen} loop={false}
       spaceKeyToPlayOrPause={false}
       defaultPremountInSeconds={1} // load the next clip before its cut
       acknowledgeRemotionLicense errorFallback={mediaError} style={{width: '100%'}} />
-  ), [renderProps, playerRef, total, fps, playback.fullscreen]);
+  ), [renderProps, playerRef, total, fps, playback.fullscreen, initialFrame]);
 
   let body: React.ReactNode;
-  if (storyboard.scenes.length === 0) {
-    body = <EmptyState icon={<Film size={28} />} title="Chưa có cảnh nào" description="Nhắn Claude/Codex ở khung chat để dựng cảnh đầu tiên." />;
-  } else if (!previewOk) {
+  if (!previewOk) {
     body = (
       <div className={s.errors} role="alert">
         <b>Storyboard chưa hợp lệ</b>
@@ -154,10 +150,10 @@ export function PreviewPane(): React.JSX.Element {
   } else if (motion instanceof Error) {
     body = <div className={s.fallback} role="alert"><Film size={22} aria-hidden /><span>{`Không tải được thành phần của video: ${motion.message}`}</span></div>;
   } else if (!renderProps || motion !== 'ok') {
-    body = <div className={s.frame} style={frameVars}><Skeleton height="100%" radius={18} /><span className={s.wait}>Đang dựng bản xem trước…</span></div>;
+    body = <div className={s.frame}><Skeleton height="100%" radius={0} /><span className={s.wait}>Đang dựng bản xem trước…</span></div>;
   } else {
     body = (
-      <div className={s.frame} style={frameVars} data-testid="preview-frame">
+      <div className={s.frame} data-testid="preview-frame">
         {player}
         {previewing && <div className={s.shimmer} aria-hidden />}
       </div>
@@ -165,51 +161,55 @@ export function PreviewPane(): React.JSX.Element {
   }
 
   return (
-    <section className={s.col} aria-label="Xem trước">
-      <div className={s.canvas}>{body}</div>
+    <section data-side={(editing && shownId) ? true : undefined}
+      data-portrait={renderProps && renderProps.width < renderProps.height || undefined} className={s.col} aria-label="Xem trước">
+      <div className={s.canvas} style={frameVars}>{body}</div>
       {renderProps && <div className={s.timeline}>
         <SceneStrip ref={stripRef} />
-        {ready && <div className={s.transport} aria-label="Điều khiển xem trước" role="group">
-          <IconButton size="sm" className={s.control} label={playback.playing ? 'Tạm dừng' : 'Phát xem trước'}
-            icon={playback.playing ? <Pause size={18} aria-hidden /> : <Play size={18} aria-hidden />}
-            onClick={() => playerRef.current?.toggle()} />
-          <Popover align="center" side="top" trigger={<IconButton size="sm" className={s.control} label="Âm lượng xem trước"
-            icon={playback.muted ? <VolumeX size={18} aria-hidden /> : <Volume2 size={18} aria-hidden />} />}>
-            <div className={s.volume}>
-              <Button size="sm" onClick={() => playback.muted ? playerRef.current?.unmute() : playerRef.current?.mute()}>{playback.muted ? 'Bật tiếng' : 'Tắt tiếng'}</Button>
-              <input type="range" min={0} max={1} step={0.05} value={playback.volume} aria-label="Mức âm lượng"
-                onChange={(event) => playerRef.current?.setVolume(Number(event.target.value))} />
-            </div>
-          </Popover>
-          <span className={s.time}><span ref={timeRef} /> / {timestamp(total, fps)}</span>
-          <input ref={seekRef} className={s.seek} type="range" min={0} max={lastFrame} defaultValue={0}
-            aria-label="Tua xem trước" aria-valuetext="0:00" onPointerDown={(event) => {
+        <div className={s.controls}>
+          {ready && <div className={s.transport} aria-label="Điều khiển xem trước" role="group">
+            <IconButton size="sm" className={s.control} label={playback.playing ? 'Tạm dừng' : 'Phát xem trước'}
+              icon={playback.playing ? <Pause size={18} aria-hidden /> : <Play size={18} aria-hidden />}
+              onClick={() => playerRef.current?.toggle()} />
+            <Popover align="center" side="top" trigger={<IconButton size="sm" className={s.control} label="Âm lượng xem trước"
+              icon={playback.muted ? <VolumeX size={18} aria-hidden /> : <Volume2 size={18} aria-hidden />} />}>
+              <div className={s.volume}>
+                <Button size="sm" onClick={() => playback.muted ? playerRef.current?.unmute() : playerRef.current?.mute()}>{playback.muted ? 'Bật tiếng' : 'Tắt tiếng'}</Button>
+                <input type="range" min={0} max={1} step={0.05} value={playback.volume} aria-label="Mức âm lượng"
+                  onChange={(event) => playerRef.current?.setVolume(Number(event.target.value))} />
+              </div>
+            </Popover>
+            <span className={s.time}><span ref={timeRef} /> / {fmtTime(total / fps)}</span>
+            <input ref={seekRef} className={s.seek} type="range" min={0} max={lastFrame} defaultValue={0}
+              aria-label="Tua xem trước" aria-valuetext="0:00" onPointerDown={(event) => {
+                const p = playerRef.current;
+                if (!p || event.button !== 0 || drag.current) return;
+                drag.current = {pointerId: event.pointerId, frame: p.getCurrentFrame(), resume: p.isPlaying()};
+                if (drag.current.resume) p.pause();
+              }} onChange={(event) => moveScrub(event.currentTarget.valueAsNumber)} />
+            <IconButton size="sm" className={s.control} label="Xem toàn màn hình" icon={<Expand size={18} aria-hidden />}
+              onClick={() => playerRef.current?.requestFullscreen()} />
+            <FrameCapture slug={slug} disabled={previewing} current={() => {
               const p = playerRef.current;
-              if (!p || event.button !== 0 || drag.current) return;
-              drag.current = {pointerId: event.pointerId, frame: p.getCurrentFrame(), resume: p.isPlaying()};
-              if (drag.current.resume) p.pause();
-            }} onChange={(event) => moveScrub(event.currentTarget.valueAsNumber)} />
-          <IconButton size="sm" className={s.control} label="Xem toàn màn hình" icon={<Expand size={18} aria-hidden />}
-            onClick={() => playerRef.current?.requestFullscreen()} />
-          <FrameCapture slug={slug} disabled={previewing} current={() => {
-            const p = playerRef.current;
-            if (!p) return null;
-            p.pause();
-            const frame = p.getCurrentFrame();
-            const scene = sceneAtFrame(renderProps, frame);
-            return {frame, props: renderProps, tag: scene ? momentTag(scene, frame, fps) : ''};
-          }} />
-          <Button className={s.ask} size="sm" icon={<MessageSquarePlus size={16} aria-hidden />} disabled={!renderProps} onClick={() => {
-            const p = playerRef.current;
-            if (!p || !renderProps) return;
-            p.pause();
-            const f = p.getCurrentFrame();
-            const scene = sceneAtFrame(renderProps, f);
-            if (scene) insertChatText(momentTag(scene, f, renderProps.fps));
-          }}>Sửa chỗ này</Button>
-        </div>}
+              if (!p) return null;
+              p.pause();
+              const frame = p.getCurrentFrame();
+              const scene = sceneAtFrame(renderProps, frame);
+              return {frame, props: renderProps, tag: scene ? momentTag(scene, frame, fps) : ''};
+            }} />
+            <Button className={s.ask} size="sm" icon={<MessageSquarePlus size={16} aria-hidden />} disabled={!renderProps} onClick={() => {
+              const p = playerRef.current;
+              if (!p || !renderProps) return;
+              p.pause();
+              const f = p.getCurrentFrame();
+              const scene = sceneAtFrame(renderProps, f);
+              if (scene) insertChatText(momentTag(scene, f, renderProps.fps));
+            }}>Sửa chỗ này</Button>
+          </div>}
+          {shownId && <Button className={s.edit} size="sm" variant="ghost" aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? 'Ẩn chỉnh sửa' : 'Sửa cảnh'}</Button>}
+        </div>
       </div>}
-      {shownId && <ScenePanel storyboard={storyboard} id={shownId} update={update} onSelect={select} />}
+      {shownId && editing && <ScenePanel storyboard={storyboard} id={shownId} update={update} onSelect={select} />}
       {previewing && <span className={s.hint} role="status">Đang cập nhật…</span>}
       {stale.length > 0 && (
         <div className={s.banner}>
@@ -219,4 +219,4 @@ export function PreviewPane(): React.JSX.Element {
       )}
     </section>
   );
-}
+});

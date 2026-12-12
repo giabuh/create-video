@@ -1,7 +1,19 @@
 // Vietnamese number/time formatting (comma decimals, dot thousands).
-const nf = (min: number, max: number) => new Intl.NumberFormat('vi-VN', {minimumFractionDigits: min, maximumFractionDigits: max});
+const formats = new Map<number, Intl.NumberFormat>();
+export function fmtNum(n: number, decimals = 0): string {
+  let format = formats.get(decimals);
+  if (!format) {
+    format = new Intl.NumberFormat('vi-VN', {minimumFractionDigits: decimals, maximumFractionDigits: decimals});
+    formats.set(decimals, format);
+  }
+  return format.format(n);
+}
 
-export const fmtNum = (n: number, decimals = 0): string => nf(decimals, decimals).format(n);
+export function fmtTime(seconds: number): string {
+  if (!Number.isFinite(seconds)) return '0:00';
+  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+}
+
 export const fmtSec = (n: number): string => `${fmtNum(n, 1)} s`;
 
 export function fmtClock(sec: number): string {

@@ -34,14 +34,12 @@ function MobileNav({onChat}: {onChat(): void}): React.JSX.Element {
   );
 }
 
-const focusDockedChat = () => document.querySelector<HTMLTextAreaElement>('[data-chat-docked] textarea')?.focus();
-
 export function Layout(): React.JSX.Element {
   const chatOpen = useChatOpen();
   const {pathname} = useLocation();
   const compact = pathname.startsWith('/p/'); // editor and renders own their padding
   const editor = useMatch('/p/:slug') !== null;
-  const openChat = editor ? focusDockedChat : () => setChatOpen(true);
+  const openChat = () => setChatOpen(true);
   useEffect(() => { if (editor) setChatOpen(false); }, [editor]); // the Editor docks its own chat
   return (
     <div className={s.app}>

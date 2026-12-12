@@ -47,7 +47,7 @@ export class AutosaveController<T> {
     }
     if (v === this.pending) return;
     this.pending = v;
-    this.set({});
+    if (!this.snap.dirty) this.set({dirty: true});
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => { this.timer = null; void this.run(); }, this.opts.delay ?? 500);
   }

@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {fmtBytes, fmtClock, fmtNum, fmtPct, fmtRelTime, fmtSec, normalizeNum, parseNum} from './format.ts';
+import {fmtBytes, fmtClock, fmtTime, fmtNum, fmtPct, fmtRelTime, fmtSec, normalizeNum, parseNum} from './format.ts';
 
 describe('format', () => {
   it('fmtNum', () => {
@@ -7,6 +7,10 @@ describe('format', () => {
     expect(fmtNum(1000.5, 1)).toBe('1.000,5');
   });
   it('fmtSec', () => expect(fmtSec(3.25)).toBe('3,3 s'));
+  it('formats elapsed playback time without rounding up', () => {
+    expect(fmtTime(119.99)).toBe('1:59');
+    expect(fmtTime(NaN)).toBe('0:00');
+  });
   it('fmtClock', () => {
     expect(fmtClock(13.04)).toBe('00:13,0');
     expect(fmtClock(0)).toBe('00:00,0');

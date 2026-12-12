@@ -11,7 +11,10 @@ describe('AutosaveController', () => {
   it('collapses rapid changes into one save', async () => {
     const save = vi.fn(async () => 2);
     const c = new AutosaveController('a', 1, {save});
+    const listener = vi.fn();
+    c.subscribe(listener);
     c.change('b'); c.change('c'); c.change('d');
+    expect(listener).toHaveBeenCalledTimes(1); // only the first edit changes the dirty flag
     await vi.advanceTimersByTimeAsync(499);
     expect(save).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);

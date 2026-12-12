@@ -1,5 +1,28 @@
-.panel { flex: none; width: 100%; display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--edge); border-radius: var(--r-md); background: var(--dock); }
-.head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); font-size: var(--fs-sm); }
-.tools { display: flex; gap: var(--sp-1); }
-.field { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-xs); color: var(--muted); }
-.field textarea { resize: vertical; padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg-sunken); color: var(--text); font: inherit; font-size: var(--fs-sm); }
+.panel {
+  display: flex; flex: none; flex-direction: column; gap: var(--sp-4);
+  width: 100%; min-width: 0; padding: var(--sp-3) var(--sp-1);
+  border-top: 1px solid var(--edge);
+}
+.head, .tools, .field > span { display: flex; align-items: center; gap: var(--sp-1); }
+.head { flex-wrap: wrap; gap: var(--sp-2); }
+.tools { margin-left: auto; }
+.scene { flex: 1; min-width: 6rem; display: flex; flex-direction: column; }
+.scene b { font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
+.scene span { color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.field { display: grid; gap: var(--sp-2); }
+.field > span { gap: 6px; font-weight: 600; color: var(--text-2); }
+.field:focus-within > span { color: var(--accent-text); }
+.field textarea {
+  width: 100%; min-width: 0; resize: vertical; field-sizing: content;
+  min-height: calc(3lh + 26px); max-height: calc(8lh + 26px);
+  border: 1px solid var(--edge); border-radius: var(--r-sm); padding: var(--sp-3);
+  background: var(--dock); color: var(--text); font: inherit; line-height: 1.55;
+  transition: border-color var(--dur-fast);
+}
+.field textarea:focus { border-color: var(--accent-text); }
+@container preview (min-width: 600px) {
+  .panel {
+    border-top: 0; border-left: 1px solid var(--edge);
+    padding: var(--sp-1) var(--sp-1) var(--sp-3) clamp(12px, 1.6cqi, 28px);
+  }
+}

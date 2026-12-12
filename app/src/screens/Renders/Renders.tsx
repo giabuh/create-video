@@ -1,10 +1,11 @@
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {Link, useNavigate, useParams} from 'react-router';
-import {ArrowLeft, Check, Clapperboard, CloudUpload, Film, Play, RefreshCw, Trash2} from 'lucide-react';
+import {ArrowLeft, Check, Clapperboard, CloudUpload, Columns2, Film, Play, RefreshCw, Trash2} from 'lucide-react';
 import type {VersionInfo} from '../../../shared/types.ts';
 import {useJobs} from '../../api/events.ts';
 import {useCancelJob, useApprove, useDeleteRender, useDriveDelete, useDriveStatus, useOpenFolder, usePublish, useProject, useStartRender} from '../../api/hooks.ts';
-import {Button, Chip, Dialog, EmptyState, Input, ErrorState, PageHeader, ProgressBar, Skeleton, fmtPct, toast} from '../../ui/index.ts';
+import {Button, fmtTime, Chip, Dialog, EmptyState, Input, ErrorState, PageHeader, Select, ProgressBar, Skeleton, fmtPct, toast} from '../../ui/index.ts';
+import {VersionList} from './VersionList.tsx';
 import {VersionCard} from './VersionCard.tsx';
 import {deleteMessage, driveRow} from './driveRow.ts';
 import s from './Renders.module.css';
@@ -15,7 +16,6 @@ const SCOPE: Record<DeleteScope, {label: string; desc: string; btn: string}> = {
   drive: {label: 'Chỉ xoá trên Drive (giữ file trên máy)', desc: 'Xoá bản trên Drive (thư mục xuat-ban/), file trên máy vẫn giữ.', btn: 'Xoá trên Drive'},
   both: {label: 'Xoá cả trên máy và Drive', desc: 'Xoá file video trên máy này và bản trên Drive.', btn: 'Xoá cả hai'},
 };
-const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 
 export function RendersScreen(): React.JSX.Element {
   const slug = useParams().slug ?? '';
@@ -47,7 +47,12 @@ export function RendersScreen(): React.JSX.Element {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { if (!job) return; const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, [job]);
 
-  const versions = [...(project.data?.versions ?? [])].sort((a, b) => b.n - a.n);
+  const versions = useMemo(() => [...(project.data?.versions ?? [])].sort((a, b) => b.n - a.n), [project.data?.versions]);
+  const [selected, setSelected] = useState<string>();
+  const [compare, setCompare] = useState<string>();
+  const current = versions.find(v => v.name === selected) ?? versions[0];
+  const others = versions.filter(v => v !== current);
+  const second = others.find(v => v.name === compare);
   const playAll = () => videos.current.forEach((el) => { el.currentTime = 0; void el.play().catch(() => {}); });
   const render = () => start.mutate(undefined, {onError: (e) => toast({title: 'Không bắt đầu được render', description: e.message, tone: 'error'})});
   const doApprove = () => {
@@ -74,12 +79,22 @@ export function RendersScreen(): React.JSX.Element {
     });
   };
 
-  const crumb = <span className={s.crumb}><Link to="/">Dự án</Link> / <Link to={`/p/${encodeURIComponent(slug)}`}>{slug}</Link></span>;
+  const editorPath = `/p/${encodeURIComponent(slug)}`;
+  const openEditor = () => nav(editorPath, {viewTransition: true});
+  const crumb = <span className={s.crumb}><Link viewTransition to="/">Dự án</Link> / <Link viewTransition to={editorPath}>{slug}</Link></span>;
   const header = (
     <PageHeader title="Bản render" subtitle={crumb}
       actions={<>
-        <Button icon={<ArrowLeft size={18} />} onClick={() => nav(`/p/${encodeURIComponent(slug)}`)}>Về trình sửa</Button>
-        {versions.length > 1 && <Button icon={<Play size={18} />} onClick={playAll}>Phát đồng thời</Button>}
+        <Button icon={<ArrowLeft size={18} />} onClick={openEditor}>Về trình chỉnh sửa</Button>
+        {others.length > 0 && <Button icon={<Columns2 size={17} />} aria-pressed={!!second}
+          onClick={() => {
+            if (!second) setSelected(current.name);
+            setCompare(second ? undefined : others[0].name);
+          }}>{second ? 'Đóng so sánh' : 'So sánh'}</Button>}
+        {second && <>
+          <Select aria-label="Bản đối chiếu" value={second.name} onChange={setCompare} options={others.map(v => ({value: v.name, label: v.name}))} />
+          <Button icon={<Play size={18} />} onClick={playAll}>Phát đồng thời</Button>
+        </>}
       </>} />
   );
 
@@ -89,10 +104,36 @@ export function RendersScreen(): React.JSX.Element {
   } else if (project.isError) {
     body = <ErrorState error={project.error} onRetry={() => void project.refetch()} />;
   } else if (versions.length === 0) {
-    body = <EmptyState icon={<Clapperboard size={28} />} title="Chưa có bản render" description="Xuất video để xem và duyệt bản đầu tiên."
-      action={<Button variant="primary" icon={<Film size={16} />} loading={start.isPending || !!job} loadingText="Đang render…" onClick={render}>Render</Button>} />;
+    const ready = project.data.storyboard.data.scenes.length > 0;
+    body = <div className={s.empty}>
+      <EmptyState icon={<Clapperboard size={30} />} title={job ? 'Đang tạo bản đầu tiên' : 'Chưa có bản render'}
+        description={job ? 'Video sẽ hiện ở đây khi hoàn tất.' : ready ? 'Xuất video để xem, duyệt và lưu lên Drive.' : 'Dự án chưa có cảnh. Hãy hoàn tất kịch bản và dựng cảnh trong trình chỉnh sửa.'}
+        action={job ? undefined : ready ?
+          <Button variant="primary" icon={<Film size={16} />} loading={start.isPending} onClick={render}>Render</Button> :
+          <Button variant="primary" icon={<ArrowLeft size={16} />} onClick={openEditor}>Tiếp tục dựng video</Button>} />
+    </div>;
   } else {
-    body = <div className={versions.length === 1 ? `${s.grid} ${s.single}` : s.grid}>{versions.map((v) => <VersionCard key={v.name} v={v} size={project.data.size} register={register} row={driveRow(v.name, v.published, driveJobs.find((j) => j.ref === v.name), drive.isPending ? undefined : drive.data)} onCancel={(j) => cancel.mutate(j.id)} onApprove={() => askName(v, false)} onRetry={() => { const j = driveJobs.find((x) => x.ref === v.name); if (j?.kind === 'drive-delete' && j.state === 'failed') rmOnDrive(v.name); else askName(v, true); }} onDelete={() => { setScope('local'); setToDelete(v); }} onOpenFolder={() => open.mutate(`projects/${slug}`, {onError: (e) => toast({title: 'Không mở được thư mục', description: e.message, tone: 'error'})})} />)}</div>;
+    body = (
+      <div className={second ? s.grid : s.single}>
+        {(second ? [current, second] : [current]).map(v => {
+          const driveJob = driveJobs.find(j => j.ref === v.name);
+          const retry = () => {
+            if (driveJob?.kind === 'drive-delete' && driveJob.state === 'failed') rmOnDrive(v.name);
+            else askName(v, true);
+          };
+          return (
+            <VersionCard key={v.name} v={v} size={project.data.size} register={register}
+              row={driveRow(v.name, v.published, driveJob, drive.isPending ? undefined : drive.data)}
+              onCancel={j => cancel.mutate(j.id)} onApprove={() => askName(v, false)} onRetry={retry}
+              onDelete={() => { setScope('local'); setToDelete(v); }}
+              onOpenFolder={() => open.mutate(`projects/${slug}`, {
+                onError: e => toast({title: 'Không mở được thư mục', description: e.message, tone: 'error'}),
+              })} />
+          );
+        })}
+        {versions.length > 1 && <VersionList hidden={!!second} versions={versions} current={current.name} onSelect={setSelected} />}
+      </div>
+    );
   }
 
   const orphans = drive.data?.orphans ?? [];
@@ -132,13 +173,13 @@ export function RendersScreen(): React.JSX.Element {
           <div className={s.row}><Film size={18} aria-hidden /><b>Tiến độ render</b><Chip tone="accent">{job.state === 'queued' ? 'Đang chờ render' : 'Đang render'}</Chip>{job.progress != null && <span className={s.pct}>{fmtPct(job.progress)}</span>}</div>
           <ProgressBar value={job.progress} label="Tiến độ render" />
           <div className={s.row}>
-            <span className={s.hint}>{[job.step, job.startedAt && `đã ${mmss(elapsed)}`, job.etaSeconds != null && `còn ~${mmss(job.etaSeconds)}`].filter(Boolean).join(' · ')}</span>
+            <span className={s.hint}>{[job.step, job.startedAt && `đã ${fmtTime(elapsed)}`, job.etaSeconds != null && `còn ~${fmtTime(job.etaSeconds)}`].filter(Boolean).join(' · ')}</span>
             {job.cancellable && <Button variant="ghost" onClick={() => cancel.mutate(job.id)} loading={cancel.isPending}>Huỷ</Button>}
           </div>
         </section>
       )}
-      {(versions.length > 0 || orphans.length > 0) && driveBar}
       {body}
+      {(versions.length > 0 || orphans.length > 0) && driveBar}
       {orphanList}
       <Dialog open={!!confirm} onOpenChange={(o) => { if (!o && !approve.isPending && !publish.isPending) setConfirm(null); }} size="sm"
         title={confirm?.retry ? `Đẩy ${confirm.v.name} lên Drive` : `Duyệt ${confirm?.v.name ?? ''}?`}

@@ -1,14 +1,13 @@
 .col {
   --timeline-mark: color-mix(in srgb, var(--accent) 35%, var(--accent-text));
-  display: flex; flex-direction: column; align-items: center; gap: var(--sp-3);
-  width: 100%; min-width: 0; min-height: 0;
+  display: flex; flex-direction: column; align-items: center; gap: var(--sp-2);
+  width: 100%; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: hidden;
 }
 .canvas {
-  display: grid; place-items: center; width: 100%; min-height: 0; flex: 1; container-type: size;
-  padding: var(--sp-2); border: 1px solid var(--edge); border-radius: var(--r-lg); overflow: auto;
-  background: radial-gradient(ellipse at 46% 13%, color-mix(in srgb, var(--panel-2) 94%, var(--accent)), var(--bg-sunken) 90%);
+  display: grid; place-items: center; width: 100%; flex: 1 0 150px; container-type: size;
+  padding-inline: var(--sp-1); position: relative; min-height: 150px; min-width: 0; overflow: auto;
 }
-.frame { position: relative; width: min(100cqw, calc(100cqh * var(--ar, 0.5625))); aspect-ratio: var(--ar, 9 / 16); border-radius: 6px; overflow: hidden; background: #111; box-shadow: 0 0 0 1px var(--edge), var(--shadow-pop); }
+.frame { contain: layout paint; position: relative; width: min(100cqw, calc(100cqh * var(--ar, 0.5625))); aspect-ratio: var(--ar, 9 / 16); border-radius: 6px; overflow: hidden; background: #111; }
 .wait { position: absolute; inset: auto 0 50% 0; text-align: center; color: var(--muted); font-size: var(--fs-sm); }
 .shimmer { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.14) 50%, transparent 70%); background-size: 200% 100%; animation: sweep 1.2s linear infinite; }
 @keyframes sweep { from { background-position: 150% 0 } to { background-position: -50% 0 } }
@@ -20,17 +19,15 @@
 .banner { display: flex; align-items: center; gap: var(--sp-1) var(--sp-2); flex-wrap: wrap; justify-content: space-between; max-width: 100%; padding: var(--sp-1) var(--sp-2); border-radius: var(--r-md); background: var(--warning-soft); color: var(--warning-text); font-size: var(--fs-sm); }
 .timeline {
   flex: none; width: 100%; min-width: 0;
-  border: 1px solid var(--edge); border-radius: var(--r-md);
-  background: var(--dock);
+  border-top: 1px solid var(--edge);
 }
 .transport {
   display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; width: 100%;
-  padding: var(--sp-1) var(--sp-2); border-top: 1px solid var(--edge);
+  padding-block: var(--sp-1);
   color: var(--text-2);
 }
-@media (max-width: 520px) { .ask { flex: 1 0 100%; } }
 .control { color: inherit; }
-.time { white-space: nowrap; font: var(--fs-xs) ui-monospace, monospace; }
+.time { white-space: nowrap; font: var(--fs-sm) ui-monospace, monospace; }
 .seek { min-width: 24px; flex: 1; height: 28px; appearance: none; background: transparent; cursor: pointer; }
 .seek::-webkit-slider-runnable-track {
   height: 4px; border-radius: var(--r-pill);
@@ -46,3 +43,30 @@
 @media (forced-colors: active) { .seek { appearance: auto; } }
 .volume { display: flex; gap: var(--sp-2); align-items: center; }
 .volume input { width: 7rem; accent-color: var(--accent); }
+.controls { display: flex; align-items: center; border-top: 1px solid var(--edge); }
+.controls .edit { order: 1; margin-right: var(--sp-1); color: var(--accent-text); }
+.controls .transport { flex: 1; min-width: 0; border: 0; }
+@container preview (max-width: 535px) {
+  .controls { flex-direction: column; align-items: stretch; }
+  .controls .edit { margin-right: 0; }
+  .controls .ask { flex: 1 0 100%; }
+  .controls .transport { gap: 0; }
+}
+@container preview (width < 600px) {
+  .canvas:has(.frame) {
+    --fit-height: calc((100cqi - 8px) / (var(--ar)));
+    min-height: min(38svh, var(--fit-height));
+    max-height: var(--fit-height);
+  }
+}
+@container preview (min-width: 600px) {
+  .col[data-side] {
+    display: grid; grid-template-columns: minmax(0, 1fr) clamp(17rem, 28%, 26rem);
+    column-gap: clamp(12px, 1.6cqi, 28px);
+    grid-template-rows: minmax(240px, 1fr) auto; align-items: stretch;
+  }
+  .col[data-side][data-portrait] { grid-template-columns: minmax(0, 1fr) clamp(17rem, 41%, 32rem); }
+  .col[data-side] > section { grid-area: 1 / 2; min-height: 0; overflow-y: auto; }
+  .col[data-side] .canvas { grid-area: 1 / 1; }
+  .col[data-side] :is(.timeline, .hint, .banner) { grid-column: 1 / -1; }
+}

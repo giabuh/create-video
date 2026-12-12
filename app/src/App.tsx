@@ -3,12 +3,7 @@ import {createBrowserRouter, Navigate, RouterProvider} from 'react-router';
 import {setNavigate, useServerEvents} from './api/events.ts';
 import {Layout} from './shell/Layout.tsx';
 import {EditorScreen} from './screens/Editor/Editor.tsx';
-import {LibraryScreen} from './screens/Library/Library.tsx';
 import {ProjectsScreen} from './screens/Projects/Projects.tsx';
-import {RendersScreen} from './screens/Renders/Renders.tsx';
-import {SettingsScreen} from './screens/Settings/Settings.tsx';
-import {UiGallery} from './screens/UiGallery/UiGallery.tsx';
-import {VoicesScreen} from './screens/Voices/Voices.tsx';
 import {ThemeProvider, Toaster} from './ui/index.ts';
 
 const queryClient = new QueryClient({defaultOptions: {queries: {staleTime: 5_000, refetchOnWindowFocus: false, retry: 1}}});
@@ -19,11 +14,11 @@ const router = createBrowserRouter([
     children: [
       {path: '/', element: <ProjectsScreen />},
       {path: '/p/:slug', element: <EditorScreen />},
-      {path: '/p/:slug/renders', element: <RendersScreen />},
-      {path: '/library', element: <LibraryScreen />},
-      {path: '/voices', element: <VoicesScreen />},
-      {path: '/settings', element: <SettingsScreen />},
-      {path: '/ui', element: <UiGallery />},
+      {path: '/p/:slug/renders', lazy: async () => ({Component: (await import('./screens/Renders/Renders.tsx')).RendersScreen})},
+      {path: '/library', lazy: async () => ({Component: (await import('./screens/Library/Library.tsx')).LibraryScreen})},
+      {path: '/voices', lazy: async () => ({Component: (await import('./screens/Voices/Voices.tsx')).VoicesScreen})},
+      {path: '/settings', lazy: async () => ({Component: (await import('./screens/Settings/Settings.tsx')).SettingsScreen})},
+      {path: '/ui', lazy: async () => ({Component: (await import('./screens/UiGallery/UiGallery.tsx')).UiGallery})},
       {path: '*', element: <Navigate to="/" replace />},
     ],
   },

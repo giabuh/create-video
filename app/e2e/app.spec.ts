@@ -47,6 +47,17 @@ test('projects list shows the scratch project', async ({page}) => {
   await expect(page.getByRole('link', {name: new RegExp(slug)})).toBeVisible();
 });
 
+async function expectSideEditor(page: import('@playwright/test').Page) {
+  const frame = page.getByTestId('preview-frame');
+  const narration = page.getByRole('textbox', {name: 'Lời đọc', exact: true});
+  await expect(narration).toBeVisible();
+  await expect(frame).toBeVisible();
+  const video = (await frame.boundingBox())!;
+  const field = (await narration.boundingBox())!;
+  expect(field.x).toBeGreaterThanOrEqual(video.x + video.width);
+  expect(field.y).toBeLessThan(video.y + video.height);
+}
+
 test('watch screen: player, scene strip, docked chat and the Sửa chỗ này tag', async ({page}) => {
   await page.goto(`/p/${slug}`);
   const player = page.getByRole('region', {name: 'Xem trước'});
@@ -54,10 +65,13 @@ test('watch screen: player, scene strip, docked chat and the Sửa chỗ này ta
   await expect(ask).toBeEnabled({timeout: 30_000}); // enabled only once renderProps exist
   const chat = page.getByLabel('Chat', {exact: true}); // exact: the nav's "Chat với Claude" button also matches
   await expect(chat).toBeVisible();
+  await expectSideEditor(page);
   const previewBox = (await player.boundingBox())!;
   const chatBox = (await chat.boundingBox())!;
   expect(chatBox.x).toBeGreaterThanOrEqual(previewBox.x + previewBox.width);
-  expect(chatBox.width).toBeGreaterThan(previewBox.width);
+  const workWidth = await chat.evaluate(el => el.parentElement!.clientWidth);
+  expect(chatBox.width).toBe(Math.round(workWidth * 0.3));
+  await expect(page.getByRole('button', {name: /Ẩn chat|Mở chat/})).toHaveCount(0);
   const divider = page.getByRole('separator', {name: 'Đổi độ rộng chat'});
   await divider.press('Home');
   const narrowChat = (await chat.boundingBox())!.width;
@@ -70,6 +84,8 @@ test('watch screen: player, scene strip, docked chat and the Sửa chỗ này ta
   expect((await chat.boundingBox())!.width).toBeGreaterThan(narrowChat + 100);
   await divider.press('ArrowRight');
   expect((await chat.boundingBox())!.width).toBeLessThan(narrowChat + 110);
+  await divider.dblclick();
+  await expect(chat).toHaveCSS('width', `${chatBox.width}px`);
   await expect(page.getByLabel(/Caption/)).toHaveCount(0); // no manual-editing fields left
   const scenes = page.getByRole('button', {name: /^Tới cảnh /});
   const strip = page.getByRole('group', {name: 'Các cảnh'});
@@ -147,7 +163,12 @@ test('landscape preview fits while widening chat', async ({page}) => {
   const chat = page.getByLabel('Chat', {exact: true});
   await expect(frame).toBeVisible();
   expect((await player.boundingBox())!.width).toBeGreaterThan((await chat.boundingBox())!.width);
+  await expectSideEditor(page);
   const before = (await frame.boundingBox())!;
+  await player.getByRole('button', {name: 'Ẩn chỉnh sửa'}).click();
+  await expect(page.getByRole('textbox', {name: 'Lời đọc'})).toBeHidden();
+  await player.getByRole('button', {name: 'Sửa cảnh'}).click();
+  await expectSideEditor(page);
   await page.getByRole('separator', {name: 'Đổi độ rộng chat'}).press('End');
   const after = (await frame.boundingBox())!;
   expect(after.width).toBeLessThan(before.width);
@@ -190,4 +211,96 @@ test('light theme toggle', async ({page}) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.goto(`/p/${slug}`);
   await expect(page.getByRole('region', {name: 'Xem trước'})).toHaveCSS('color-scheme', 'light');
+});
+
+test('script feedback reopens chat and keeps the reading view', async ({page}) => {
+  await page.goto(`/p/${slug}`);
+  await page.getByRole('radio', {name: 'Kịch bản', exact: true}).click();
+  const reading = page.getByRole('button', {name: 'Chỉ lời đọc'});
+  await reading.click();
+  await page.getByRole('radio', {name: 'Video', exact: true}).click();
+  await page.getByRole('radio', {name: 'Kịch bản', exact: true}).click();
+  await expect(reading).toHaveAttribute('aria-pressed', 'true');
+  const chat = page.locator('#editor-chat');
+  await expect(chat).toBeVisible();
+  const workWidth = await chat.evaluate(el => el.parentElement!.clientWidth);
+  expect((await chat.boundingBox())!.width).toBe(Math.round(workWidth * 0.3));
+  await page.setViewportSize({width: 390, height: 844});
+  await expect(chat).toBeHidden();
+  await page.getByRole('button', {name: 'Góp ý câu này'}).first().click();
+  await expect(chat.getByRole('textbox')).toHaveValue(/kịch bản · câu hook/);
+  await chat.getByRole('button', {name: 'Về kịch bản'}).click();
+  await page.getByRole('button', {name: 'Mở chat'}).click();
+  await expect(chat.getByRole('textbox')).toHaveValue(/kịch bản · câu hook/);
+  await chat.getByRole('button', {name: 'Về kịch bản'}).click();
+  await expect(reading).toBeVisible();
+});
+
+test('many exports load one player until comparison is requested', async ({page}) => {
+  await page.route(`**/api/projects/${slug}`, async route => {
+    const response = await route.fetch();
+    const detail: ProjectDetail = await response.json();
+    const versions = Array.from({length: 40}, (_, i) => ({
+      n: i + 1, name: `reel-v${i + 1}`, file: `projects/${slug}/v${i + 1}.mp4`, bytes: 12000, mtime: 1000,
+      approved: false, published: null, kind: 'final', hasSnapshot: true,
+    }));
+    await route.fulfill({response, json: {...detail, versions}});
+  });
+  await page.goto(`/p/${slug}/renders`);
+  await expect(page.getByRole('heading', {name: 'reel-v40'})).toBeVisible();
+  await expect(page.locator('video')).toHaveCount(1);
+  const search = page.getByRole('searchbox', {name: 'Tìm phiên bản'});
+  await search.fill('v17');
+  await page.getByRole('button', {name: /reel-v17/}).click();
+  await expect(page.getByRole('heading', {name: 'reel-v17'})).toBeVisible();
+  await expect(page.locator('video')).toHaveCount(1);
+  await page.getByRole('button', {name: 'So sánh'}).click();
+  await expect(page.locator('video')).toHaveCount(2);
+  await page.getByRole('button', {name: 'Đóng so sánh'}).click();
+  await expect(page.locator('video')).toHaveCount(1);
+  await expect(page.getByRole('heading', {name: 'reel-v17'})).toBeVisible();
+});
+
+test('script outline finds Vietnamese lines and copies narration only', async ({page, context}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto(`/p/${slug}`);
+  await page.getByRole('radio', {name: 'Kịch bản', exact: true}).click();
+  const script = page.getByRole('region', {name: 'Kịch bản', exact: true});
+  await script.getByRole('button', {name: /Mục lục/}).click();
+  const search = page.getByRole('searchbox', {name: 'Tìm câu'});
+  await search.fill('khong-co-cau-nay');
+  await expect(page.getByText('Không tìm thấy câu phù hợp.')).toBeVisible();
+  await search.fill('nhan tin cho trung tam');
+  await search.press('Enter');
+  const last = script.getByRole('list', {name: 'Lời kịch bản'}).getByRole('listitem').last();
+  await expect(last).toBeInViewport({ratio: 0.8});
+  await script.getByRole('button', {name: 'Chỉ lời đọc'}).click();
+  await expect(last).toBeInViewport({ratio: 0.8});
+  await script.getByRole('button', {name: 'Sao chép toàn bộ lời đọc'}).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/^Đăng bài mỗi ngày.*Nhắn tin cho trung tâm ngay hôm nay để biết lịch khai giảng\.$/s);
+});
+
+test('script combines narration and visuals with directions and brief in one secondary tab', async ({page}) => {
+  await page.setViewportSize({width: 1600, height: 900});
+  await page.goto(`/p/${slug}`);
+  await page.getByRole('radio', {name: 'Kịch bản', exact: true}).click();
+  const view = page.getByRole('region', {name: 'Kịch bản', exact: true});
+  const tab = (name: string) => view.getByRole('tab', {name, exact: true}).click();
+  await expect(view.getByRole('tab')).toHaveCount(2);
+  const throughline = view.getByText(/Một bài đăng đi xuyên suốt video/);
+  await expect(throughline).toBeVisible();
+  await expect(view.getByText('Đăng bài mỗi ngày mà vắng khách?')).toBeVisible();
+  await view.getByRole('button', {name: 'Chỉ lời đọc'}).click();
+  await expect(throughline).toBeHidden();
+  await tab('Thông tin');
+  await expect(view.getByText('Người xem')).toBeVisible();
+  await expect(view.getByText('Đã chọn')).toBeVisible();
+  await view.getByRole('button', {name: 'Đề nghị đổi hướng · 02'}).click();
+  await expect(page.locator('#editor-chat textarea')).toHaveValue(/hướng d2/);
+  await page.setViewportSize({width: 390, height: 844});
+  await tab('Nội dung');
+  await view.getByRole('button', {name: 'Chỉ lời đọc'}).click();
+  await expect(throughline).toBeVisible();
+  await tab('Thông tin');
+  await expect(view.getByText('Đã chọn')).toBeVisible();
 });

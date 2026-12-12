@@ -1,11 +1,11 @@
 import {useEffect, useRef, useState} from 'react';
 import {Pause, Play} from 'lucide-react';
+import {fmtTime} from './format.ts';
 import {useWaveform} from './waveform.ts';
 import s from './AudioPlayer.module.css';
 
 let current: HTMLAudioElement | null = null; // only one player at a time
 
-const mmss = (t: number) => (Number.isFinite(t) ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}` : '0:00');
 
 export function AudioPlayer({src, label, bars = 48, compact, accent = 'accent'}: {src: string; label?: string; bars?: number; compact?: boolean; accent?: 'accent' | 'voice' | 'info'}): React.JSX.Element {
   const audio = useRef<HTMLAudioElement>(null);
@@ -40,7 +40,7 @@ export function AudioPlayer({src, label, bars = 48, compact, accent = 'accent'}:
       {label && !compact && <span className={s.label}>{label}</span>}
       {error ? <span className={`${s.wave} ${s.err}`}>Không đọc được sóng âm</span> : (
         <div
-          className={s.wave} role="slider" tabIndex={0} aria-label={label ? `Tua ${label}` : 'Tua'} aria-valuemin={0} aria-valuemax={Math.round(dur)} aria-valuenow={Math.round(t)} aria-valuetext={`${mmss(t)} / ${mmss(dur)}`}
+          className={s.wave} role="slider" tabIndex={0} aria-label={label ? `Tua ${label}` : 'Tua'} aria-valuemin={0} aria-valuemax={Math.round(dur)} aria-valuenow={Math.round(t)} aria-valuetext={`${fmtTime(t)} / ${fmtTime(dur)}`}
           onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); seek((e.clientX - r.left) / r.width); }}
           onKeyDown={(e) => {
             const a = audio.current;
@@ -54,7 +54,7 @@ export function AudioPlayer({src, label, bars = 48, compact, accent = 'accent'}:
           ))}
         </div>
       )}
-      <span className={s.time}>{mmss(playing || t > 0 ? t : dur)}</span>
+      <span className={s.time}>{fmtTime(playing || t > 0 ? t : dur)}</span>
     </div>
   );
 }

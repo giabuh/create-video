@@ -6,4 +6,5 @@
   left: calc((100cqw - var(--tile-width)) * .5);
   top: calc((100cqh - var(--tile-width) / var(--tile-ratio, 1.7778)) * .5);
 }
-.swatch { display: grid; place-items: center; font-size: var(--fs-xs); color: #fff; text-align: center; word-break: break-word; padding: 2px; }
+.swatch { display: grid; place-items: center; grid-template-columns: minmax(0, 1fr); font-size: var(--fs-sm); font-weight: 600; color: #fff; text-align: center; padding: 4px; }
+.swatch span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

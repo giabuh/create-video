@@ -561,3 +561,7 @@ button.note:hover {
     margin: 0;
   }
 }
+[data-chat-docked] .composer { transition: border-color var(--dur-fast), box-shadow var(--dur); }
+[data-chat-docked] .composer:focus-within { box-shadow: var(--focus); }
+[data-chat-docked] .options, [data-chat-docked] .history { animation: dockMenu var(--dur) var(--ease); }
+@keyframes dockMenu { from { opacity: .4; transform: translateY(6px); } }

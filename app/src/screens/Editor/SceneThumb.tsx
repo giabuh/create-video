@@ -22,5 +22,6 @@ export const Thumb = memo(function Thumb({scene, bg}: {scene: SceneSpec; bg: str
       </span>
     );
   }
-  return <div className={`${s.thumb} ${s.swatch}`} style={{background: bg}}>{scene.motion?.[0]?.component ?? <Film size={18} aria-hidden />}</div>;
+  const component = scene.motion?.[0]?.component;
+  return <div title={component} className={`${s.thumb} ${s.swatch}`} style={{background: bg}}>{component ? <span>{component.split('/').pop()}</span> : <Film size={18} aria-hidden />}</div>;
 });

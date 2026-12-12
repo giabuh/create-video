@@ -22,6 +22,12 @@ test('script view: pick a direction, then approve the script', async ({page}) =>
   await page.goto(`/p/${slug}`);
   const view = page.getByRole('region', {name: 'Kịch bản', exact: true});
   await expect(view.getByText('AI đang viết brief')).toBeVisible();
+  await page.getByRole('radio', {name: 'Video', exact: true}).click();
+  await expect(page.getByText('Chưa có cảnh nào')).toBeVisible();
+  await page.getByRole('button', {name: 'Xem kịch bản', exact: true}).click();
+  await expect(view).toBeVisible();
+  const resources = await page.evaluate(() => performance.getEntriesByType('resource').map(r => r.name));
+  expect(resources.some(url => /\/PreviewPane-.*\.js$/.test(url))).toBe(false);
   const chat = page.locator('#editor-chat'); // the chat docked in the Editor
 
   writeScript(ROOT, slug, DIRECTIONS_STAGE); // the agent's first stop; the file watcher refreshes the view

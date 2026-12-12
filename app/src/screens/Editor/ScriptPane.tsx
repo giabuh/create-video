@@ -1,10 +1,10 @@
-import {useChatBusy} from '../../api/chat.ts';
-import {Check, MessageSquarePlus} from 'lucide-react';
-import {insertChatText, sendChatText} from '../../api/chat.ts';
+import {memo, useLayoutEffect, useRef, useState} from 'react';
+import {copyText} from '../../shell/clipboard.ts';
+import {BookOpen, Captions, Check, ChevronDown, Clock3, Copy, Image, ListOrdered, MessageSquarePlus} from 'lucide-react';
+import {useChatBusy, insertChatText, sendChatText} from '../../api/chat.ts';
 import {useScript, useScriptAction, type ScriptAction} from '../../api/script.ts';
-import {Button, Chip, ErrorState, Skeleton, toast} from '../../ui/index.ts';
-import type {ScriptFinding} from '../../../shared/types.ts';
-import {useEditor} from './EditorContext.tsx';
+import {Button, Chip, ErrorState, IconButton, Popover, Tabs, Skeleton, toast} from '../../ui/index.ts';
+import type {ScriptBeat, ScriptFinding} from '../../../shared/types.ts';
 import {APPROVE_MESSAGE, STATUS_TEXT, canApprove, chooseMessage, findingsFor, scriptTag} from './scriptView.ts';
 import s from './ScriptPane.module.css';
 
@@ -13,7 +13,9 @@ const BRIEF_ROWS: [key: 'audience' | 'need' | 'promise' | 'action', label: strin
 ];
 const KIND: Record<string, string> = {ad: 'Quảng cáo', intro: 'Giới thiệu khóa học', knowledge: 'Chia sẻ kiến thức'};
 const FORM: Record<string, string> = {short: 'bản ngắn', long: 'bản dài'};
-const secs = (n: number) => `${Math.round(n * 10) / 10} giây`;
+const searchable = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('đ', 'd');
+const seconds = new Intl.NumberFormat('vi-VN', {maximumFractionDigits: 1});
+const secs = (n: number) => `${seconds.format(n)} giây`;
 
 function Findings({errors, warnings}: {errors: ScriptFinding[]; warnings: ScriptFinding[]}): React.JSX.Element | null {
   if (errors.length + warnings.length === 0) return null;
@@ -25,10 +27,71 @@ function Findings({errors, warnings}: {errors: ScriptFinding[]; warnings: Script
   );
 }
 
+const number = (i: number) => String(i + 1).padStart(2, '0');
+
+function ScriptOutline({beats, role, selected, onJump}: {
+  beats: ScriptBeat[]; role(key: string): string; selected: string; onJump(i: number): void;
+}) {
+  const [outline, setOutline] = useState(false);
+  const [query, setQuery] = useState('');
+  const term = searchable(query.trim());
+  const matches = outline ? beats.flatMap((beat, i) => {
+    const title = `${number(i)} · ${role(beat.role)}`;
+    const line = [beat.text, beat.onScreen, beat.visual, beat.section].find(text => text && searchable(text).includes(term));
+    if (!line && !searchable(title).includes(term)) return [];
+    return [{beat, i, title, preview: line ?? beat.text}];
+  }) : [];
+  const jump = (i: number) => {
+    setOutline(false);
+    onJump(i);
+  };
+  return (
+    <Popover open={outline} onOpenChange={open => { setQuery(''); setOutline(open); }}
+      trigger={<Button size="sm" variant="ghost" icon={<ListOrdered size={17} aria-hidden />}>
+        Mục lục<span className={s.count}>{beats.length} câu</span><ChevronDown size={14} aria-hidden />
+      </Button>}>
+      <div className={s.outline}>
+        <input type="search" aria-label="Tìm câu" placeholder="Tìm câu, nội dung hoặc hình ảnh" value={query}
+          onChange={e => setQuery(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter' && matches.length && !e.nativeEvent.isComposing) jump(matches[0].i); }} />
+        <div className={s.results}>
+          {matches.map(({beat, i, title, preview}) => (
+            <button type="button" key={beat.id} aria-current={selected === beat.id || undefined} onClick={() => jump(i)}>
+              <b>{title}</b>
+              <span>{preview}</span>
+            </button>
+          ))}
+          {!matches.length && <p role="status">Không tìm thấy câu phù hợp.</p>}
+        </div>
+      </div>
+    </Popover>
+  );
+}
+
 /** The script of this video: brief, directions to pick from, beats to approve. Reads only; every edit goes through the chat. */
-export function ScriptPane(): React.JSX.Element {
-  const {slug} = useEditor();
-  const busy=!!useChatBusy(slug);
+export const ScriptPane = memo(function ScriptPane({slug}: {slug: string}): React.JSX.Element {
+  const [page, setPage] = useState<{stage: string; value: string}>();
+  const [reading, setReading] = useState(false);
+  const [selected, setSelected] = useState('');
+  const rows = useRef<HTMLOListElement>(null);
+  const scroll = useRef<HTMLDivElement>(null);
+  const anchor = useRef<{row: Element; top: number} | null>(null);
+
+  // Keep the first visible sentence in place when the notes change the row heights.
+  const toggleReading = () => {
+    const top = scroll.current?.getBoundingClientRect().top ?? 0;
+    const row = Array.from(rows.current?.children ?? []).find(el => el.getBoundingClientRect().bottom > top + 16);
+    if (row) anchor.current = {row, top: row.getBoundingClientRect().top};
+    setReading(!reading);
+  };
+  useLayoutEffect(() => {
+    if (scroll.current && anchor.current) {
+      const {row, top} = anchor.current;
+      scroll.current.scrollTop += row.getBoundingClientRect().top - top;
+      anchor.current = null;
+    }
+  }, [reading]);
+  const busy = !!useChatBusy(slug);
   const q = useScript(slug);
   const act = useScriptAction(slug);
   if (q.isError) return <ErrorState title="Không tải được kịch bản" error={q.error} onRetry={() => void q.refetch()} />;
@@ -51,81 +114,146 @@ export function ScriptPane(): React.JSX.Element {
   const directions = script.directions ?? [];
   const beats = script.beats ?? [];
   const choosing = script.status === 'directions';
+  const pages = [
+    ...(beats.length ? [{value: 'lines', label: 'Nội dung'}] : []),
+    {value: 'info', label: choosing ? 'Chọn hướng' : 'Thông tin'},
+  ];
+  const stage = choosing ? 'info' : pages[0].value;
+  const active = page?.stage === stage && pages.some(tab => tab.value === page.value) ? page.value : stage;
+  const show = (value: string) => setPage({stage, value});
   const fwTitle = (id: string | null | undefined) => (id ? titles.frameworks[id] ?? id : '');
-  return (
-    <section className={s.pane} aria-label="Kịch bản">
-      <header className={s.head}>
-        <h2 className={s.title}>Kịch bản</h2>
-        <Chip>{STATUS_TEXT[script.status]}</Chip>
-        {script.kind && <span className={s.meta}>{KIND[script.kind]}{script.form ? `, ${FORM[script.form]}` : ''}</span>}
-        {check && beats.length > 0 && (
-          <span className={s.meta}>Ước lượng {secs(check.estimate.total)}{brief.targetSeconds ? ` / mục tiêu ${brief.targetSeconds} giây` : ''}</span>
-        )}
-      </header>
-      <Findings {...findingsFor(check, null)} />
-
-      {script.status !== 'brief' || brief.audience ? (
-        <section className={s.block} aria-label="Brief">
-          <h3 className={s.h}>Brief</h3>
-          <dl className={s.brief}>
-            {BRIEF_ROWS.map(([k, label]) => brief[k] ? <div key={k}><dt>{label}</dt><dd>{brief[k]}</dd></div> : null)}
-            {brief.proof?.length ? <div><dt>Bằng chứng</dt><dd>{brief.proof.join(' · ')}</dd></div> : null}
-          </dl>
-        </section>
-      ) : <p className={s.meta}>AI đang hỏi và điền brief trong khung chat.</p>}
-
+  const role = (key: string) => titles.roles[key] ?? key;
+  const jump = (i: number) => {
+    setSelected(beats[i].id);
+    requestAnimationFrame(() => rows.current?.children[i]?.scrollIntoView({
+      block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    }));
+  };
+  const copy = async () => {
+    try {
+      await copyText(beats.map(b => b.text).join('\n\n'));
+      toast({title: 'Đã sao chép toàn bộ lời đọc', tone: 'success'});
+    } catch {
+      toast({title: 'Không sao chép được. Hãy kiểm tra quyền truy cập bộ nhớ tạm.', tone: 'error'});
+    }
+  };
+  const throughline = script.throughline && (
+    <p className={s.through}><b>Mạch hình</b> {script.throughline}</p>
+  );
+  const panel = active === 'info' && (<>
       {directions.length > 0 && (
         <section className={s.block} aria-label="Các hướng">
-          <h3 className={s.h}>{choosing ? 'Chọn một hướng' : 'Các hướng đã đề xuất'}</h3>
+          <h3 className={s.h}>{choosing ? 'Chọn hướng để viết kịch bản' : 'Các hướng đã đề xuất'}</h3>
           <ul className={s.directions}>
-            {directions.map((d) => (
-              <li key={d.id} className={s.direction} data-chosen={script.chosen === d.id || undefined}>
-                <div className={s.meta}>{d.id} · {fwTitle(d.framework)}</div>
-                <p className={s.hook}>{d.hook}</p>
-                <p>{d.premise}</p>
-                {d.why && <p className={s.meta}>{d.why}</p>}
-                {choosing && p.rev && (
-                  <Button variant="primary" size="sm" disabled={busy} aria-label={`Chọn hướng ${d.id}`} loading={act.isPending}
-                    onClick={() => run({action: 'choose', id: d.id, rev: p.rev!}, chooseMessage(d))}>Chọn</Button>
-                )}
-                {script.chosen === d.id && <span className={s.chosen}><Check size={14} aria-hidden /> Đã chọn</span>}
-              </li>
-            ))}
+            {directions.map((d, i) => {
+              const chosen = script.chosen === d.id;
+              const pending = act.isPending && act.variables?.action === 'choose' && act.variables.id === d.id;
+              return (
+                <li key={d.id} className={s.direction} data-chosen={chosen || undefined}>
+                  <div className={s.strategy}><span>{number(i)}</span>{fwTitle(d.framework)}{chosen && <Check size={17} aria-hidden />}</div>
+                  <h4>{d.hook}</h4>
+                  <p>{d.premise}</p>
+                  <div className={s.reason}>{d.why && <><b>Vì sao chọn hướng này?</b>{d.why}</>}</div>
+                  {choosing ? (
+                    <Button disabled={busy || !p.rev || act.isPending} aria-label={`Chọn hướng ${d.id}`} loading={pending}
+                      onClick={() => p.rev && run({action: 'choose', id: d.id, rev: p.rev}, chooseMessage(d))}>Chọn hướng {number(i)}</Button>
+                  ) : chosen ? (
+                    <span className={s.chosen}><Check size={17} aria-hidden />Đã chọn</span>
+                  ) : (
+                    <Button variant="ghost" size="sm" icon={<MessageSquarePlus size={16} aria-hidden />}
+                      aria-label={`Đề nghị đổi hướng · ${number(i)}`}
+                      onClick={() => insertChatText(`Tôi muốn đổi sang hướng ${d.id} “${d.hook}”. `)}>Đề nghị đổi hướng</Button>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}
+      {(Object.keys(brief).length > 0 || script.kind ? (
+        <section className={s.block} aria-label="Brief">
+          <h3 className={s.h}>Thông tin kịch bản</h3>
+          <dl className={s.brief}>
+            {script.kind && <div><dt>Thể loại</dt><dd>{KIND[script.kind]}{script.form ? `, ${FORM[script.form]}` : ''}</dd></div>}
+            {brief.targetSeconds && <div><dt>Thời lượng mục tiêu</dt><dd>{secs(brief.targetSeconds)}</dd></div>}
+            {brief.format && <div><dt>Định dạng</dt><dd>{brief.format}</dd></div>}
+            {BRIEF_ROWS.map(([k, label]) => brief[k] ? <div key={k}><dt>{label}</dt><dd>{brief[k]}</dd></div> : null)}
+            {brief.proof?.length ? <div><dt>Bằng chứng</dt><dd><ul>{brief.proof.map((proof, i) => <li key={i}>{proof}</li>)}</ul></dd></div> : null}
+          </dl>
+        </section>
+      ) : <p className={s.meta}>AI đang hỏi và điền brief trong khung chat.</p>)}
 
-      {beats.length > 0 && (
-        <section className={s.block} aria-label="Lời kịch bản">
-          <h3 className={s.h}>Lời kịch bản{script.framework ? ` · ${fwTitle(script.framework)}` : ''}</h3>
-          {script.throughline && <p className={s.meta}><b>Mạch hình:</b> {script.throughline}</p>}
-          <ol className={s.beats}>
+      {!beats.length && throughline}
+  </>);
+  return (
+    <section className={s.pane} aria-label="Kịch bản">
+      <header className={s.head}>
+        <h2>Kịch bản</h2>
+        <Chip tone={script.status === 'approved' ? 'success' : 'accent'}>{STATUS_TEXT[script.status]}</Chip>
+        {check && beats.length > 0 && (
+          <span className={s.duration}><Clock3 size={16} aria-hidden />
+            <span>Ước tính <b>{secs(check.estimate.total)}</b></span>
+            {brief.targetSeconds && <span>· Mục tiêu {secs(brief.targetSeconds)}</span>}
+          </span>
+        )}
+      </header>
+      {pages.length > 1 && (
+        <div className={s.toolbar}>
+          <div className={s.tabs}><Tabs value={active} onChange={show} tabs={pages} aria-label="Nội dung kịch bản" /></div>
+          {active === 'lines' && (
+            <div className={s.tools}>
+              <ScriptOutline beats={beats} role={role} selected={selected} onJump={jump} />
+              <Button variant="ghost" size="sm" className={s.read} icon={<BookOpen size={16} aria-hidden />}
+                aria-pressed={reading} onClick={toggleReading}>Chỉ lời đọc</Button>
+              <IconButton size="sm" label="Sao chép toàn bộ lời đọc" icon={<Copy size={16} />} onClick={copy} />
+            </div>
+          )}
+        </div>
+      )}
+      {active !== 'lines' && (
+        <div className={s.scroll} key={active}>
+          {!beats.length && <Findings {...findingsFor(check, null)} />}
+          {panel}
+        </div>
+      )}
+      <div className={s.scroll} ref={scroll} hidden={active !== 'lines'}>
+        <Findings {...findingsFor(check, null)} />
+        {!reading && throughline}
+        {beats.length > 0 && (
+          <ol ref={rows} aria-label="Lời kịch bản" className={s.beats} data-reading={reading || undefined}>
             {beats.map((b, i) => (
-              <li key={b.id} className={s.beat}>
-                {b.section && b.section !== beats[i - 1]?.section && <h4 className={s.section}>{b.section}</h4>}
+              <li key={b.id} className={s.beat} data-selected={selected === b.id || undefined}>
+                {b.section && b.section !== beats[i - 1]?.section && <h3 className={s.section}>{b.section}</h3>}
                 <div className={s.beatHead}>
-                  <span className={s.role}>{titles.roles[b.role] ?? b.role}</span>
+                  <span className={s.index}>{number(i)}</span>
+                  <b>{role(b.role)}</b>
                   {check?.estimate.beats[b.id] !== undefined && <span className={s.meta}>{secs(check.estimate.beats[b.id])}</span>}
-                  <Button variant="ghost" size="sm" icon={<MessageSquarePlus size={14} aria-hidden />}
-                    onClick={() => insertChatText(scriptTag(b.id))}>Góp ý câu này</Button>
+                  <Button variant="ghost" size="sm" icon={<MessageSquarePlus size={16} aria-hidden />}
+                    aria-label="Góp ý câu này" onClick={() => { setSelected(b.id); insertChatText(scriptTag(b.id)); }}>Góp ý</Button>
                 </div>
-                <p className={s.text}>{b.text}</p>
-                {b.onScreen && <p className={s.meta}><b>Chữ trên màn hình:</b> {b.onScreen}</p>}
-                {b.visual && <p className={s.meta}><b>Hình:</b> {b.visual}</p>}
+                <div className={s.body}>
+                  <p className={s.text}>{b.text}</p>
+                  {!reading && (b.onScreen || b.visual) && (
+                    <dl className={s.notes}>
+                      {b.onScreen && <div><dt><Captions size={17} aria-hidden />Chữ trên màn hình</dt><dd>{b.onScreen}</dd></div>}
+                      {b.visual && <div><dt><Image size={16} aria-hidden />Hình ảnh</dt><dd>{b.visual}</dd></div>}
+                    </dl>
+                  )}
+                </div>
                 <Findings {...findingsFor(check, b.id)} />
               </li>
             ))}
           </ol>
-        </section>
-      )}
+        )}
+      </div>
 
-      {script.status === 'review' && (
+      {script.status === 'review' && active === 'lines' && (
         <footer className={s.foot}>
-          <Button variant="primary" disabled={busy||!canApprove(p) || !p.rev} loading={act.isPending}
+          <span className={s.meta}>{busy ? 'Chờ trợ lý hoàn tất để duyệt.' : canApprove(p) ? 'Chọn “Góp ý” để sửa từng câu trong chat.' : 'Cần sửa lỗi trước khi duyệt.'}</span>
+          <Button variant="primary" icon={<Check size={17} aria-hidden />} disabled={busy || !canApprove(p) || !p.rev} loading={act.isPending}
             onClick={() => p.rev && run({action: 'approve', rev: p.rev}, APPROVE_MESSAGE)}>Duyệt kịch bản</Button>
-          <span className={s.meta}>{busy?'Chờ trợ lý hoàn tất để duyệt.':canApprove(p) ? 'Muốn sửa gì, bấm "Góp ý câu này" rồi nói trong chat.' : 'Còn lỗi cần AI sửa trước khi duyệt.'}</span>
         </footer>
       )}
     </section>
   );
-}
+});
