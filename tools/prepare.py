@@ -31,7 +31,7 @@ def main(argv: list[str]) -> int:
         print(json.dumps(res, ensure_ascii=False))
         return 0 if res["ok"] else 1
     if not res["ok"]:
-        print({"validate": "Storyboard errors:", "anchor": "Motion anchors not found:"}.get(res["stage"], "TTS failed:"))
+        print({"validate": "Storyboard errors:", "anchor": "Motion anchors not found:", "script": "Script not approved:"}.get(res["stage"], "TTS failed:"))
         for e in res["errors"]:
             print(f"  - {e}")
         return 1

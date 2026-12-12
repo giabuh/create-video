@@ -6,6 +6,7 @@ from pathlib import Path
 from .align import align_spoken, estimate_words, scene_words, whisper_ready, whisper_words
 from .cache import cache_key, legacy_key, raw_key
 from .config import ROOT, apply_template, load_json, resolve_names, resolve_scene_voice, resolve_video, write_json
+from .script import gate as script_gate
 from .shots import shots
 from .props import AnchorError, build_render_props, sfx_files_for
 from .pronounce import apply_pronounce, load_pronounce
@@ -157,6 +158,11 @@ def prepare(proj: Path, get_model=None, synth: bool = True, on_progress=None) ->
     if errs:
         return {"ok": False, "stage": "validate", "errors": errs, "stale": [], "totalSeconds": None,
                 "targetSeconds": sb.get("targetSeconds")}
+    if synth:  # preview is never gated
+        reason = script_gate(proj)
+        if reason:
+            return {"ok": False, "stage": "script", "errors": [reason], "stale": [], "totalSeconds": None,
+                    "targetSeconds": sb.get("targetSeconds")}
     _, brand_id = resolve_names(cfg, sb)
     brand = load_json(ROOT / "brands" / brand_id / "brand.json")
     settings = resolve_video(cfg, brand, sb)

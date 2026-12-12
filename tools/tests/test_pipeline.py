@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.fixture
-def proj(tmp_path, monkeypatch):
+def proj(tmp_path, monkeypatch, approve_script):
     """A throwaway repo root with config, brand, a template dir and one project."""
     root = tmp_path
     (root / "studio/src/templates/free").mkdir(parents=True)
@@ -28,6 +28,7 @@ def proj(tmp_path, monkeypatch):
         {"id": "s2", "duration": 2, "media": [{"src": "a.jpg"}]},
     ]}
     (p / "storyboard.json").write_text(json.dumps(sb, ensure_ascii=False), encoding="utf-8")
+    approve_script(p)
     monkeypatch.setattr(pipeline, "ROOT", root)
     monkeypatch.setattr(pipeline, "probe_duration", lambda path: 1.5)
     return p
@@ -241,3 +242,25 @@ def test_synthesis_error_on_first_take_still_fails_the_scene(proj, monkeypatch):
     monkeypatch.setattr(pipeline, "synth_raw", boom)
     res = pipeline.prepare(proj, get_model=lambda: "model", synth=True)
     assert not res["ok"] and "no gpu" in res["errors"][0]
+
+
+def test_script_gate_blocks_synthesis_until_approved(proj, monkeypatch):
+    fake_raw(proj, monkeypatch, [])
+    s = json.loads((proj / "script.json").read_text(encoding="utf-8"))
+    s["status"] = "review"
+    (proj / "script.json").write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
+    res = pipeline.prepare(proj, get_model=lambda: pytest.fail("the gate must stop before the model loads"), synth=True)
+    assert not res["ok"] and res["stage"] == "script" and "chưa được duyệt" in res["errors"][0]
+    assert not (proj / "timings.json").exists()
+    assert pipeline.prepare(proj, synth=False)["ok"]  # preview is never gated
+
+
+def test_script_gate_without_script_json(proj, monkeypatch):
+    calls = []
+    fake_raw(proj, monkeypatch, calls)
+    (proj / "script.json").unlink()
+    res = pipeline.prepare(proj, get_model=lambda: "model", synth=True)
+    assert res["stage"] == "script" and "Chưa có kịch bản" in res["errors"][0] and calls == []
+    (proj / "audio").mkdir(exist_ok=True)
+    (proj / "audio" / "old-clip.wav").write_bytes(b"wav")  # voiced before the script gate existed
+    assert pipeline.prepare(proj, get_model=lambda: "model", synth=True)["ok"]

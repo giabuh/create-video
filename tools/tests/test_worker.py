@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.fixture
-def proj(tmp_path, monkeypatch):
+def proj(tmp_path, monkeypatch, approve_script):
     """A throwaway repo root with config, brand, a template dir and one project."""
     root = tmp_path
     (root / "studio/src/templates/free").mkdir(parents=True)
@@ -30,6 +30,7 @@ def proj(tmp_path, monkeypatch):
         {"id": "s2", "duration": 2, "media": [{"src": "a.jpg"}]},
     ]}
     (p / "storyboard.json").write_text(json.dumps(sb, ensure_ascii=False), encoding="utf-8")
+    approve_script(p)
     monkeypatch.setattr(pipeline, "ROOT", root)
     monkeypatch.setattr(pipeline, "probe_duration", lambda path: 1.5)
     return p
