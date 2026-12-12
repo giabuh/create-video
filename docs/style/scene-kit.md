@@ -30,8 +30,8 @@ Read `studio/src/kit/CATALOG.md` (not the kit source) before coding. Default tem
 - Template `free` has no built-in CTA card: design the closing CTA as the final scene.
 
 ## 4. Script Guardrails
-- Hook <= 8 words naming a concrete situation the viewer has lived.
-- One spoken idea per scene; sentences <= 14 words; one clear closing action.
+The script is written and approved before any scene exists: see `docs/style/playbooks/<kind>.md` and
+`.claude/skills/make-reel/SKILL.md` steps 2-4. One scene per approved beat, same `id`.
 
 ## 5. Banned Defaults
 Never ship these patterns (append to this list whenever the user rejects a visual pattern):

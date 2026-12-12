@@ -1,12 +1,13 @@
 # create-video — rules for Claude
 
-Course-promo ads and knowledge videos: real footage + web media + VieNeu-TTS voice + Remotion scene components. Vertical 1080x1920 by default (template `free`); template `explainer` may be landscape 1920x1080 (one format per video, storyboard `video`).
+Course ads, course introductions and knowledge videos: real footage + web media + VieNeu-TTS voice + Remotion scene components. Vertical 1080x1920 by default (template `free`); template `explainer` may be landscape 1920x1080 (one format per video, storyboard `video`).
 Specs: `docs/superpowers/specs/2026-11-18-reel-pipeline-design.md` and `docs/superpowers/specs/2026-11-29-scene-kit-and-quality-gate-design.md`. Talk to the user in Vietnamese.
 Start a video with `/make-reel` (Codex: read `.claude/skills/make-reel/SKILL.md` and follow it).
 
 ## Commands (run from repo root)
 - Ingest: `python3 tools/ingest.py` (reads optional `<file>.license.json` sidecar; rejects NC/ND). Then describe each new file in `library/media-index.json` (`description`, `tags`, `goodRanges`, `visibleText`) by viewing `library/thumbs/<name>.jpg` (full file for images, 6-frame sheet via `look.py` for videos); more than 5 files -> delegate to a subagent.
 - Usage (least-used first): `python3 tools/usage.py` (media, incl. layer props); `python3 tools/usage.py --motion` (motion component/variant + last project's combo).
+- Script: `python3 tools/script.py check|choose|reviewed|submit|approve|revise projects/<slug>` (brief, directions and beats live in `projects/<slug>/script.json`; playbooks in `docs/style/playbooks/`; Prepare refuses voice until the script is approved).
 - Prepare: `VieNeu-TTS/.venv/bin/python tools/prepare.py projects/<slug>`
 - Audit: `python3 tools/audit.py projects/<slug>` (measures rendered DOM, checks layout/facts/credits/footage text, writes `audit.json` and `CREDITS.md`; exit 1 on errors).
 - Still: `cd studio && npx remotion still Reel ../projects/<slug>/preview/<id>.png --frame=<n> --props=../projects/<slug>/render-props.json`
@@ -55,5 +56,8 @@ Start a video with `/make-reel` (Codex: read `.claude/skills/make-reel/SKILL.md`
 10. When the app is running, tell the user to check the result in the app (Editor / Bản render) instead of describing frames.
 11. Learning files: append on the spot when the user says something that belongs there, and say so in one line:
    `brands/<brand>/taste.md` (praise/rejections), `brands/<brand>/pronounce.md` (TTS fixes), `docs/style/concepts.md`
-   (visual concepts + verdict), `brands/<brand>/wishlist.md` (missing shots), `docs/style/scene-kit.md` (banned defaults).
+   (visual concepts + verdict), `brands/<brand>/wishlist.md` (missing shots), `docs/style/scene-kit.md` (banned defaults), `docs/style/playbooks/<kind>.md` "Learned rules" (script lessons that apply to a whole video type).
    Read them all at the start of `/make-reel`.
+12. Script first: no style, scene or voice work before `projects/<slug>/script.json` is approved. The user picks a direction and
+   approves the script (app "Kịch bản" view, or "chọn <id>" / "duyệt" in chat); run `tools/script.py choose` / `approve` only on
+   their word, never write `review` / `approved` by hand, and have the script reviewed (`docs/style/script-review.md`) before `submit`.

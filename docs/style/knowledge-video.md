@@ -17,10 +17,10 @@ Rules:
 - Numbers other than confirmed ad facts must appear in `research.md` or `audit` flags them as `unsourced_number`.
 
 ## 2. Script Rules
-- Hook <= 8 words naming a concrete situation the viewer has lived.
-- One idea per scene; sentences <= 14 words.
-- Include a crisp **recap line** before the closing scene.
-- End with one clear closing action (using only confirmed facts from `brands/<brand>/facts.md`).
+Structure, hook and length rules are in `docs/style/playbooks/knowledge.md` and are checked by
+`python3 tools/script.py check projects/<slug>`. Two rules stay here because they concern sources:
+- The recap and every factual line use only claims from `research.md`.
+- The closing action uses only confirmed facts from `brands/<brand>/facts.md`.
 
 ## 3. Web Media & Licences
 - **Allowed sources only:** Wikimedia Commons (`CC0`, `Public domain`, `CC BY x.y`, `CC BY-SA x.y`), Openverse filtered for commercial use + modification, Pexels (`Pexels License`), Pixabay (`Pixabay Content License`) when reachable.
