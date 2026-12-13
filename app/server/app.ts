@@ -9,6 +9,8 @@ import {Conflict} from './store.ts';
 import type {ServerEvent} from '../shared/types.ts';
 import {chatMediaRoutes} from './routes/chatMedia.ts';
 import {chatRoutes} from './routes/chats.ts';
+import {historyRoutes} from './routes/history.ts';
+import {homeRoutes} from './routes/home.ts';
 import {jobRoutes} from './routes/jobs.ts';
 import {libraryRoutes} from './routes/library.ts';
 import {projectRoutes} from './routes/projects.ts';
@@ -20,6 +22,7 @@ import {uploadRoutes} from './routes/uploads.ts';
 import {HttpError} from './routes/util.ts';
 import type {Deps} from './routes/util.ts';
 import {voiceRoutes} from './routes/voices.ts';
+import {workspaceRoutes} from './routes/workspace.ts';
 
 // Only the file types the UI/Remotion fetch; never dotfiles, JSON, or voices/_uploads.
 const STATIC_EXTS: Record<string, readonly string[]> = {
@@ -39,6 +42,7 @@ export function createApp(deps: Deps): Hono {
   });
 
   const api = new Hono();
+  api.route('/', historyRoutes(deps));
   api.get('/health', c => c.json({ok: true, worker: deps.worker.status()}));
   api.get('/events', sseRoute(deps.bus, () => [
     ...deps.jobs.list().filter(j => j.state === 'queued' || j.state === 'running').reverse().map((job): ServerEvent => ({type: 'job', job})),
@@ -46,6 +50,8 @@ export function createApp(deps: Deps): Hono {
     deps.chat.state(true),
   ]));
   for (const r of [projectRoutes, scriptRoutes, libraryRoutes, uploadRoutes, voiceRoutes, settingsRoutes, jobRoutes, syncRoutes, chatRoutes, chatMediaRoutes, samplesRoutes]) api.route('/', r(deps));
+  api.route('/', workspaceRoutes(deps));
+  api.route('/', homeRoutes());
   app.route('/api', api);
 
   for (const [dir, exts] of Object.entries(STATIC_EXTS)) {

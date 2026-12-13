@@ -1,0 +1,72 @@
+{
+  "tasks": [
+    {
+      "id": "directions",
+      "stage": 1,
+      "state": "done",
+      "by": "claude",
+      "revision": "9f69da8323860d3bb3b1cb2c603bfca95e533b24bbfb1cd2ca1abf2eaa530cfb",
+      "script": "5dd08486f3d7519397429abda49a4eb607775f1f63b9421adbcda9d0cad38db2",
+      "title": "Đề xuất hướng kể cho video khai giảng",
+      "why": "Chủ video cần chọn một hướng trước khi viết lời thoại.",
+      "note": "Đã viết bản tóm tắt và 3 hướng kể mới (AI viết như máy, Có AI rồi còn cần học, Tin khai giảng); chờ chủ video chọn."
+    },
+    {
+      "id": "script",
+      "stage": 2,
+      "state": "done",
+      "by": "claude",
+      "revision": "bc2825efd28cc76045bbcf418158e561b1d8598633b1ac79a878c42af7c630f3",
+      "script": "1f2869c568668eacaa5a00147df044a3df71ccad2cd78b712349752e1ff09901",
+      "title": "Viết lời thoại theo hướng d2",
+      "why": "Biến câu hỏi “Có AI rồi, còn cần học quảng cáo?” thành lời thoại liền mạch để chủ video duyệt.",
+      "note": "Kịch bản 9 câu, khoảng 43 giây, không còn cảnh báo; đã gửi chủ video duyệt.",
+      "beat": "hook"
+    },
+    {
+      "id": "look",
+      "stage": 3,
+      "state": "done",
+      "by": "claude",
+      "revision": "b8e29601ca7e2bbbf5195eedd63cc7e195e7a9dca0937e1fb79b8300be7d0bce",
+      "script": "1f2869c568668eacaa5a00147df044a3df71ccad2cd78b712349752e1ff09901",
+      "title": "Chọn footage, nhạc và phong cách hình",
+      "why": "Chủ video chọn phong cách Giao diện AI & Facebook; dựng hình theo hướng này.",
+      "note": "Phong cách Giao diện AI & Facebook, ảnh mẫu preview/style.png; nhạc Close Up; 17 cảnh quay thật."
+    },
+    {
+      "id": "scenes",
+      "stage": 4,
+      "state": "done",
+      "by": "claude",
+      "revision": "b8e29601ca7e2bbbf5195eedd63cc7e195e7a9dca0937e1fb79b8300be7d0bce",
+      "script": "1f2869c568668eacaa5a00147df044a3df71ccad2cd78b712349752e1ff09901",
+      "title": "Dựng 9 cảnh theo kịch bản đã duyệt",
+      "why": "Hai lần dựng nền trước bị dừng giữa chừng; dựng lại trực tiếp theo phong cách Giao diện AI & Facebook.",
+      "note": "Đã dựng đủ 9 cảnh, dài 41,4 giây, footage chiếm khoảng 74% thời lượng."
+    },
+    {
+      "id": "draft-check",
+      "stage": 5,
+      "state": "done",
+      "by": "claude",
+      "revision": "8249c4dbb4180f86a0123a8024e2b9cc7f3bc9ca991b3889bb979aae115ea209",
+      "script": "1f2869c568668eacaa5a00147df044a3df71ccad2cd78b712349752e1ff09901",
+      "title": "Kiểm tra bản nháp đầu",
+      "why": "Rà từng cảnh trước khi chủ video xem.",
+      "note": "0 lỗi, 0 cảnh báo, 29 mục miễn; dời dòng chữ cảnh stakes khỏi mặt người và kéo dài cảnh để kịp đọc.",
+      "scene": "stakes"
+    },
+    {
+      "id": "redesign",
+      "stage": 4,
+      "state": "done",
+      "by": "claude",
+      "revision": "f60c92d8673d01d169d28549fe73cdc3cf276c5d52bc0ba7ed94b759b24f1994",
+      "script": "1f2869c568668eacaa5a00147df044a3df71ccad2cd78b712349752e1ff09901",
+      "title": "Làm lại card, thẻ và hiệu ứng",
+      "why": "Chủ video chê card và thẻ quá xấu, hiệu ứng chưa tốt.",
+      "note": "Làm lại toàn bộ card bằng kính mờ, chữ to; thêm hiệu ứng chữ hiện từng từ, vệt bút vàng, lật thẻ 3D, dấu -35% đập vào, số điện thoại cuộn. Kiểm tra: 0 lỗi, 0 cảnh báo."
+    }
+  ]
+}

@@ -1,44 +1,45 @@
-import {lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import {memo, useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {useParams} from 'react-router';
 import {useProject} from '../../api/hooks.ts';
-import {FileText, Film, PanelRightClose, PanelRightOpen, RectangleHorizontal, RectangleVertical} from 'lucide-react';
+import {Film, PanelRightClose} from 'lucide-react';
 import {useCapturedFrame} from '../../shell/ChatMedia.tsx';
-import {useChatOpen, setChatOpen, useChatAutoSend, useChatInsert, useChatBusy} from '../../api/chat.ts';
+import {useChatOpen, setChatOpen, useChatInsert} from '../../api/chat.ts';
 import {useScript} from '../../api/script.ts';
-import {Button, ErrorState, Segmented, Skeleton} from '../../ui/index.ts';
+import {Button, ErrorState, Skeleton} from '../../ui/index.ts';
 import {EditorProvider, useEditor} from './EditorContext.tsx';
-import {ChatBody} from '../../shell/ChatBody.tsx';
+import {ChatBody, type ProjectSender} from '../../shell/ChatBody.tsx';
 import {ScriptPane} from './ScriptPane.tsx';
-import {defaultPane, hasScript, type Pane} from './scriptView.ts';
-import {Workflow} from './Workflow.tsx';
+import {hasScript, type Pane} from './scriptView.ts';
+import {StageBar, ReviewStage, ExportStage} from './StageBar.tsx';
+import {MediaStage} from './MediaStage.tsx';
+import {FeedbackProvider, Decisions, useFeedback} from './Feedback.tsx';
 import {TopBar} from './TopBar.tsx';
 import s from './Editor.module.css';
 
-const PreviewPane = lazy(() => import('./PreviewPane.tsx'));
+import PreviewPane from './PreviewPane.tsx';
 const EditorChat = memo(ChatBody);
 
 // focus is somewhere that owns the key itself
 const OWN_KEYS = 'input,textarea,select,[contenteditable],[role=slider],[role=menuitem],[role=option],[role=radio],[role=tab],[role=switch],[aria-roledescription=sortable],[role=dialog] *';
 const OWN_SPACE = `${OWN_KEYS},button,a,summary,[role=button],[role=separator]`;
-const DEFAULT_CHAT_SHARE = 0.3;
+const DEFAULT_CHAT_SHARE = 0.25;
 const PREVIEW_MIN = 320;
 
 function useEditorKeys(): void {
-  const {playerRef, undo, redo, slug} = useEditor();
-  const busy = useChatBusy(slug) !== null;
+  const {playerRef, undo, redo} = useEditor();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target instanceof Element ? e.target : null;
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.defaultPrevented && !t?.closest('input,textarea,[contenteditable]')) {
         const k = e.key.toLowerCase();
-        if (k === 'z' || k === 'y') { e.preventDefault(); if (!busy) (k === 'y' || e.shiftKey ? redo : undo)(); return; }
+        if (k === 'z' || k === 'y') { e.preventDefault(); if (!t?.closest('[role=dialog]')) (k === 'y' || e.shiftKey ? redo : undo)(); return; }
       }
       if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
       if (e.key === ' ' && !t?.closest(OWN_SPACE)) { e.preventDefault(); playerRef.current?.toggle(); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [playerRef, undo, redo, busy]);
+  }, [playerRef, undo, redo]);
 }
 
 function EmptyPreview({needsReview, onReview}: {needsReview: boolean; onReview(): void}) {
@@ -56,32 +57,41 @@ function EmptyPreview({needsReview, onReview}: {needsReview: boolean; onReview()
   );
 }
 
-function EditorBody(): React.JSX.Element {
+function EditorBody({sender}:{sender:React.MutableRefObject<ProjectSender|null>}): React.JSX.Element {
   useEditorKeys();
-  const {detail, renderProps, slug, storyboard, playerRef} = useEditor();
+  const {slug, storyboard, playerRef} = useEditor();
   const script = useScript(slug);
   const withScript = hasScript(script.data);
-  const [picked, setPicked] = useState<Pane | null>(null);
-  const pane = picked ?? defaultPane(script.data, storyboard.scenes.length);
+  const {state}=useFeedback();
+  const status=script.data?.script?.status;
+  const needsMedia=state.paused||state.reviewFrames&&state.framesApproved!==script.data?.check?.hash;
+  const suggested=!withScript?4:status==='brief'||status==='directions'?1:!script.data?.check?.approved?2:
+    !storyboard.scenes.length||needsMedia?3:4;
+  const [picked,setPicked]=useState<number|null>(null);
+  const stage=picked??suggested;
+  const pane:Pane=stage<=2?'script':'video';
+  const [collapsed,collapse]=useState(false);
   const [narrow, setNarrow] = useState(() => matchMedia('(max-width: 850px)').matches);
   const [mobileChat, setMobileChat] = useState(false);
   const [line, setLine] = useState<{id: string}>();
   const [scene, setScene] = useState<{id: string}>();
-  const switchPane = useCallback((next: Pane) => {
-    setPicked(next);
-    setMobileChat(false);
-    setScene(undefined);
-  }, []);
-  const workflow = useMemo(() => <Workflow jump={(next, id) => {
+  const navigate=useCallback((next:number)=>{
+    setPicked(next===suggested?null:next);
+    setMobileChat(false);setScene(undefined);
+  },[suggested]);
+  useEffect(()=>{
+    if(picked===suggested)setPicked(null);
+  },[suggested,picked]);
+  const switchPane=useCallback((next:Pane)=>navigate(next==='script'?2:4),[navigate]);
+  const jump=useCallback((next:Pane,id?:string)=>{
     switchPane(next);
-    if (id && next === 'script') setLine({id});
-    if (id && next === 'video') setScene({id});
-  }} />, [switchPane]);
-  const visible = !narrow || mobileChat;
+    if(id&&next==='script')setLine({id});
+    if(id&&next==='video')setScene({id});
+  },[switchPane]);
+  const visible=narrow?mobileChat:!collapsed;
   const chatRef = useRef<HTMLElement>(null);
   const open = useChatOpen();
   const pending = useChatInsert();
-  const auto = useChatAutoSend();
   const capture = useCapturedFrame();
   useEffect(() => {
     const mq = matchMedia('(max-width: 850px)');
@@ -90,12 +100,12 @@ function EditorBody(): React.JSX.Element {
     return () => mq.removeEventListener('change', change);
   }, []);
   useEffect(() => {
-    if (narrow && (open || pending || auto || capture)) setMobileChat(true);
+    if (open || pending || capture) { if(narrow)setMobileChat(true);else collapse(false); }
     if (visible && open) {
       chatRef.current?.querySelector('textarea')?.focus();
       setChatOpen(false);
     }
-  }, [open, pending, auto, capture, visible, narrow]);
+  }, [open, pending, capture, visible, narrow]);
   const lastFrame = useRef(0);
   const workRef = useRef<HTMLDivElement>(null);
   const drag = useRef({x: 0, width: 0});
@@ -110,50 +120,47 @@ function EditorBody(): React.JSX.Element {
     observer.observe(work);
     return () => observer.disconnect();
   }, []);
-  const minWidth = Math.min(318, Math.round(workWidth * DEFAULT_CHAT_SHARE));
+  const minWidth = Math.min(304, Math.max(0,workWidth-PREVIEW_MIN));
   const maxWidth = Math.max(minWidth, workWidth - PREVIEW_MIN);
   const clampWidth = (width: number) => Math.round(Math.max(minWidth, Math.min(maxWidth, width)));
   const chatWidth = clampWidth(workWidth * chatShare);
   const resizeChat = (width: number) => {
     if (workWidth) setChatShare(clampWidth(width) / workWidth);
   };
-  const {width, height} = renderProps ?? detail.size;
-  const ratio = width > 0 && height > 0 ? width / height : 9 / 16;
   useEffect(() => {
     if (narrow && mobileChat) playerRef.current?.pause();
   }, [narrow, mobileChat, playerRef]);
-  const Format = ratio < 1 ? RectangleVertical : RectangleHorizontal;
+
   return (
     <div className={s.root}>
-      <TopBar />
+      <TopBar stage={stage} chatVisible={visible} onChat={()=>visible?(narrow?setMobileChat(false):collapse(true)):setChatOpen(true)} />
       <div ref={workRef} className={s.work} data-closed={!visible || undefined}
         style={{'--chat-width': `${chatWidth}px`} as React.CSSProperties}>
         <div className={s.center} inert={narrow && mobileChat}>
-          <div className={s.bar}>
-            {withScript ? (
-              <Segmented className={s.paneSwitch} size="sm" aria-label="Phần đang xem" value={pane} onChange={(v) => switchPane(v as Pane)}
-                options={[{value: 'script', icon: <FileText size={16} />, label: 'Kịch bản'}, {value: 'video', icon: <Film size={16} />, label: 'Video'}]} />
-            ) : <b>Xem trước</b>}
-            <span className={s.format}><Format size={16} />{width} × {height}{storyboard.scenes.length > 0 && ` · ${storyboard.scenes.length} cảnh`}</span>
-            {narrow && <Button variant="ghost" size="sm" aria-controls="editor-chat" aria-expanded={visible}
-              icon={<PanelRightOpen size={17} />} onClick={() => setChatOpen(true)}>Mở chat</Button>}
-          </div>
+          <StageBar stage={stage} navigate={navigate} jump={jump}/>
+          <Decisions slug={slug}/>
           {/* until the script answer arrives nothing is shown, so the view does not start on the video and jump to the script */}
           <div className={s.pane} data-pane={pane}>{script.isPending ? <Skeleton width="100%" height="100%" radius={18} /> : <>
-            {withScript && <div className={s.document} hidden={pane !== 'script'}><ScriptPane slug={slug} line={line} /></div>}
-            {pane === 'video' && (storyboard.scenes.length ? (
-              <Suspense fallback={<Skeleton width="100%" height="100%" />}>
-                <PreviewPane lastPosition={lastFrame} jump={scene} />
-              </Suspense>
+            {withScript && <div className={s.document} hidden={pane !== 'script'}><ScriptPane slug={slug} line={line} idea={stage===1} navigate={navigate}/></div>}
+            {!withScript&&stage<=2&&<section className={s.emptyPreview}><div className={s.empty}>
+              <h2>Dự án chưa có kịch bản riêng</h2>
+              <p>Bạn có thể nhờ trợ lý tạo kịch bản từ các cảnh hiện có. Giữ nguyên bản dựng cho đến khi bạn duyệt.</p>
+              <Button onClick={()=>navigate(4)}>Xem bản dựng</Button>
+            </div></section>}
+            {stage===3&&<MediaStage navigate={navigate}/>}
+            {stage===5&&<ReviewStage jump={jump} navigate={navigate}/>}
+            {stage===6&&<ExportStage navigate={navigate}/>}
+            {stage===4&& (storyboard.scenes.length ? (
+              <PreviewPane lastPosition={lastFrame} jump={scene} />
             ) : (
-              <EmptyPreview needsReview={withScript && !script.data?.check?.approved} onReview={() => switchPane('script')} />
+              <EmptyPreview needsReview={withScript && !script.data?.check?.approved} onReview={() => navigate(suggested)} />
             ))}
           </>}</div>
         </div>
         <aside ref={chatRef} inert={!visible} id="editor-chat" className={s.chat} data-chat-docked aria-label="Chat">
           <div className={s.splitter} role="separator" tabIndex={0} aria-label="Đổi độ rộng chat"
             aria-controls="editor-chat" aria-orientation="vertical"
-            title="Kéo để đổi độ rộng, nhấp đúp để về 70/30"
+            title="Kéo để đổi độ rộng, nhấp đúp để về 75/25"
             onDoubleClick={() => setChatShare(DEFAULT_CHAT_SHARE)}
             aria-valuemin={minWidth} aria-valuemax={maxWidth} aria-valuenow={chatWidth}
             onPointerDown={(e) => {
@@ -177,7 +184,7 @@ function EditorBody(): React.JSX.Element {
             }}
           />
           {narrow && <Button size="sm" variant="ghost" icon={<PanelRightClose size={16} />} onClick={() => setMobileChat(false)}>Về {pane === 'script' ? 'kịch bản' : 'video'}</Button>}
-          <EditorChat workflow={workflow} active={visible} autoFocus={false} onPane={withScript ? switchPane : undefined} />
+          <EditorChat sender={sender} active={visible} autoFocus={false} onPane={jump} />
         </aside>
       </div>
     </div>
@@ -187,6 +194,7 @@ function EditorBody(): React.JSX.Element {
 export function EditorScreen(): React.JSX.Element {
   const {slug = ''} = useParams();
   const q = useProject(slug);
+  const sender=useRef<ProjectSender|null>(null);
   if (q.isError) return <div className={s.state}><ErrorState title="Không tải được dự án" error={q.error} onRetry={() => void q.refetch()} /></div>;
   if (!q.data) {
     return (
@@ -199,5 +207,5 @@ export function EditorScreen(): React.JSX.Element {
       </div>
     );
   }
-  return <EditorProvider key={slug} slug={slug} detail={q.data}><EditorBody /></EditorProvider>;
+  return <EditorProvider sender={sender} key={slug} slug={slug} detail={q.data}><FeedbackProvider slug={slug} sender={sender}><EditorBody sender={sender}/></FeedbackProvider></EditorProvider>;
 }

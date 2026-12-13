@@ -14,3 +14,8 @@ Mục đích: ghi những gì user khen hoặc chê, kèm slug video và phiên 
 | 2026-12-01 | khai-giang-lop-facebook-chatgpt (đề xuất) | Chê | Kịch bản mở bằng bài tập viết bài cho bó hoa nghe “cùi cùi”; yêu cầu đề xuất lại. |
 | 2026-12-02 | khai-gianh-lop-facebook (kịch bản) | Góp ý kịch bản | Nhắm người chỉ mới biết đăng bài, chưa từng chạy quảng cáo: nỗi đau là đăng bài thường (không phải "đăng bài quảng cáo") mà chẳng thấy khách nhắn |
 | 2026-12-02 | khai-gianh-lop-facebook (kịch bản) | Chê | Cảnh 3→4 và các cảnh sau "đứt đoạn, không liền mạch": mỗi câu phải nối ý câu trước (từ nối, trả lời câu trước), hình cũng nên liền một vật xuyên suốt |
+| 2026-12-12 | video-quang-cao-facebook (đề xuất) | Chê | Ba hook “Đăng bài hoài, sao chẳng ai nhắn?”, “Tháng 12, học chạy quảng cáo Facebook!” và “Chưa biết chạy ads, học được không?” đã cũ; muốn hook mới. |
+| 2026-12-12 | video-quang-cao-facebook (kịch bản d2) | Góp ý kịch bản | Lời thoại 30 giây quá ít, cần thêm chi tiết để chạm nhiều nhóm khách, nhất là hai mốc đầu. Các mốc sau cần ý mới thay cho việc lặp nội dung quảng cáo cũ. |
+| 2026-12-12 | video-quang-cao-facebook (kịch bản d2, câu practice) | Chê | Câu thực hành lủng củng; yêu cầu toàn bộ lời thoại liên kết và nối liên tục. |
+| 2026-12-13 | video-quang-cao-facebook (nháp đầu) | Chê | Quá ít footage, cùng một bố cục lặp lại. Muốn nhiều video thật, cắt nhanh và đa dạng cách trình bày. |
+| 2026-12-13 | khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai (nháp đầu) | Chê | Card và thẻ (bài đăng, ô nhập, thẻ khai giảng, nhãn -35%) “quá xấu”, hiệu ứng chưa tốt: khung trắng nhỏ, chữ xám nhỏ, chỉ hiện/trượt đơn giản. |

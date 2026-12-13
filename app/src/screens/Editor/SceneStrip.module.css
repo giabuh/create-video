@@ -15,17 +15,20 @@
   color: var(--muted); font: var(--fs-sm)/1.4 ui-monospace, monospace;
 }
 .thumbnail {
-  display: grid; place-items: center; height: clamp(48px, 7.5vh, 76px); min-width: 0;
+  position: relative; display: grid; place-items: center; height: clamp(48px, 7.5vh, 76px); min-width: 0;
   overflow: hidden; border: 1px solid var(--edge); border-radius: 4px; background: var(--panel-2);
 }
 .chip[aria-current='true'] .thumbnail, .chip[aria-current='true'] .start { border-color: var(--timeline-mark); }
 .chip[aria-current='true'] :is(.start, .info b) { color: var(--accent-text); }
-.info { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-1); padding: 1px 4px; font-size: var(--fs-sm); }
+.info { display: flex; padding: 1px 4px; font-size: var(--fs-sm); }
 .info b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.dur { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+.dur {
+  position: absolute; right: 4px; bottom: 4px; border-radius: 3px; padding: 1px 4px;
+  color: white; background: #101521d9; font-size: var(--fs-xs); font-variant-numeric: tabular-nums;
+}
 .playhead {
-  display: none; position: absolute; top: 0; bottom: calc(1.5 * var(--fs-sm) + 5px);
-  left: 4px; width: 2px; transform: translateX(calc((100cqw - 8px) * var(--position, 0)));
+  display: none; position: absolute; top: 0; bottom: 0;
+  left: 2px; width: 2px; transform: translateX(calc((100cqw - 8px) * var(--position, 0)));
   background: var(--timeline-mark); box-shadow: 0 0 0 1px var(--dock); pointer-events: none;
 }
 .chip[aria-current='true'] .playhead { display: block; }

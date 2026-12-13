@@ -84,3 +84,4 @@ Thêm: "Lộ trình phù hợp từng học viên", bước "Trình độ hiện
 - Không nhắc chuyện mang laptop / tài khoản Facebook riêng trong video — `status: đã xác nhận` · `source: user, 2026-12-01`.
 - Lớp quảng cáo Facebook khai giảng tháng 12/2026 (hook video khai-gianh-lop-facebook; vẫn không ghi ngày cụ thể) — `status: đã xác nhận` · `source: user, 2026-12-02`.
 - Ưu đãi lớp tháng 12: đăng ký trong tháng 12/2026 được giảm 35% học phí; tên lớp "Quảng cáo Facebook thực chiến với AI" — `status: đã xác nhận` · `source: user, 2026-12-02`.
+- Học viên có thể thực hành trên chính sản phẩm hoặc dịch vụ mình đang kinh doanh — `status: đã xác nhận` · `source: user, 2026-12-12` (lời thoại tham khảo user cung cấp).

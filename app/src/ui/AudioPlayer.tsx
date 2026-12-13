@@ -30,7 +30,7 @@ export function AudioPlayer({src, label, bars = 48, compact, accent = 'accent'}:
   const frac = dur ? t / dur : 0;
 
   return (
-    <div className={`${s.root} ${s[accent]} ${compact ? s.compact : ''}`}>
+    <div data-playing={playing} className={`${s.root} ${s[accent]} ${compact ? s.compact : ''}`}>
       <audio ref={audio} src={src} preload="metadata"
         onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => { setPlaying(false); setT(0); }}
         onTimeUpdate={(e) => setT(e.currentTarget.currentTime)} onLoadedMetadata={(e) => setDur(e.currentTarget.duration)} />

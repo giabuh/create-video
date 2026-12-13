@@ -1,6 +1,7 @@
 import {createContext, useCallback, useContext, useEffect, useMemo, useState} from 'react';
 
 export type ThemeChoice = 'system' | 'light' | 'dark';
+export type Motion = 'full' | 'light' | 'off';
 export type TextSize = 'md' | 'lg' | 'xl';
 
 const SIZE_PCT: Record<TextSize, string> = {md: '100%', lg: '112.5%', xl: '125%'};
@@ -22,6 +23,8 @@ interface ThemeCtx {
   theme: ThemeChoice;
   resolved: 'light' | 'dark';
   setTheme(t: ThemeChoice): void;
+  motion: Motion;
+  setMotion(m: Motion): void;
   textSize: TextSize;
   setTextSize(s: TextSize): void;
 }
@@ -30,6 +33,7 @@ const Ctx = createContext<ThemeCtx | null>(null);
 export function ThemeProvider({children}: {children: React.ReactNode}): React.JSX.Element {
   const [theme, setThemeState] = useState<ThemeChoice>(() => load('reel.theme', ['system', 'light', 'dark'], 'system'));
   const [textSize, setSizeState] = useState<TextSize>(() => load('reel.textSize', ['md', 'lg', 'xl'], 'md'));
+  const [motion, setMotionState] = useState<Motion>(() => load('reel.motion', ['full', 'light', 'off'], 'full'));
   const [systemDark, setSystemDark] = useState(() => matchMedia(DARK_QUERY).matches);
 
   useEffect(() => {
@@ -44,9 +48,12 @@ export function ThemeProvider({children}: {children: React.ReactNode}): React.JS
   useEffect(() => { document.documentElement.dataset.theme = resolved; }, [resolved]);
   useEffect(() => { document.documentElement.style.fontSize = SIZE_PCT[textSize]; }, [textSize]);
 
+  useEffect(() => { document.documentElement.dataset.motion = motion; }, [motion]);
+
+  const setMotion = useCallback((m: Motion) => { setMotionState(m); save('reel.motion', m); }, []);
   const setTheme = useCallback((t: ThemeChoice) => { setThemeState(t); save('reel.theme', t); }, []);
   const setTextSize = useCallback((s: TextSize) => { setSizeState(s); save('reel.textSize', s); }, []);
-  const value = useMemo(() => ({theme, resolved, setTheme, textSize, setTextSize}), [theme, resolved, setTheme, textSize, setTextSize]);
+  const value = useMemo(() => ({theme, resolved, setTheme, textSize, setTextSize, motion, setMotion}), [theme, resolved, setTheme, textSize, setTextSize, motion, setMotion]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -1,11 +1,15 @@
 import {memo, useLayoutEffect, useRef, useState} from 'react';
 import {copyText} from '../../shell/clipboard.ts';
 import {BookOpen, Captions, Check, ChevronDown, Clock3, Copy, Image, ListOrdered, MessageSquarePlus} from 'lucide-react';
-import {useChatBusy, insertChatText, sendChatText} from '../../api/chat.ts';
+import {useChatBusy} from '../../api/chat.ts';
+import {useFeedback} from './Feedback.tsx';
+import {IdeaBrief, ScriptEdits, SelectableLine} from './ScriptEdits.tsx';
+import {FramePreference} from './MediaStage.tsx';
+import {DirectionArt, DirectionTools} from './DirectionTools.tsx';
 import {useScript, useScriptAction, type ScriptAction} from '../../api/script.ts';
-import {Button, Chip, ErrorState, IconButton, Popover, Tabs, Skeleton, toast} from '../../ui/index.ts';
+import {Button, Chip, ErrorState, IconButton, Popover, Skeleton, toast} from '../../ui/index.ts';
 import type {ScriptBeat, ScriptFinding} from '../../../shared/types.ts';
-import {APPROVE_MESSAGE, STATUS_TEXT, canApprove, chooseMessage, findingsFor, scriptTag} from './scriptView.ts';
+import {APPROVE_MESSAGE, STATUS_TEXT, canApprove, chooseMessage, findingsFor} from './scriptView.ts';
 import s from './ScriptPane.module.css';
 
 const BRIEF_ROWS: [key: 'audience' | 'need' | 'promise' | 'action', label: string][] = [
@@ -68,9 +72,9 @@ function ScriptOutline({beats, role, selected, onJump}: {
   );
 }
 
-/** The script of this video: brief, directions to pick from, beats to approve. Reads only; every edit goes through the chat. */
-export const ScriptPane = memo(function ScriptPane({slug, line}: {slug: string; line?: {id: string}}): React.JSX.Element {
-  const [page, setPage] = useState<{stage: string; value: string}>();
+export const ScriptPane = memo(function ScriptPane({slug, line, idea, navigate}: {slug: string; line?: {id: string}; idea:boolean; navigate(n:number):void}): React.JSX.Element {
+  const feedback=useFeedback();
+  const unsent=new Set(feedback.notes.filter(n=>!n.sent).map(n=>n.beat));
   const [reading, setReading] = useState(false);
   const [selected, setSelected] = useState('');
   const rows = useRef<HTMLOListElement>(null);
@@ -98,7 +102,6 @@ export const ScriptPane = memo(function ScriptPane({slug, line}: {slug: string; 
     if (!line) return;
     const i = q.data?.script?.beats?.findIndex(b => b.id === line.id) ?? -1;
     if (i < 0) return;
-    setPage({stage: 'lines', value: 'lines'});
     setSelected(line.id);
     const frame = requestAnimationFrame(() => rows.current?.children[i]?.scrollIntoView({block: 'center'}));
     return () => cancelAnimationFrame(frame);
@@ -116,20 +119,17 @@ export const ScriptPane = memo(function ScriptPane({slug, line}: {slug: string; 
   }
   const {script, check, titles} = p;
   const run = (v: ScriptAction, message: string) => act.mutate(v, {
-    onSuccess: () => sendChatText(message), // saved first; the message tells the agent to continue
+    onSuccess: () => {
+      navigate(v.action==='choose'?2:3);
+      void feedback.send(message);
+    },
     onError: (e) => toast({title: e.status === 409 ? 'Kịch bản vừa thay đổi' : 'Không thực hiện được', description: e.message, tone: 'error'}),
   });
   const brief = script.brief ?? {};
   const directions = script.directions ?? [];
   const beats = script.beats ?? [];
   const choosing = script.status === 'directions';
-  const pages = [
-    ...(beats.length ? [{value: 'lines', label: 'Nội dung'}] : []),
-    {value: 'info', label: choosing ? 'Chọn hướng' : 'Thông tin'},
-  ];
-  const stage = choosing ? 'info' : pages[0].value;
-  const active = page?.stage === stage && pages.some(tab => tab.value === page.value) ? page.value : stage;
-  const show = (value: string) => setPage({stage, value});
+  const active = idea ? 'info' : 'lines';
   const fwTitle = (id: string | null | undefined) => (id ? titles.frameworks[id] ?? id : '');
   const role = (key: string) => titles.roles[key] ?? key;
   const jump = (i: number) => {
@@ -150,33 +150,44 @@ export const ScriptPane = memo(function ScriptPane({slug, line}: {slug: string; 
     <p className={s.through}><b>Mạch hình</b> {script.throughline}</p>
   );
   const panel = active === 'info' && (<>
+      {script.status==='brief'&&<IdeaBrief/>}
       {directions.length > 0 && (
         <section className={s.block} aria-label="Các hướng">
-          <h3 className={s.h}>{choosing ? 'Chọn hướng để viết kịch bản' : 'Các hướng đã đề xuất'}</h3>
+          <p className={s.lead}>{choosing ? 'Cùng một chủ đề, nhiều cách mở đầu. Bạn muốn bắt đầu từ đâu?' : 'Các hướng đã đề xuất'}</p>
           <ul className={s.directions}>
             {directions.map((d, i) => {
               const chosen = script.chosen === d.id;
+              const recommended = choosing && feedback.state.recommended === d.id;
               const pending = act.isPending && act.variables?.action === 'choose' && act.variables.id === d.id;
               return (
-                <li key={d.id} className={s.direction} data-chosen={chosen || undefined}>
-                  <div className={s.strategy}><span>{number(i)}</span>{fwTitle(d.framework)}{chosen && <Check size={17} aria-hidden />}</div>
+                <li key={d.id} className={s.direction} data-chosen={chosen || undefined} data-best={recommended||undefined}>
+                  <DirectionArt framework={d.framework}/>
+                  <div className={s.strategy}>
+                    <span>{number(i)}</span>
+                    {d.framework === 'free' && typeof d.title === 'string' && d.title.trim() ? d.title : fwTitle(d.framework)}
+                    {chosen && <Check size={17} aria-hidden />}
+                  </div>
                   <h4>{d.hook}</h4>
                   <p>{d.premise}</p>
-                  <div className={s.reason}>{d.why && <><b>Vì sao chọn hướng này?</b>{d.why}</>}</div>
-                  {choosing ? (
-                    <Button disabled={busy || !p.rev || act.isPending} aria-label={`Chọn hướng ${d.id}`} loading={pending}
+                  {recommended && <p className={s.recommend}><strong>AI đề xuất</strong> {d.why}</p>}
+                  {!recommended && d.why&&<details className={s.reason}><summary>Vì sao chọn hướng này?</summary>{d.why}</details>}
+                  {choosing ? <>
+                    <ScriptEdits target="directions" item={d.id} label={'Hướng '+number(i)}/>
+                    <div className={s.pick}><Button disabled={busy || !p.rev || act.isPending} variant={recommended?'primary':'secondary'} aria-label={`Chọn hướng ${d.id}`} loading={pending}
                       onClick={() => p.rev && run({action: 'choose', id: d.id, rev: p.rev}, chooseMessage(d))}>Chọn hướng {number(i)}</Button>
-                  ) : chosen ? (
+                      <IconButton label={'Góp ý hướng '+number(i)} icon={<MessageSquarePlus size={17}/>} onClick={()=>feedback.open({label:'Hướng '+number(i),context:d.id+' · '+d.hook})}/></div>
+                  </> : chosen ? (
                     <span className={s.chosen}><Check size={17} aria-hidden />Đã chọn</span>
                   ) : (
                     <Button variant="ghost" size="sm" icon={<MessageSquarePlus size={16} aria-hidden />}
                       aria-label={`Đề nghị đổi hướng · ${number(i)}`}
-                      onClick={() => insertChatText(`Tôi muốn đổi sang hướng ${d.id} “${d.hook}”. `)}>Đề nghị đổi hướng</Button>
+                      onClick={() => feedback.open({label:'Đổi hướng',initial:`Tôi muốn đổi sang hướng ${d.id} “${d.hook}”. `})}>Đề nghị đổi hướng</Button>
                   )}
                 </li>
               );
             })}
           </ul>
+          {choosing && <DirectionTools directions={directions}/>}
         </section>
       )}
       {(Object.keys(brief).length > 0 || script.kind ? (
@@ -197,8 +208,8 @@ export const ScriptPane = memo(function ScriptPane({slug, line}: {slug: string; 
   return (
     <section className={s.pane} aria-label="Kịch bản">
       <header className={s.head}>
-        <h2>Kịch bản</h2>
-        <Chip tone={script.status === 'approved' ? 'success' : 'accent'}>{STATUS_TEXT[script.status]}</Chip>
+        <h2>{idea?(choosing?'Chọn hướng kể chuyện':'Ý tưởng'):'Kịch bản'}</h2>
+        <Chip tone={check?.approved ? 'success' : 'accent'}>{script.status==='approved'&&!check?.approved?'Cần duyệt lại':STATUS_TEXT[script.status]}</Chip>
         {check && beats.length > 0 && (
           <span className={s.duration}><Clock3 size={16} aria-hidden />
             <span>Ước tính <b>{secs(check.estimate.total)}</b></span>
@@ -206,9 +217,8 @@ export const ScriptPane = memo(function ScriptPane({slug, line}: {slug: string; 
           </span>
         )}
       </header>
-      {pages.length > 1 && (
+      {!idea&&beats.length>0 && (
         <div className={s.toolbar}>
-          <div className={s.tabs}><Tabs value={active} onChange={show} tabs={pages} aria-label="Nội dung kịch bản" /></div>
           {active === 'lines' && (
             <div className={s.tools}>
               <ScriptOutline beats={beats} role={role} selected={selected} onJump={jump} />
@@ -226,6 +236,8 @@ export const ScriptPane = memo(function ScriptPane({slug, line}: {slug: string; 
         </div>
       )}
       <div className={s.scroll} ref={scroll} hidden={active !== 'lines'}>
+        {!beats.length&&<div className={s.block}><p>{choosing?'Chọn một hướng ở bước Ý tưởng để viết kịch bản.':busy?'Trợ lý đang chuẩn bị kịch bản…':'Chưa có lời thoại.'}</p>
+          <Button onClick={()=>navigate(1)}>Xem ý tưởng</Button></div>}
         <Findings {...findingsFor(check, null)} />
         {!reading && throughline}
         {beats.length > 0 && (
@@ -236,12 +248,13 @@ export const ScriptPane = memo(function ScriptPane({slug, line}: {slug: string; 
                 <div className={s.beatHead}>
                   <span className={s.index}>{number(i)}</span>
                   <b>{role(b.role)}</b>
+                  {unsent.has(b.id)&&<span className={s.meta}>· Đã gom góp ý</span>}
                   {check?.estimate.beats[b.id] !== undefined && <span className={s.meta}>{secs(check.estimate.beats[b.id])}</span>}
                   <Button variant="ghost" size="sm" icon={<MessageSquarePlus size={16} aria-hidden />}
-                    aria-label="Góp ý câu này" onClick={() => { setSelected(b.id); insertChatText(scriptTag(b.id)); }}>Góp ý</Button>
+                    aria-label="Góp ý câu này" onClick={() => { setSelected(b.id); feedback.open({label:'Câu '+number(i),beat:b.id,context:b.text}); }}>Góp ý</Button>
                 </div>
                 <div className={s.body}>
-                  <p className={s.text}>{b.text}</p>
+                  <SelectableLine className={s.text} text={b.text} id={b.id}/>
                   {!reading && (b.onScreen || b.visual) && (
                     <dl className={s.notes}>
                       {b.onScreen && <div><dt><Captions size={17} aria-hidden />Chữ trên màn hình</dt><dd>{b.onScreen}</dd></div>}
@@ -249,6 +262,7 @@ export const ScriptPane = memo(function ScriptPane({slug, line}: {slug: string; 
                     </dl>
                   )}
                 </div>
+                {!reading&&<ScriptEdits target="beats" item={b.id} label={'Câu '+number(i)}/>}
                 <Findings {...findingsFor(check, b.id)} />
               </li>
             ))}
@@ -258,7 +272,8 @@ export const ScriptPane = memo(function ScriptPane({slug, line}: {slug: string; 
 
       {script.status === 'review' && active === 'lines' && (
         <footer className={s.foot}>
-          <span className={s.meta}>{busy ? 'Chờ trợ lý hoàn tất để duyệt.' : canApprove(p) ? 'Chọn “Góp ý” để sửa từng câu trong chat.' : 'Cần sửa lỗi trước khi duyệt.'}</span>
+          <FramePreference/>
+          {(busy||!canApprove(p))&&<span className={s.meta}>{busy?'Chờ trợ lý hoàn tất để duyệt.':'Cần sửa lỗi trước khi duyệt.'}</span>}
           <Button variant="primary" icon={<Check size={17} aria-hidden />} disabled={busy || !canApprove(p) || !p.rev} loading={act.isPending}
             onClick={() => p.rev && run({action: 'approve', rev: p.rev}, APPROVE_MESSAGE)}>Duyệt kịch bản</Button>
         </footer>

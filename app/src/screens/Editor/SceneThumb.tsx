@@ -7,14 +7,23 @@ const IMAGE = /\.(jpe?g|png|webp|gif|avif)$/i;
 const url = (src: string) => `/library/${src.split('/').map(encodeURIComponent).join('/')}`;
 
 export const Thumb = memo(function Thumb({scene, bg}: {scene: SceneSpec; bg: string | undefined}): React.JSX.Element {
-  const src = scene.media?.[0]?.src;
+  const src = scene.media?.[0]?.src ?? scene.motion
+    ?.map(layer => layer.props?.src)
+    .find((file): file is string => typeof file === 'string' && (IMAGE.test(file) || /\.(mp4|mov|webm|m4v|mkv)$/i.test(file)));
   const [broken, setBroken] = useState<string | null>(null);
   if (src && broken !== src) {
     const onError = () => setBroken(src);
-    if (IMAGE.test(src)) return <img className={s.thumb} src={url(src)} alt="" loading="lazy" decoding="async" onError={onError} />;
+    const thumb = url(`thumbs/${src.replace(/\.[^./]+$/, '')}.jpg`);
+    if (IMAGE.test(src)) return (
+      <img key={src} className={s.thumb} src={thumb} alt="" loading="lazy" decoding="async" onError={({currentTarget: img}) => {
+        // Media imported before thumbnail generation can still use the original.
+        if (img.getAttribute('src') === thumb) img.src = url(src);
+        else onError();
+      }} />
+    );
     return (
       <span className={`${s.thumb} ${s.sheet}`}>
-        <img src={url(`thumbs/${src.replace(/\.[^./]+$/, '')}.jpg`)} alt="" loading="lazy" decoding="async" onError={onError}
+        <img src={thumb} alt="" loading="lazy" decoding="async" onError={onError}
           onLoad={({currentTarget: img}) => {
             // Ingest writes a 3×2 contact sheet. Crop to one tile at its original aspect ratio.
             img.style.setProperty('--tile-ratio', String((img.naturalWidth / 3) / (img.naturalHeight / 2)));
@@ -22,6 +31,5 @@ export const Thumb = memo(function Thumb({scene, bg}: {scene: SceneSpec; bg: str
       </span>
     );
   }
-  const component = scene.motion?.[0]?.component;
-  return <div title={component} className={`${s.thumb} ${s.swatch}`} style={{background: bg}}>{component ? <span>{component.split('/').pop()}</span> : <Film size={18} aria-hidden />}</div>;
+  return <span className={`${s.thumb} ${s.swatch}`} style={{background: bg}}><Film size={18} aria-hidden /></span>;
 });

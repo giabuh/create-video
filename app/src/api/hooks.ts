@@ -9,6 +9,7 @@ import {dropJob} from './events.ts';
 import {toastSaveError} from './saveError.ts';
 
 export const qk = {
+  previewEntry: ['previewEntry'],
   projects: ['projects'], project: (slug: string) => ['project', slug] as const, library: ['library'], samples: ['samples'], music: ['music'], sfx: ['sfx'], voices: ['voices'],
   tries: ['tries'], drive: (slug: string) => ['drive', slug] as const, config: ['config'], brands: ['brands'], templates: ['templates'], jobs: ['jobs'],
   workflow: (slug: string) => ['workflow', slug] as const,
@@ -69,17 +70,30 @@ export function useSaveLibraryEntry(): UseMutationResult<{mtime: number}, HttpEr
     },
   });
 }
-export function useDeleteLibraryEntry(): UseMutationResult<void, HttpError, string> {
+export function useMediaHistory(name: string | null) {
+  const query = useQuery({
+    queryKey: ['history-references', name], enabled: !!name, retry: false, gcTime: 0,
+    queryFn: ({signal}) => api<string[]>('/history/references/' + enc(name!), {signal}),
+  });
+  const slugs = query.data ?? [];
+  return {
+    loading: query.isFetching,
+    query: slugs.length ? '?history=' + enc(slugs.join(',')) : '',
+    warning: query.error ? ' Chưa kiểm tra được lịch sử. Tệp dùng trong mốc đã lưu sẽ được giữ lại.'
+      : slugs.length ? ' Mốc khôi phục của ' + slugs.join(', ') + ' dùng tệp này. Khi khôi phục, bạn sẽ phải bổ sung lại tệp.' : '',
+  };
+}
+export function useDeleteLibraryEntry(history = ''): UseMutationResult<void, HttpError, string> {
   const qc = useQueryClient();
-  return useMutation({mutationFn: (name) => api(`/library/${enc(name)}`, {method: 'DELETE'}), onSuccess: () => invalidate(qc, qk.library),
+  return useMutation({mutationFn: (name) => api(`/library/${enc(name)}` + history, {method: 'DELETE'}), onSuccess: () => invalidate(qc, qk.library),
     onError: (e) => toastSaveError(e, 'Không xoá được', {conflict: false})});
 }
 
 export const useSamples = () => useGet<SamplesResponse>(qk.samples, '/samples');
 export const useMusic = () => useGet<MusicFile[]>(qk.music, '/music');
 export const useSfx = () => useGet<MusicFile[]>(qk.sfx, '/sfx');
-export const useDeleteSfx = () => useByIdMutation(qk.sfx, (name) => `/sfx/${enc(name)}`, 'DELETE');
-export const useDeleteMusic = () => useByIdMutation(qk.music, (name) => `/music/${enc(name)}`, 'DELETE');
+export const useDeleteSfx = (history = '') => useByIdMutation(qk.sfx, (name) => `/sfx/${enc(name)}` + history, 'DELETE');
+export const useDeleteMusic = (history = '') => useByIdMutation(qk.music, (name) => `/music/${enc(name)}` + history, 'DELETE');
 export const useVoices = () => useGet<VoiceInfo[]>(qk.voices, '/voices');
 export const useTries = () => useGet<Tries | null>(qk.tries, '/voices/tries');
 export function useStartTry(): UseMutationResult<Job, HttpError, {voice: string; text: string; variants: Json[]}> {

@@ -1,5 +1,5 @@
 .page { width: 100%; max-width: 124rem; margin-inline: auto; padding: clamp(12px, 1.5vw, 24px); }
-.page > header { margin-bottom: var(--sp-3); }
+.page > header { margin-bottom: var(--sp-5); }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: var(--sp-4); }
 
 .card { background: var(--dock); border: 1px solid var(--edge); border-radius: var(--r-lg); padding: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-3); }
@@ -18,7 +18,7 @@
   display: grid; place-items: center;
   min-height: calc(var(--preview-height) + 2 * var(--sp-2)); padding: var(--sp-2);
   border-radius: var(--r-lg) var(--r-lg) 0 0;
-  background: var(--bg-sunken);
+  background: #191a1b;
 }
 .frame {
   position: relative; width: min(100%, calc(var(--preview-height) * var(--ar))); aspect-ratio: var(--ar);
@@ -26,7 +26,7 @@
   box-shadow: var(--shadow-pop);
 }
 .frame video { width: 100%; height: 100%; object-fit: contain; display: block; }
-.shimmer { position: absolute; inset: 0; background: linear-gradient(100deg, var(--panel-2) 30%, var(--panel-3) 50%, var(--panel-2) 70%); background-size: 200% 100%; animation: sh 1.4s linear infinite; }
+.shimmer { position: absolute; inset: 0; background: linear-gradient(100deg, var(--panel-2) 30%, var(--panel-3) 50%, var(--panel-2) 70%); background-size: 200% 100%; animation: sh 1.4s linear var(--motion-repeat, infinite); }
 @keyframes sh { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .shimmer { animation: none; } }
 .missing { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: var(--sp-1); padding: var(--sp-3); color: var(--muted); font-size: var(--fs-sm); }
@@ -55,16 +55,16 @@
 .page > header h1 { font-size: var(--fs-xl); }
 .empty { min-height: 64svh; display: grid; place-items: center; }
 .single {
-  display: grid; gap: var(--sp-3) var(--sp-5); padding: var(--sp-4); background: var(--dock);
-  border: 1px solid var(--edge); border-radius: var(--r-lg);
+  display: grid; gap: var(--sp-3) var(--sp-5); padding: 0;
   grid-template-columns: minmax(0, 1fr) clamp(20rem, 26%, 26rem);
   grid-template-areas: "viewer head" "viewer info" "viewer library";
   grid-template-rows: auto auto minmax(0, 1fr);
 }
 .single .version { display: contents; }
+.single .head { border-bottom: 1px solid var(--edge); padding-bottom: var(--sp-3); }
 .single .meta { background: transparent; padding: 0; border: 0; gap: var(--sp-2); }
 .single .name { font-size: var(--fs-xl); }
-.single .stage { --preview-height: max(21rem, calc(100dvh - 17rem)); }
+.single .stage { --preview-height: max(21rem, calc(100dvh - 15rem)); }
 .viewer { display: flex; flex-direction: column; align-self: start; width: 100%; overflow: hidden; }
 .viewer:fullscreen { height: 100%; border: 0; border-radius: 0; }
 .viewer:fullscreen .stage { flex: 1; min-height: 0; container-type: size; background: var(--desk); }
@@ -77,7 +77,7 @@
 .library h2 { font-size: var(--fs-md); margin: 0 auto 0 0; }
 .library:not([hidden]) { animation: switchVersion var(--dur) var(--ease); }
 .grid .viewer { animation: switchVersion var(--dur) var(--ease); }
-.list { flex: 1 0 8rem; height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 3px; }
+.list { flex: 1 0 8rem; height: 0; scroll-behavior: smooth; overflow-y: auto; overscroll-behavior: contain; padding: 3px; }
 .list button {
   display: flex; width: 100%; align-items: center; gap: var(--sp-3); font: inherit; font-size: var(--fs-sm);
   text-align: left; color: var(--text-2); background: transparent; border: none; border-radius: var(--r-sm);
@@ -85,7 +85,7 @@
 }
 .list button > span { flex: 1; min-width: 0; }
 .list button:hover { background: var(--panel-2); }
-.list button[aria-current] { background: var(--accent-soft); color: var(--accent-text); }
+.list button[aria-current] { background: var(--accent-soft); color: var(--accent-text); box-shadow: inset 3px 0 var(--accent); }
 .list small { display: block; font-size: var(--fs-xs); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list button[aria-current] small { color: inherit; }
 .approved { color: var(--success-text); }

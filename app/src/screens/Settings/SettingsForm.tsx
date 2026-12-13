@@ -2,12 +2,12 @@ import {useState} from 'react';
 import {useQueryClient} from '@tanstack/react-query';
 import type {Config} from '../../../shared/types.ts';
 import {qk, useBrands, useConfig, useSaveConfig, useTemplates, useVoices} from '../../api/hooks.ts';
-import {Button, ColorField, ErrorState, fmtNum, Segmented, Select, Skeleton, Slider, Tooltip, toast, useTheme} from '../../ui/index.ts';
-import type {TextSize, ThemeChoice} from '../../ui/index.ts';
+import {Button, ColorField, ErrorState, fmtNum, Select, Skeleton, Slider, Tooltip, toast} from '../../ui/index.ts';
+import {ThemeControls} from '../../shell/ThemeControls.tsx';
 import s from './Settings.module.css';
 
 const pct = (f: number) => Math.round(f * 100);
-export type SettingsGroup = 'brand' | 'defaults' | 'av' | 'appearance';
+export type SettingsGroup = 'brand' | 'defaults' | 'av' | 'appearance' | 'history';
 type Draft = {
   defaults?: Partial<Config['defaults']>;
   captions?: Partial<Config['captions']>;
@@ -31,14 +31,12 @@ export function SettingsForm({group}: {group: SettingsGroup}): React.JSX.Element
   const brands = useBrands();
   const save = useSaveConfig();
   const qc = useQueryClient();
-  const {theme, setTheme, textSize, setTextSize} = useTheme();
   const [draft, setDraft] = useState<Draft>({});
-  if (group === 'brand') return null;
+  if (group === 'brand' || group === 'history') return null;
   if (group === 'appearance') return (
     <section className={s.card} aria-label="Giao diện">
       <h2>Giao diện</h2>
-      <div><span className={s.label}>Chủ đề</span><Segmented<ThemeChoice> aria-label="Chủ đề" value={theme} onChange={setTheme} options={[{value: 'system', label: 'Theo hệ thống'}, {value: 'light', label: 'Sáng'}, {value: 'dark', label: 'Tối'}]} /></div>
-      <div><span className={s.label}>Cỡ chữ giao diện</span><Segmented<TextSize> aria-label="Cỡ chữ giao diện" value={textSize} onChange={setTextSize} options={[{value: 'md', label: 'Vừa'}, {value: 'lg', label: 'Lớn'}, {value: 'xl', label: 'Rất lớn'}]} /></div>
+      <ThemeControls />
       <span className={s.muted}>Áp dụng ngay, chỉ lưu trên trình duyệt này.</span>
     </section>
   );

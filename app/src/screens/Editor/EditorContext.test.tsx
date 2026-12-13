@@ -25,16 +25,28 @@ const root = createRoot(host);
 const show = (d: ProjectDetail) => act(() => root.render(<EditorProvider slug="p" detail={d}><Probe /></EditorProvider>));
 const caption = () => ctx.storyboard.scenes[0].caption;
 
-beforeEach(() => { act(() => root.render(null)); h.busy = null; h.toast.mockClear(); });
+beforeEach(() => { act(() => root.render(null)); sessionStorage.clear(); h.busy = null; h.toast.mockClear(); });
 
 describe('EditorProvider', () => {
-  it('blocks edits from any caller while the AI is busy', () => {
+  it('adopts a new preview from CLI Prepare without a storyboard edit or app job', () => {
+    show({...detail('A', 1), stale: ['s1']});
+    const prepared = detail('A', 1);
+    show(prepared);
+    expect(ctx.renderProps).toBe(prepared.renderProps);
+    expect(ctx.stale).toEqual([]);
+    expect(h.toast).not.toHaveBeenCalled();
+  });
+
+  it('keeps unsaved independent edits during a running turn and reload', () => {
     show(detail('A', 1));
     h.busy = 'chat1';
     show(detail('A', 1));
     act(() => ctx.update((s) => ({...s, scenes: [{...s.scenes[0], caption: 'X'}]})));
-    expect(caption()).toBe('A');
-    expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({title: 'AI đang sửa…'}));
+    expect(caption()).toBe('X');
+    act(() => root.render(null));
+    show(detail('AI', 2));
+    expect(caption()).toBe('X');
+    expect(h.toast).not.toHaveBeenCalled();
   });
 
   it('toast Hoàn tác reverts the AI change only while it is still the latest', () => {

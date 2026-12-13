@@ -33,6 +33,9 @@ def revision(proj: Path) -> str:
         if path.is_file():
             digest.update(str(path.relative_to(root)).encode())
             digest.update(hashlib.sha256(path.read_bytes()).digest())
+    state = read(proj, "workspace.json")
+    if state.get("style") or state.get("picks"):
+        digest.update(script.revision([state.get("style", ""), state.get("picks", {})]).encode())
     return digest.hexdigest()
 
 
@@ -88,7 +91,7 @@ def show(proj):
               for t, hint in zip(TITLES, HINTS)]
     direction, writing, media, edit, review, export = stages
     s = read(proj, "script.json")
-    legacy = not s and script.gate(proj) is None
+    legacy = not s and not (proj / "script.json").exists() and any((proj / "audio").glob("*.wav"))
     approved = script.is_approved(s) or legacy
     status = s.get("status", "brief")
     current = 1 if status in ("brief", "directions") else 2
@@ -185,4 +188,13 @@ def show(proj):
             current = k
             stage.update(status="Đang thực hiện" if row["state"] == "doing" else "Cần xử lý",
                          summary=f"{row['by'].capitalize()} · {row['title']}")
-    return {"current": current, "stages": stages, "revision": rev, "canProduce": approved}
+    reason = script.workspace_gate(proj, s) if approved else None
+    if reason:
+        current = 3
+        media.update(status="Chờ bạn quyết định", summary=reason, completed=False)
+        for stage in (edit, review, export):
+            stage.update(completed=False, status="Đang chờ")
+    elif not approved and scenes:
+        for stage in (media, edit, review, export):
+            stage.update(completed=False, status="Cần duyệt lại kịch bản")
+    return {"current": current, "stages": stages, "revision": rev, "canProduce": approved and not reason}

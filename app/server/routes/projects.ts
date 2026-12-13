@@ -1,5 +1,6 @@
 import {mkdir, readdir, stat, writeFile} from 'node:fs/promises';
 import {Hono} from 'hono';
+import {recordEdit} from '../chat/checkpoint.ts';
 import {driveName, driveSizes} from '../drive.ts';
 import {runDeleteProject} from '../deleteProject.ts';
 import {approveCommit} from '../git.ts';
@@ -65,7 +66,7 @@ const optStr = (v: unknown, what: string): string | undefined => {
   return v;
 };
 
-export function projectRoutes({jobs, worker}: Deps): Hono {
+export function projectRoutes({jobs, worker, chat}: Deps): Hono {
   const app = new Hono();
   app.get('/projects', async c => {
     const config = await readConfig();
@@ -143,7 +144,16 @@ export function projectRoutes({jobs, worker}: Deps): Hono {
       if (fresh.length) throw new HttpError(400, `Storyboard có lỗi, chưa lưu:\n- ${fresh.join('\n- ')}`, {...v, errors: fresh});
       warnings = [...v.errors, ...warnings];
     }
-    return c.json({mtime: await writeJsonAtomic(safeJoin('projects', slug, 'storyboard.json'), b.storyboard, baseMtime), warnings});
+    const mtime = await withSlugLock(slug, async () => {
+      await needProject(slug);
+      await needEditable(slug);
+      if(chat.projectBusy(slug)) throw new HttpError(423,'Đợi trợ lý hoàn tất để lưu thay đổi.');
+      const mtime=await recordEdit(slug, {label: 'Sửa phân cảnh', group: 'storyboard'},
+        () => writeJsonAtomic(safeJoin('projects', slug, 'storyboard.json'), b.storyboard, baseMtime));
+      if (typeof b.chatId === 'string') await chat.edited(slug,b.chatId);
+      return mtime;
+    });
+    return c.json({mtime, warnings});
   });
 
   // the file on disk (used after an external/AI change)
@@ -206,7 +216,7 @@ export function projectRoutes({jobs, worker}: Deps): Hono {
     const b = await bodyOf(c);
     const version = versionParam(b.version);
     const name = nameOf(slug, version, b.name);
-    const res = await withSlugLock(slug, async () => {
+    const res = await withSlugLock(slug, () => recordEdit(slug, {label: `Duyệt ${version}`, approved: true}, async () => {
       await needVersion(slug, version);
       const prev = (await readMeta(slug)).data;
       needNotPublished(prev, version);
@@ -218,7 +228,7 @@ export function projectRoutes({jobs, worker}: Deps): Hono {
         await writeMeta(slug, {...now, approved: prev.approved});
         throw e;
       }
-    });
+    }));
     return c.json({...res, job: enqueuePublish(slug, version, name)});
   });
 

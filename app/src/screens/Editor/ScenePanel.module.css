@@ -26,3 +26,11 @@
     padding: var(--sp-1) var(--sp-1) var(--sp-3) clamp(12px, 1.6cqi, 28px);
   }
 }
+.panel { animation: slide-in-right var(--dur-slow) var(--ease); }
+.panel small { color: var(--muted); line-height: 1.55; }
+.field textarea:read-only { background: var(--panel-2); border-color: transparent; }
+.properties { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.properties label { font-size: var(--fs-xs); }
+.panel h3 { margin: 0; font-size: var(--fs-md); overflow-wrap: anywhere; }
+.panel .tip { margin: 0; font-size: var(--fs-sm); color: var(--muted); }
+.overlay { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--edge); border-radius: var(--r-sm); padding: 8px; }

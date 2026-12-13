@@ -26,7 +26,7 @@ export function Button({variant = 'secondary', size = 'md', loading, loadingText
         {children}
       </span>
       <span className={s.layer} style={loading ? undefined : {visibility: 'hidden'}} aria-hidden={!loading}>
-        <Spinner size={16} />
+        {loading ? <Spinner size={16} /> : <span style={{width: 16}} />}
         {loadingText ?? children}
       </span>
     </button>

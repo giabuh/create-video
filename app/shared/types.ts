@@ -31,7 +31,7 @@ export type CtaSpec = {title?: string; logoSize?: number; phone?: string; fanpag
 export type Storyboard = {
   schemaVersion?: number;   // missing = 1 (tools/reel/validate.py migrate)
   template?: string; brand?: string; voice?: string; tts?: Json;
-  music?: {file: string; volume?: number} | null; targetSeconds?: number;
+  music?: {file: string; volume?: number; duckTo?:number} | null; targetSeconds?: number;
   captions?: Json; video?: Json; scenes: SceneSpec[]; cta?: CtaSpec | null;
   motion?: MotionSpec[];   // video-wide motion track
   musicDrop?: {start: Json; end: Json; to?: number}[];   // music level drops, anchored like the motion track
@@ -84,7 +84,7 @@ export type VoiceInfo = {name: string; ref: string; refs: string[]; isDefault: b
 export type BrandFile = {name: string; logo: string | null; colors: {primary: string; accent: string; text: string; background: string; accent2?: string; surface?: string}; cta?: {title?: string; logoSize?: number; phone?: string; fanpage?: string; address?: string}; captions?: Json};
 export type BrandSummary = {id: string; brand: BrandFile; isDefault: boolean; mtime: number}; // mtime of brands/<id>/brand.json, used as baseMtime
 export type Config = Json & {
-  defaults: {voice: string; template: string; brand: string};
+  defaults: {voice: string; template: string; brand: string; chatAccess?: AccessMode};
   tts: Json & {speed: number; pauseAfter: number}; voices: Record<string, Json & {ref: string}>;
   video: {fps: number; width: number; height: number};
   music: {volume: number; duckTo: number; fadeOut: number};
@@ -115,10 +115,24 @@ export type SyncStatus = {
   folders: {name: SyncFolder; localOnly: number; driveOnly: number; differ: number; same: number}[];
 };
 export type WorkerStatus = {state: 'starting' | 'idle' | 'loading' | 'ready' | 'error'; device: 'cuda' | 'cpu' | null; error: string | null};
+export type QuotaWindow = {used: number | null; resetsAt: number | null};
+export type ChatQuota = {fiveHour: QuotaWindow | null; week: QuotaWindow | null; fetchedAt: number; stale?: boolean};
 export type LimitInfo = {status: string; resetsAt: number | null; utilization: number | null; type: string | null}; // resetsAt = epoch seconds
 export type AccessMode = 'read' | 'workspace' | 'full';
 export type ChatQuestion = {id: string; text: string; options?: string[]; multiple?: boolean};
 export type ChatAnswer = {allow?: boolean; answers?: Record<string, string[]>};
+export type AgentActivity = {
+  state: 'starting' | 'running' | 'done' | 'error' | 'stopped' | 'unknown';
+  role?: string;
+  model?: string;
+  action?: string;
+};
+export type AgentLog = {
+  role?: string;
+  model?: string;
+  actions: {name:string; label?:string; at?:string; state:'sent'|'done'|'error'}[];
+  outcome?: 'done'|'stopped'|'error';
+};
 export type ChatEvent =
   | {kind: 'request'; id: string; title: string; detail?: string; questions?: ChatQuestion[]}
   | {kind: 'resolved'; id: string; answer: ChatAnswer}
@@ -127,10 +141,10 @@ export type ChatEvent =
   | {kind: 'output'; id: string; text: string}
   | {kind: 'checkpoint'; id: string; files: string[]}
   | {kind: 'notice'; text: string}
-  | {kind: 'user'; text: string; account: string; at: number; images?: string[]; followup?: boolean} // images: stored names (chat images route)
+  | {kind: 'user'; text: string; account: string; at: number; images?: string[]; followup?: boolean; requestId?:string} // images: stored names (chat images route)
   | {kind: 'delta'; text: string}
   | {kind: 'text'; text: string}
-  | {kind: 'tool'; name: string; summary: string; id?: string; detail?: string; status?: 'running' | 'done' | 'error'; output?: string; durationMs?: number}
+  | {kind: 'tool'; agent?: AgentActivity; name: string; summary: string; id?: string; detail?: string; status?: 'running' | 'done' | 'error'; output?: string; durationMs?: number}
   | {kind: 'done'; costUsd: number | null; durationMs: number | null}
   | {kind: 'error'; message: string; limit?: {account: string; resetsAt: number | null}};
 export type Engine = 'claude' | 'codex';
@@ -138,7 +152,7 @@ export type ChatAccount = {name: string; engine: Engine; limit: LimitInfo | null
 /** Models a chat may pick per engine, each with the efforts it supports. No model/effort on a turn = the CLI's own default. */
 export type ChatModelOption = {value: string; efforts: string[]};
 export type ChatModels = Record<Engine, ChatModelOption[]>;
-export type ChatMessage = {text:string; images:string[]; account:string; model?:string; effort?:string; access?:AccessMode; slug:string|null; screen:string};
+export type ChatMessage = {text:string; images:string[]; account:string; model?:string; effort?:string; access?:AccessMode; slug:string|null; screen:string; requestId?:string};
 export type QueuedMessage = ChatMessage & {id:string};
 export type ChatRun = {access:AccessMode; account:string; id:string; slug:string|null; since:number; interactive:boolean};
 export type ChatMeta = {access?:AccessMode; pinned?:boolean; archived?:boolean; queue?:QueuedMessage[]; parent?:string;id: string; title: string; engine: Engine; account: string; model?: string; effort?: string; slug: string | null; started: boolean; threadId: string | null; createdAt: number; updatedAt: number};
@@ -147,7 +161,7 @@ export type ServerEvent =
   | {type: 'changed'; path: string}             // posix path relative to repo root, e.g. "projects/_smoke/storyboard.json"
   | {type: 'job'; job: Job}
   | {type: 'worker'; status: WorkerStatus}
-  | {type: 'chat'; chatId: string; event: ChatEvent}
+  | {type: 'chat'; chatId: string; event: ChatEvent; index?: number}
   | {type: 'chatBusy'; chatId: string | null; runs?:ChatRun[]; live?:Record<string,NonNullable<ChatDetail["live"]>>}
   | {type:'chatChanged'; chatId:string};
 export type ApiError = {error: string; details?: unknown};
@@ -157,7 +171,7 @@ export type SamplesResponse = {items: SampleItem[]; missing?: true};
 
 /** projects/<slug>/script.json (contract: docs/superpowers/specs/2026-12-11-script-gate-and-playbooks-design.md). */
 export type ScriptStatus = 'brief' | 'directions' | 'writing' | 'review' | 'approved';
-export type ScriptDirection = {id: string; framework: string; hook: string; premise: string; why?: string};
+export type ScriptDirection = {id: string; framework: string; title?: string; hook: string; premise: string; why?: string};
 export type ScriptBeat = {id: string; role: string; section?: string | null; text: string; onScreen?: string; visual?: string};
 export type ScriptFile = {
   version: 1; status: ScriptStatus; kind?: 'ad' | 'intro' | 'knowledge'; form?: 'short' | 'long'; derivedFrom?: string | null;

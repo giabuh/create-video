@@ -20,6 +20,16 @@ async function setup() {
 }
 
 describe('watcher', () => {
+  it('signals a finished preview build even after Vite recreates assets', async () => {
+    const {dir, paths} = await setup();
+    const assets = path.join(dir, 'app/dist/assets');
+    for (const version of ['first', 'second']) {
+      await rm(assets, {recursive: true, force: true});
+      await mkdir(assets, {recursive: true});
+      await writeFile(path.join(assets, 'preview.json'), version);
+      await expect.poll(() => paths.splice(0).includes('app/dist/assets/preview.json'), {timeout: 2500}).toBe(true);
+    }
+  });
   it('emits for studio, project and config files', async () => {
     const {dir, paths} = await setup();
     await writeFile(path.join(dir, 'studio/src/motion/X.tsx'), 'x');

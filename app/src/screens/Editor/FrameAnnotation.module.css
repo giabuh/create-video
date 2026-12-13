@@ -1,0 +1,15 @@
+.canvas {
+  display: block; margin: 12px auto; max-width: 100%; max-height: 48dvh;
+  width: auto; height: auto; touch-action: none; cursor: crosshair; border-radius: var(--r-sm);
+}
+.tools, .range { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.range { font-size: var(--fs-sm); }
+.range input {
+  color: var(--text); background: var(--bg-sunken); border: 1px solid var(--line-strong);
+  font: inherit; border-radius: var(--r-sm); padding: 8px; width: 9rem;
+}
+.range input[aria-invalid=true] { border-color: var(--danger); }
+@media (max-width: 440px) {
+  .tools button { padding-inline: 7px; }
+  .tools button[role=radio] svg { display: none; }
+}

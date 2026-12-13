@@ -1,6 +1,6 @@
 import {useMemo, useState} from 'react';
 import {Link, useNavigate} from 'react-router';
-import {Film, FolderPlus, MoreVertical, Plus} from 'lucide-react';
+import {Clapperboard, Film, FolderPlus, MoreVertical, Plus} from 'lucide-react';
 import type {ProjectStatus, ProjectSummary} from '../../../shared/types.ts';
 import {slugify} from '../../../shared/slugify.ts';
 import {useJobs} from '../../api/events.ts';
@@ -35,11 +35,15 @@ function Card({p}: {p: ProjectSummary}): React.JSX.Element {
   const job = useJobs().find((j) => j.kind === 'delete-project' && j.project === p.slug && (j.state === 'running' || j.state === 'queued'));
   const inner = (
     <>
-      <div className={s.thumb}><VideoThumb aspect={`${p.size.width} / ${p.size.height}`} src={p.latest ? `/${p.latest.file}` : null} label={p.firstCaption || 'Chưa render'} /></div>
+      <div className={s.thumb}>
+        {p.latest ? <VideoThumb aspect="16 / 9" contain src={`/${p.latest.file}`} label={p.firstCaption || 'Video'} />
+          : <div className={s.poster}><Clapperboard size={30} aria-hidden /><span>{p.firstCaption || 'Video mới'}</span></div>}
+        <span className={s.format}>{p.size.width > p.size.height ? 'Ngang' : 'Dọc'}</span>
+      </div>
       <div className={s.meta}>
-        <div className={s.row}><span className={s.name} title={p.slug}>{p.slug}</span>{statusChip(p)}</div>
+        <span className={s.name} title={p.slug}>{p.slug}</span>
         <div className={s.sub}>{meta}</div>
-        <div className={s.sub}>Sửa {fmtRelTime(p.mtime)}</div>
+        <div className={s.row}>{statusChip(p)}<span className={s.sub}>Sửa {fmtRelTime(p.mtime)}</span></div>
       </div>
     </>
   );
@@ -64,7 +68,7 @@ function Card({p}: {p: ProjectSummary}): React.JSX.Element {
       )}
       {!deleting && (
         <div className={s.menuBtn}>
-          <DropdownMenu align="end" trigger={<IconButton label={`Tuỳ chọn ${p.slug}`} icon={<MoreVertical size={18} aria-hidden />} />}
+          <DropdownMenu align="end" trigger={<IconButton size="sm" label={`Tuỳ chọn ${p.slug}`} icon={<MoreVertical size={18} aria-hidden />} />}
             items={[{label: 'Xoá dự án', danger: true, onSelect: () => setAskDelete(true)}]} />
         </div>
       )}
@@ -73,11 +77,11 @@ function Card({p}: {p: ProjectSummary}): React.JSX.Element {
   );
 }
 
-function NewDialog({open, onOpenChange}: {open: boolean; onOpenChange(o: boolean): void}): React.JSX.Element {
+export function NewDialog({open, onOpenChange, idea = ''}: {open: boolean; onOpenChange(o: boolean): void; idea?: string}): React.JSX.Element {
   const nav = useNavigate();
   const templates = useTemplates(), brands = useBrands(), voices = useVoices();
   const create = useCreateProject();
-  const [name, setName] = useState('');
+  const [name, setName] = useState(() => idea.replace(/\s+/g, ' ').trim().slice(0, 54));
   const [tpl, setTpl] = useState<string | null>(null);
   const [brand, setBrand] = useState<string | null>(null);
   const [voice, setVoice] = useState<string | null>(null);
@@ -87,25 +91,36 @@ function NewDialog({open, onOpenChange}: {open: boolean; onOpenChange(o: boolean
   const tplV = tpl ?? templates.data?.[0] ?? null;
   const brandV = brand ?? brands.data?.find((b) => b.isDefault)?.id ?? brands.data?.[0]?.id ?? null;
   const voiceV = voice ?? voices.data?.find((v) => v.isDefault)?.name ?? voices.data?.[0]?.name ?? null;
-  const valid = name.trim() !== '';
+  const longName = slugify(name).length > 64;
+  const valid = /[\p{L}\p{N}]/u.test(name) && !longName;
   const submit = () => {
     if (!valid || create.isPending) return;
     setErr(undefined);
     create.mutate({name: name.trim(), template: tplV ?? undefined, brand: brandV ?? undefined, voice: voiceV ?? undefined, ...(tplV === 'explainer' ? {format} : {})}, {
-      onSuccess: (p) => nav(`/p/${encodeURIComponent(p.slug)}`),
+      onSuccess: (p) => {
+        if (idea) {
+          try {
+            sessionStorage.setItem('studio-idea-' + p.slug, idea);
+            sessionStorage.removeItem('studio-home-idea');
+          } catch {
+            toast({tone: 'error', title: 'Trình duyệt không cho lưu ý tưởng', description: 'Đã tạo dự án. Hãy nhập lại ý tưởng trong trình biên tập.'});
+          }
+        }
+        void nav(`/p/${encodeURIComponent(p.slug)}`);
+      },
       onError: (e) => setErr(e.status === 409 ? 'Đã có dự án tên này' : e.message),
     });
   };
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title="Dự án mới" description="Chọn mẫu, brand và giọng — rồi bàn kịch bản với Claude hoặc Codex trong trình sửa."
+    <Dialog open={open} onOpenChange={v => { if (!create.isPending) onOpenChange(v); }} title="Dự án mới" description={idea ? 'Ý tưởng sẽ được chuyển sang bước đầu tiên để bạn xem lại.' : 'Chọn mẫu, thương hiệu và giọng đọc cho video.'}
       footer={<><Button variant="ghost" onClick={() => onOpenChange(false)}>Huỷ</Button><Button variant="primary" loading={create.isPending} loadingText="Đang tạo…" disabled={!valid} onClick={submit}>Tạo dự án</Button></>}>
       <form className={s.form} onSubmit={(e) => { e.preventDefault(); submit(); }}>
-        <Field label="Tên dự án" error={err} hint={name.trim() ? `Thư mục: projects/${slugify(name)}` : undefined}>
+        <Field label="Tên dự án" error={longName ? 'Tên thư mục tối đa 64 ký tự' : err} hint={name.trim() ? `Thư mục: projects/${slugify(name)}` : undefined}>
           <Input value={name} autoFocus onChange={(e) => { setName(e.target.value); setErr(undefined); }} placeholder="vd. Khai giảng lớp mới" />
         </Field>
         <Field label="Mẫu"><Select value={tplV} onChange={setTpl} options={(templates.data ?? []).map((t) => ({value: t, label: t}))} placeholder="Chọn mẫu" /></Field>
         {tplV === 'explainer' && <Field label="Khổ"><Segmented aria-label="Khổ video" value={format} onChange={(v) => setFormat(v === 'ngang' ? 'ngang' : 'doc')} options={[{value: 'doc' as const, label: 'Dọc 9:16'}, {value: 'ngang' as const, label: 'Ngang 16:9'}]} /></Field>}
-        <Field label="Brand"><Select value={brandV} onChange={setBrand} options={(brands.data ?? []).map((b) => ({value: b.id, label: b.brand.name || b.id}))} placeholder="Chọn brand" /></Field>
+        <Field label="Thương hiệu"><Select value={brandV} onChange={setBrand} options={(brands.data ?? []).map((b) => ({value: b.id, label: b.brand.name || b.id}))} placeholder="Chọn thương hiệu" /></Field>
         <Field label="Giọng"><Select value={voiceV} onChange={setVoice} options={(voices.data ?? []).map((v) => ({value: v.name, label: cap(v.name)}))} placeholder="Chọn giọng" /></Field>
         <button type="submit" hidden />
       </form>
@@ -129,8 +144,8 @@ export function ProjectsScreen(): React.JSX.Element {
 
   let body: React.JSX.Element;
   if (error) body = <ErrorState error={error} onRetry={() => void refetch()} />;
-  else if (isPending) body = <div className={s.grid}>{[0, 1, 2, 3].map((i) => <Skeleton key={i} height={420} radius={14} />)}</div>;
-  else if (data.length === 0) body = <EmptyState icon={<FolderPlus size={28} />} title="Chưa có dự án nào" description="Tạo dự án đầu tiên: chọn mẫu, brand và giọng." action={newBtn} />;
+  else if (isPending) body = <div className={s.grid}>{[0, 1, 2, 3].map((i) => <Skeleton key={i} height={290} radius={14} />)}</div>;
+  else if (data.length === 0) body = <EmptyState icon={<FolderPlus size={28} />} title="Chưa có dự án nào" description="Chọn mẫu, thương hiệu và giọng đọc để bắt đầu." action={newBtn} />;
   else body = (
     <>
       <div className={s.tools}>
@@ -141,7 +156,7 @@ export function ProjectsScreen(): React.JSX.Element {
       <div className={s.grid}>
         {shown.map((p) => <Card key={p.slug} p={p} />)}
         <button type="button" className={s.new} onClick={openNew}>
-          <Plus size={28} aria-hidden /><b>Tạo dự án mới</b><span>Chọn mẫu, brand và giọng — rồi bàn kịch bản với Claude hoặc Codex</span>
+          <Plus size={28} aria-hidden /><b>Tạo dự án mới</b><span>Bắt đầu từ ý tưởng mới</span>
         </button>
       </div>
       {shown.length === 0 && <p className={s.sub}>Không có dự án khớp bộ lọc.</p>}
@@ -150,7 +165,7 @@ export function ProjectsScreen(): React.JSX.Element {
 
   return (
     <>
-      <PageHeader title="Dự án" subtitle="Mở lại video đang làm hoặc tạo dự án mới."
+      <PageHeader title="Dự án" subtitle="Tìm video đang làm và xem các phiên bản đã xuất."
         actions={<><Input className={s.search} type="search" aria-label="Tìm dự án" placeholder="Tìm dự án…" value={q} onChange={(e) => setQ(e.target.value)} />{newBtn}</>} />
       {body}
       <NewDialog key={gen} open={open} onOpenChange={setOpen} />

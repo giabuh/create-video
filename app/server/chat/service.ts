@@ -12,6 +12,7 @@ import {chatModels, listAccounts} from './accounts.ts';
 import {imageExists, imagePath, localImageDir} from './images.ts';
 import {repoRoot} from '../paths.ts';
 import {videoWorkflow} from './videoWorkflow.ts';
+import {addSuggestions, projectInstructions, studioResponse, updateWorkspace} from '../workspace.ts';
 import {codexPrompt, listSkills} from './skills.ts';
 import {appendEvent, readEvents, readIndex, updateIndex} from './store.ts';
 
@@ -188,6 +189,20 @@ export class ChatService {
     const r = this.#runs.get(id);
     return {chat, events, ...(r && {live: {draft: r.draft, output: r.output}})};
   }
+  // A completed manual edit is context, never a new paid assistant turn.
+  async edited(slug:string, id:string) {
+    if (!UUID_RE.test(id)) return;
+    try {
+      const chat = await this.meta(id);
+      if (chat.slug !== slug || this.#runs.has(id)) return;
+      const events = await readEvents(id);
+      const text = 'Bạn đã tự sửa phân cảnh. Trợ lý sẽ dùng bản đã lưu trong lượt tiếp theo.';
+      const last=events.at(-1);
+      if (last?.kind==='notice' && last.text===text) return;
+      await appendEvent(id,{kind:'notice',text});
+      this.#bus.emit({type:'chatChanged',chatId:id});
+    } catch (e) { console.warn('Không ghi được thông báo chỉnh sửa',e); }
+  }
   projectBusy(slug: string | null) {
     return (
       [...this.#runs.values()].some(r => !slug || !r.slug || r.slug === slug) ||
@@ -232,13 +247,26 @@ export class ChatService {
       await this.#patch(id, {queue: q});
     });
   }
-  send(id: string, m: ChatMessage, mode: Mode = 'send') {
+  send(id: string, m: ChatMessage, mode: Mode = 'send', noteIds?:string[]) {
     const expected = this.#runs.get(id);
     return this.#serial(id, async () => {
       // A delayed follow-up must never start a new turn or enter the next turn.
       const chat = await this.meta(id);
+      if (m.requestId && (chat.queue?.some(q=>q.requestId===m.requestId) ||
+        (await readEvents(id)).some(e=>e.kind==='user'&&e.requestId===m.requestId))) return;
       if (mode !== 'send' && (!expected || expected !== this.#runs.get(id) || expected.ac.signal.aborted))
         throw conflict('Lượt này đã kết thúc. Hãy gửi lại tin nhắn.');
+      if (noteIds) {
+        if(!chat.slug || m.slug!==chat.slug) throw conflict('Phiên thuộc dự án khác.');
+        const ids = new Set(noteIds);
+        await updateWorkspace(chat.slug,async state=>{
+          const notes=state.notes.filter(n=>ids.has(n.id));
+          if (notes.length!==ids.size || notes.some(n=>n.sent)) throw conflict('Góp ý đã được giao hoặc đã xoá. Vui lòng xem lại.');
+          await this.#start(chat,m,mode);
+          for(const note of notes) note.sent={chatId:id,engine:chat.engine,at:Date.now()};
+        });
+        return;
+      }
       return this.#start(chat, m, mode);
     });
   }
@@ -260,6 +288,7 @@ export class ChatService {
     const user: ChatEvent = {
       kind: 'user',
       text: m.text,
+      ...(m.requestId && {requestId:m.requestId}),
       account: m.account,
       at: Date.now(),
       ...(m.images.length ? {images: m.images} : {}),
@@ -309,8 +338,9 @@ export class ChatService {
     };
     this.#runs.set(id, run);
     let writes = Promise.resolve();
+    let nextIndex = 0;
     const persist = (e: ChatEvent) => {
-      writes = writes.then(() => appendEvent(id, e)).then(() => this.#bus.emit({type: 'chat', chatId: id, event: e}));
+      writes = writes.then(() => appendEvent(id, e)).then(() => this.#bus.emit({type: 'chat', chatId: id, event: e, index: nextIndex++}));
       void writes.catch(() => run.ac.abort());
     };
     let terminal: ChatEvent | undefined;
@@ -329,7 +359,24 @@ export class ChatService {
         this.#bus.emit({type: 'chat', chatId: id, event: e});
         return;
       }
-      if (e.kind === 'text') run.draft = '';
+      if (e.kind === 'text') {
+        run.draft = '';
+        const studio = slug && access!=='read' && studioResponse(e.text);
+        if (slug && studio) {
+          const raw = e.text;
+          writes = writes.then(async () => {
+            try {
+              const {accepted} = await addSuggestions(slug, chat.engine, studio.data);
+              e = {kind: 'text', text: accepted ? studio.summary : 'Đề xuất đã cũ, trùng hoặc thiếu dữ liệu. Nội dung hiện tại được giữ nguyên.'};
+            } catch { e = {kind:'text',text:raw}; }
+          }).then(async () => {
+            await appendEvent(id,e);
+            this.#bus.emit({type:'chat',chatId:id,event:e,index:nextIndex++});
+          });
+          void writes.catch(()=>run.ac.abort());
+          return;
+        }
+      }
       if (e.kind === 'tool' && e.id && e.status !== 'running') delete run.output[e.id];
       persist(e);
     };
@@ -350,7 +397,11 @@ export class ChatService {
       }
     };
     try {
-      const history = chat.parent && !chat.started ? await readEvents(id) : [];
+      // Persisted events have the same zero-based index in GET /chats/:id and SSE.
+      // Streaming deltas never enter the transcript.
+      const saved = await readEvents(id);
+      nextIndex = saved.length;
+      const history = chat.parent && !chat.started ? saved : [];
       const inherited = history.flatMap(e => (e.kind === 'user' ? (e.images ?? []) : []));
       const context = recentContext(history);
       const linked: string[] = [];
@@ -399,6 +450,7 @@ export class ChatService {
             systemAppend:
               systemAppend(m.screen, slug) +
               (await videoWorkflow(slug, chat.engine, m.text, access)) +
+              (slug && access!=='read' ? await projectInstructions(slug) : '') +
               ' Use structured questions when a choice is needed.' +
               ' Stay within the selected project. Follow the script approval gate. Respect permission mode ' +
               access +
@@ -422,7 +474,7 @@ export class ChatService {
         }
         if (slug && key)
           try {
-            const files = await finishCheckpoint(id, slug, key);
+            const files = await finishCheckpoint(id, slug, key, chat.engine);
             persist({kind: 'checkpoint', id: key, files});
           } catch (err) {
             terminal = {kind: 'error', message: 'Lỗi lưu mốc dự án. ' + String(err)};

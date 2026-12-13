@@ -7,7 +7,9 @@ export type SaveState = {state: 'idle' | 'saving' | 'saved' | 'error' | 'conflic
 type Snapshot = SaveState & {dirty: boolean};
 type Opts<T> = {
   save(v: T, baseMtime: number): Promise<number>;
-  onSaved?(mtime: number): void;
+  onSaved?(mtime: number, saved: T): void;
+  paused?: boolean;
+  baseline?: T;
   onConflict?(current: Versioned<T>): void;
   delay?: number;
 };
@@ -75,6 +77,7 @@ export class AutosaveController<T> {
 
   private async loop(): Promise<void> {
     do {
+      if (this.opts.paused) return;
       const v = this.pending;
       if (v === this.saved) return;
       this.failed = false;
@@ -84,10 +87,10 @@ export class AutosaveController<T> {
         this.base = mtime;
         this.saved = v;
         this.set({state: 'saved', savedAt: Date.now(), error: null});
-        this.opts.onSaved?.(mtime);
+        this.opts.onSaved?.(mtime, v);
       } catch (e) {
         this.failed = true;
-        if (e instanceof HttpError && e.status === 409) {
+        if (e instanceof HttpError && e.status === 409 && (e.body?.details || !this.opts.onConflict)) {
           this.pending = this.saved; // drop the conflicting edit; the owner reloads the file
           this.set({state: 'conflict', error: null});
           if (this.opts.onConflict) this.opts.onConflict(e.body?.details as Versioned<T>);
@@ -102,12 +105,15 @@ export class AutosaveController<T> {
 }
 
 export function useAutosave<T>(o: {value: T; baseMtime: number} & Opts<T>): SaveState & {flush(): Promise<void>; retry(): Promise<void>; dirty: boolean} {
-  const [ctl] = useState(() => new AutosaveController(o.value, o.baseMtime, o));
+  const [ctl] = useState(() => new AutosaveController(o.baseline ?? o.value, o.baseMtime, o));
   ctl.opts = o;
   useEffect(() => {
-    if (o.baseMtime !== ctl.baseMtime) ctl.reset(o.value, o.baseMtime);
-    else ctl.change(o.value);
-  }, [ctl, o.value, o.baseMtime]);
+    if (o.baseMtime !== ctl.baseMtime) ctl.reset(o.baseline ?? o.value, o.baseMtime);
+    ctl.change(o.value);
+  }, [ctl, o.value, o.baseMtime, o.baseline]);
+  useEffect(() => {
+    if (o.paused === false && ctl.getSnapshot().dirty) void ctl.flush();
+  }, [ctl, o.paused]);
   useEffect(() => () => { void ctl.flush(); }, [ctl]);
   const snap = useSyncExternalStore(ctl.subscribe, ctl.getSnapshot);
   return useMemo(() => ({...snap, flush: () => ctl.flush(), retry: () => ctl.retry()}), [snap, ctl]);

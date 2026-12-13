@@ -1,17 +1,20 @@
 import {memo, useEffect, useRef, useState} from 'react';
 import {Link, useNavigate} from 'react-router';
-import {Clapperboard, Film, Mic, MoreVertical, Upload} from 'lucide-react';
+import {AudioLines, PanelRightClose, PanelRightOpen, Clapperboard, Film, MoreVertical, Upload} from 'lucide-react';
 import {isLive, useJobs, useWorkerStatus} from '../../api/events.ts';
 import {useMusic, useStartRender, useStartVoice, useVoices} from '../../api/hooks.ts';
 import {Button, ConfirmDialog, DropdownMenu, IconButton, ProgressBar, Select, fmtPct, toast} from '../../ui/index.ts';
+import {ProjectHistory} from './ProjectHistory.tsx';
+import {NoteButton, useFeedback} from './Feedback.tsx';
+import {useChatBusy} from '../../api/chat.ts';
+import {useScript} from '../../api/script.ts';
 import {useEditor, type EditorCtx} from './EditorContext.tsx';
 import {DeleteProjectDialog} from '../Projects/DeleteProjectDialog.tsx';
 import s from './TopBar.module.css';
 
 const NO_MUSIC = 'none'; // track files always have an extension, so no clash
 
-/** "Tạo giọng" state shared by the top bar and the stale banner. */
-export function useVoiceAction(): {loading: boolean; label: string; start(): void; disabled: boolean} {
+function useVoiceAction(): {loading: boolean; label: string; start(): void; disabled: boolean} {
   const {slug, save} = useEditor();
   const jobs = useJobs();
   const worker = useWorkerStatus();
@@ -54,7 +57,7 @@ const AudioPicks = memo(function AudioPicks({voice, musicFile, voiceDisabled, mu
   return <>{voicePick}{musicPick}</>;
 });
 
-export const TopBar = memo(function TopBar(): React.JSX.Element {
+export const TopBar = memo(function TopBar({stage,chatVisible,onChat}:{stage:number;chatVisible:boolean;onChat():void}): React.JSX.Element {
   const {slug, detail, stale, save, storyboard, update} = useEditor();
   const nav = useNavigate();
   const jobs = useJobs();
@@ -73,7 +76,13 @@ export const TopBar = memo(function TopBar(): React.JSX.Element {
     }
   }, [jobs, slug, nav]);
   const renderJob = jobs.find((j) => j.kind === 'render' && j.project === slug && isLive(j));
-  const noScenes = !storyboard.scenes.length;
+  const busy=!!useChatBusy(slug);
+  const {state}=useFeedback();
+  const script=useScript(slug).data;
+  const gated=!!script?.script&&!script.check?.approved||!!script?.broken||state.paused||!!state.decisions.length||
+    (state.reviewFrames&&script?.check?.hash!==state.framesApproved);
+  const noScenes = !storyboard.scenes.length||gated||busy||save.dirty;
+  const voiceTitle = stale.length ? `${stale.length} cảnh chưa tạo giọng (${stale.join(', ')})` : undefined;
   const voiceBusy = voice.loading || deleting;
   const rendering = startRender.isPending || !!renderJob || deleting;
 
@@ -85,7 +94,7 @@ export const TopBar = memo(function TopBar(): React.JSX.Element {
   const openVersions = () => void nav(`/p/${encodeURIComponent(slug)}/renders`, {viewTransition: true});
   const saveChip = save.state === 'error'
     ? <span className={s.save} role="status">Lỗi lưu — <Button size="sm" onClick={() => void save.retry()}>Thử lại</Button></span>
-    : save.state === 'saving' || save.dirty ? <span className={s.save} role="status">Đang lưu…</span>
+    : save.state === 'saving' || save.dirty ? <span className={s.save} role="status">{busy?"Chờ AI xong để lưu…":"Đang lưu…"}</span>
     : save.state === 'saved' ? <span className={s.save} role="status">Đã lưu</span> : null;
   const progress = (startRender.isPending || renderJob) && (
     <div className={s.progress} role="status">
@@ -98,22 +107,26 @@ export const TopBar = memo(function TopBar(): React.JSX.Element {
   return (
     <header className={s.top}>
       <div className={s.identity}>
-        <nav className={s.crumb} aria-label="Đường dẫn"><Link to="/" viewTransition>Dự án</Link><span aria-hidden>/</span><b title={slug}>{slug}</b></nav>
+        <nav className={s.crumb} aria-label="Đường dẫn"><Link to="/projects" viewTransition>Dự án</Link><span aria-hidden>/</span><b title={slug}>{slug}</b></nav>
         {saveChip}
       </div>
-      <AudioPicks voice={storyboard.voice} musicFile={storyboard.music?.file} voiceDisabled={voiceBusy || rendering} musicDisabled={rendering} update={update} />
+      <div className={s.quick}>
+        <NoteButton/><ProjectHistory slug={slug} disabled={save.dirty||save.state==='saving'||busy}/>
+        <IconButton size="sm" label={chatVisible?'Ẩn chat':'Mở chat'} onClick={onChat} icon={chatVisible?<PanelRightClose size={18}/>:<PanelRightOpen size={18}/>}/>
+      </div>
+      {stage===4&&<AudioPicks voice={storyboard.voice} musicFile={storyboard.music?.file} voiceDisabled={voiceBusy || rendering} musicDisabled={rendering} update={update} />}
       <div className={s.compactActions}>
         <DropdownMenu align="end" trigger={<Button variant="primary" icon={<Upload size={16} aria-hidden />}>Xuất video</Button>} items={[
           {label: 'Render', icon: <Film size={16} aria-hidden />, disabled: noScenes || voiceBusy || rendering, onSelect: ask},
           {label: `Bản render (${detail.versions.length})`, icon: <Clapperboard size={16} aria-hidden />, onSelect: openVersions},
           'separator',
-          {label: voiceBusy ? voice.label : 'Tạo giọng', disabled: noScenes || voiceBusy || rendering || voice.disabled, onSelect: voice.start},
+          {label: voiceBusy ? voice.label : stale.length ? `Tạo giọng (${stale.length})` : 'Tạo giọng', icon: <AudioLines size={16} aria-hidden />, disabled: noScenes || voiceBusy || rendering || voice.disabled, onSelect: voice.start},
           'separator',
           {label: 'Xoá dự án', danger: true, onSelect: () => setAskDelete(true)},
         ]} />
       </div>
-      <div className={s.actions}>
-        <Button size="sm" icon={<Mic size={16} aria-hidden />} loading={voiceBusy} loadingText={voiceBusy ? voice.label : undefined} disabled={noScenes || rendering || voice.disabled} onClick={voice.start}>Tạo giọng</Button>
+      <div className={s.actions} data-writing={stage<4||undefined}>
+        <Button size="sm" title={voiceTitle} icon={<AudioLines size={16} aria-hidden />} loading={voiceBusy} loadingText={voiceBusy ? voice.label : undefined} disabled={noScenes || rendering || voice.disabled} onClick={voice.start}>Tạo giọng{voiceTitle && <span className={s.count} aria-hidden>{stale.length}</span>}</Button>
         <Button size="sm" variant="ghost" icon={<Clapperboard size={16} aria-hidden />} onClick={openVersions}>Bản render ({detail.versions.length})</Button>
         <Button size="sm" variant="primary" icon={<Film size={16} aria-hidden />} disabled={noScenes || voiceBusy || rendering} loading={startRender.isPending} onClick={ask}>Render</Button>
         <DropdownMenu align="end" trigger={<IconButton label="Thêm" icon={<MoreVertical size={18} aria-hidden />} />}

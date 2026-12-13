@@ -9,9 +9,13 @@
    question), `promise`, `proof` (confirmed facts or `research.md` claims), one closing `action`, `targetSeconds`
    (playbook default unless the user gave a length), `format` (`1080x1920` or `1920x1080`). Ask once for any missing
    ad fact; never invent. Template (default `free`), voice, brand and music stay in `storyboard.json`.
-3. **Directions (first stop):** write 2-3 `directions`, each on a different framework of the playbook (`id`, `framework`,
-   `hook`, `premise`, `why`), set `status: "directions"`, run `python3 tools/script.py check projects/<slug>`, show the
-   directions to the user in Vietnamese and stop.
+3. **Directions (first stop).** Write 2-3 `directions` using different frameworks that suit the brief. Include `id`,
+   `framework`, `hook`, `premise` and a concise Vietnamese `why` tied to the audience. For an original approach outside
+   the playbook use `framework: "free"` and add a short Vietnamese `title`. Keep at least two distinct frameworks.
+   When asked to add or combine directions, preserve earlier options and IDs, append the new option with a unique ID
+   and wait for a separate choice. Set `status: "directions"` and run `python3 tools/script.py check projects/<slug>`.
+   In Reel Studio use the final studio block's `recommended` field for the best direction ID and put the reason in that
+   direction's `why`. In the terminal show the directions in Vietnamese. Stop for the owner's decision.
    - The user picks in chat ("chọn d2") -> `python3 tools/script.py choose projects/<slug> d2`.
    - The message "Tôi chọn hướng ..." comes from the app's button: the choice is already saved, do not run `choose`.
    - Skip this stop only when the user dictated the script or named the direction: set `framework` (`free` for a

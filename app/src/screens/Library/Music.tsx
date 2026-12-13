@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import {Music as MusicIcon, Trash2} from 'lucide-react';
-import {useDeleteMusic, useMusic} from '../../api/hooks.ts';
+import {useMediaHistory, useDeleteMusic, useMusic} from '../../api/hooks.ts';
 import {useUploads} from '../../api/upload.ts';
 import {AudioPlayer, ConfirmDialog, DropZone, IconButton, toast, EmptyState, ErrorState, Skeleton, fmtBytes} from '../../ui/index.ts';
 import {MUSIC_EXTS} from '../../../shared/exts.ts';
@@ -10,8 +10,9 @@ import s from './Library.module.css';
 export function MusicTab(): React.JSX.Element {
   const {upload} = useUploads();
   const q = useMusic();
-  const del = useDeleteMusic();
   const [pending, setPending] = useState<string | null>(null);
+  const history = useMediaHistory(pending);
+  const del = useDeleteMusic(history.query);
   return (
     <div className={s.stack}>
       <DropZone accept={MUSIC_EXTS} title="Kéo-thả nhạc nền vào đây" description="MP3, M4A, WAV, OGG, AAC. File lưu vào thư mục music/." buttonLabel="Chọn file nhạc"
@@ -31,8 +32,8 @@ export function MusicTab(): React.JSX.Element {
             </li>
           ))}
         </ul>}
-      <ConfirmDialog open={pending !== null} onOpenChange={(o) => { if (!o) setPending(null); }} danger loading={del.isPending}
-        title={`Xoá nhạc "${pending ?? ''}"?`} description="Xoá file khỏi thư mục music/. Không hoàn tác được." confirmLabel="Xoá nhạc"
+      <ConfirmDialog open={pending !== null} onOpenChange={(o) => { if (!o) setPending(null); }} danger loading={del.isPending || history.loading}
+        title={`Xoá nhạc "${pending ?? ''}"?`} description={`Xoá file khỏi thư mục music/. Không hoàn tác được.${history.warning}`} confirmLabel="Xoá nhạc"
         onConfirm={() => pending && del.mutate(pending, {
           onSuccess: () => { setPending(null); toast({title: 'Đã xoá nhạc', tone: 'success'}); },
           onError: (e) => { setPending(null); toast({title: 'Không xoá được nhạc', description: e.message, tone: 'error'}); },

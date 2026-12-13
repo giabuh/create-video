@@ -152,12 +152,76 @@
   .questions label { min-height: 44px; padding-block: 10px; }
   .questions textarea { font-size: 1rem; }
 }
-.batch{font-size:var(--fs-xs);color:var(--muted)}
-.batch>summary{display:flex;gap:8px;align-items:center;cursor:pointer;list-style:none;width:fit-content;padding:6px 3px}
-.batch>summary:hover{color:var(--text)}
-.batch[open]>summary svg:last-child{transform:rotate(90deg)}
-.batch>.activity+.activity{margin:0}
 [data-chat-docked] .timeline { gap: var(--sp-3); line-height: 1.65; }
 [data-chat-docked] .bubble { padding: var(--sp-3) var(--sp-4); }
 [data-chat-docked] .mine:last-child { animation: sent var(--dur) var(--ease); }
 @keyframes sent { from { opacity: .4; transform: translateY(5px); } }
+
+.bubble button{color:var(--accent-text);font-weight:600}
+.bubble button {display:block;cursor:pointer;padding:5px 0 0;background:transparent;border:0;font-size:var(--fs-xs)}
+
+.permissionHistory {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+.permissionHistory summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  list-style: none;
+  cursor: pointer;
+}
+.permissionHistory summary:hover {color: var(--text)}
+.permissionHistory summary::-webkit-details-marker {display:none}
+.permissionHistory summary svg {flex:none; transition: transform var(--dur) var(--ease)}
+.permissionHistory[open] summary svg {transform:rotate(90deg)}
+.permissionHistory summary span {overflow:hidden; text-overflow:ellipsis;white-space:nowrap}
+.permissionHistory summary strong {font-weight:500;margin-left:auto;white-space:nowrap}
+.permissionHistory .detail {padding:var(--sp-2);background:var(--panel-2);border-radius:var(--r-sm);overflow-wrap:anywhere}
+.workspacePrompt .questions legend {line-height:1.6; font-size:var(--fs-md); margin-bottom:var(--sp-3);text-wrap:pretty}
+.presetRow {display:flex;gap:var(--sp-2);flex-wrap:wrap}
+.presetRow label {
+  flex:1 1 220px;
+  align-items:center;
+  padding:10px 12px;
+  min-height:44px;
+  border:1px solid var(--line);
+  color:var(--text-2);
+  font:500 var(--fs-sm)/1.55 var(--font);
+  transition:background var(--dur-fast),border-color var(--dur-fast);
+}
+.presetRow label:hover {border-color:var(--line-strong)}
+.presetRow label:has(:checked) {border-color:var(--accent); color:var(--text)}
+.presetRow label:focus-within {outline:2px solid var(--accent-text);outline-offset:2px}
+.presetRow input {width:16px;height:16px;accent-color:var(--accent-text)}
+.presetRow label span {min-width:0;overflow-wrap:anywhere}
+.suggested {color:var(--accent-text);font-size:var(--fs-xs);font-weight:600;white-space:nowrap;margin-left:4px}
+.writeIn {display:flex;align-items:center;gap:var(--sp-3);margin-top:var(--sp-3)}
+.writeIn textarea {flex:1;min-width:0}
+.writeIn button {flex:none;min-height:42px}
+@container (max-width:550px) {
+  .presetRow {flex-direction:column}
+  .presetRow label {flex:auto}
+  .writeIn {flex-direction:column;align-items:stretch;gap:var(--sp-2)}
+  .writeIn textarea {flex:auto;font-size:1rem}
+}
+.agent {font-size:var(--fs-sm);border-block:1px solid var(--line);padding-block:6px;overflow-wrap:anywhere}
+.agent + .agent {border-top:0}
+.agent summary {display:grid;grid-template-columns:auto 1fr auto auto;gap:4px 8px;align-items:center;cursor:pointer;min-height:44px;padding-block:4px;color:var(--muted);list-style:none}
+.agent summary::-webkit-details-marker {display:none}
+.agent summary b {grid-column:2 / -1;font-weight:500;color:var(--text)}
+.agent summary strong {font-weight:500;font-size:var(--fs-xs)}
+.agent summary svg:last-of-type {transition:transform var(--dur) var(--ease)}
+.agent[open] summary svg:last-of-type {transform:rotate(90deg)}
+.agent[data-state='running'] strong,.agent[data-state='starting'] strong,.agent summary:hover {color:var(--accent-text)}
+.agent[data-state='done'] strong {color:var(--success-text)}
+.agent[data-state='error'] strong {color:var(--danger-text)}
+.agent > div {margin-left:24px;color:var(--text-2)}
+.agent p {margin:6px 0;white-space:pre-wrap}
+.agent ol {max-height:14rem;overflow:auto;overscroll-behavior:contain;margin:8px 0;padding:0;list-style:none;scrollbar-width:thin}
+.agent li {display:flex;align-items:baseline;justify-content:space-between;gap:6px;padding-block:5px;font-size:var(--fs-xs)}
+.agent li small {flex:none;color:var(--muted);font-size:inherit}
+.emptyReply {display:grid;justify-items:start;gap:6px;color:var(--muted);font-size:var(--fs-sm)}
+.emptyReply button,.agent button {color:var(--accent-text);border:0;background:none;font:inherit;font-weight:600;padding:4px 0;cursor:pointer}
+.emptyReply button:hover,.agent button:hover {text-decoration:underline}

@@ -55,6 +55,8 @@ describe('chat routes', () => {
     expect(d.events.filter(e => e.kind === 'done')).toHaveLength(2);
     expect(d.chat).toMatchObject({title: 'Làm video IELTS', account: 'claude2', started: true, slug: 'p1'});
     expect(seen.some(e => e.type === 'chat' && e.event.kind === 'delta')).toBe(true);
+    expect(seen.flatMap(e => e.type === 'chat' && e.event.kind !== 'delta' && e.event.kind !== 'output' ? [e.index] : []))
+      .toEqual(d.events.map((_, i) => i));
     expect(seen.filter(e => e.type === 'chatBusy').map(e => (e as {chatId: string | null}).chatId)).toEqual([
       c.id,
       c.id,

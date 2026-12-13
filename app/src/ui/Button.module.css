@@ -1,6 +1,6 @@
 .btn {
   position: relative; display: inline-grid; place-items: center; border-radius: var(--r-md); border: 1px solid transparent;
-  font: 600 var(--fs-md)/1 var(--font); cursor: pointer; white-space: nowrap; text-decoration: none;
+  font: 600 var(--fs-sm)/1 var(--font); cursor: pointer; white-space: nowrap; text-decoration: none;
   transition: background var(--dur-fast) var(--ease), transform var(--dur-fast), border-color var(--dur-fast) var(--ease);
 }
 .btn:active:not(:disabled) { transform: scale(.98); }
@@ -13,7 +13,7 @@
 .lg { height: 52px; padding: 0 var(--sp-6); font-size: var(--fs-lg); }
 .primary { background: var(--accent); color: var(--accent-ink); }
 .primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, white); }
-.secondary { background: var(--panel-2); color: var(--text); border-color: var(--line-strong); }
+.secondary { background: var(--panel); color: var(--text); border-color: var(--line); }
 .secondary:hover:not(:disabled) { background: var(--panel-3); }
 .ghost { background: transparent; color: var(--text-2); }
 .ghost:hover:not(:disabled) { background: var(--panel-2); color: var(--text); }

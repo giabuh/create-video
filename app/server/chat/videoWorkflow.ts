@@ -26,6 +26,8 @@ export async function videoWorkflow(slug: string | null, engine: Engine, text: s
     ' Show the checked draft and wait for the owner to request export after seeing it. Never infer script or export approval from unrelated feedback.';
   const progress = await workflow(safeJoin('projects', slug)).catch(() => null);
   const stage = progress ? ` Current project stage: ${progress.current}/6.` : '';
+  if (progress?.current === 3 && !progress.canProduce)
+    return base + stage + ' Script already approved. Read workspace.json and respect the pause or outstanding decisions. If only visual approval is pending, produce preview/style.png and wait for the owner.';
   if (!progress?.canProduce)
     return base + stage + ' Script approval is missing or stale. Resolve it before any style, scene, voice or render work.';
   const skill = referenceFor(text.replace(/^\[(?:cảnh|CTA)[^\]]*\]\s*/i, ''));

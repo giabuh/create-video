@@ -1,0 +1,82 @@
+.quota {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: center;
+  gap: var(--sp-2);
+  border-top: 1px solid var(--edge-chat);
+  padding: var(--sp-2) 4px 0;
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.window b,
+.window strong {
+  font-weight: 600;
+  color: var(--text);
+}
+.window b {
+  margin-right: 3px;
+}
+.window[data-low] strong,
+.window span {
+  color: var(--danger-text);
+}
+.window small {
+  font: inherit;
+  display: block;
+}
+.window time {
+  white-space: nowrap;
+}
+.quota button {
+  cursor: pointer;
+  background: none;
+  border: none;
+  border-radius: var(--r-sm);
+  color: inherit;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  transition:
+    background var(--dur-fast),
+    color var(--dur-fast);
+}
+.quota button:hover {
+  background: var(--panel-2);
+  color: var(--text);
+}
+.quota button:disabled {
+  cursor: progress;
+}
+.quota button:disabled svg {
+  animation: refresh 1.2s linear infinite;
+}
+@keyframes refresh {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@container (min-width: 540px) {
+  .window {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+}
+@container (max-width: 342px) {
+  .quota {
+    padding-inline: 0;
+    gap: 4px;
+  }
+  .window time {
+    display: block;
+  }
+}
+@media (pointer: coarse) {
+  .quota button {
+    width: 40px;
+    height: 44px;
+  }
+}

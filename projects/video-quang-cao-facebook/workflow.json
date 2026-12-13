@@ -1,0 +1,60 @@
+{
+  "tasks": [
+    {
+      "id": "look",
+      "stage": 3,
+      "state": "done",
+      "by": "codex",
+      "revision": "fcd4d235fc88f73c4e07fac2d3e2d3a3f5241ecb27664393e2e09ba11699e909",
+      "script": "1df87efd92f4d5c62ffe989e9af1832f50c42d2934c7ec870cd7e5707c7190c0",
+      "title": "Kiểm tra hình mở đầu",
+      "why": "Chọn bố cục dễ đọc trên điện thoại.",
+      "note": "Đã xem khung mở dọc và tạo giọng Phương cho câu đầu.",
+      "beat": "hook"
+    },
+    {
+      "id": "campaign",
+      "stage": 4,
+      "state": "done",
+      "by": "codex",
+      "revision": "acf45ec41bf7c8cfde51c9dea495a66e0ad9ac74b5a5aef4045bd658f8602d78",
+      "script": "1df87efd92f4d5c62ffe989e9af1832f50c42d2934c7ec870cd7e5707c7190c0",
+      "title": "Dựng 9 cảnh",
+      "why": "Nối ảnh sản phẩm với bài thực hành và lịch khai giảng.",
+      "note": "Đã ghép 9 câu với hình sản phẩm, lớp học, phần minh họa và liên hệ Zalo."
+    },
+    {
+      "id": "draft",
+      "stage": 5,
+      "state": "done",
+      "by": "codex",
+      "revision": "3de7ba391b6d03ccd50d412bde385cb85e227384ea6b559e5fb3b6edac9b07db",
+      "script": "1df87efd92f4d5c62ffe989e9af1832f50c42d2934c7ec870cd7e5707c7190c0",
+      "title": "Kiểm tra bản nháp",
+      "why": "Đo bố cục, khớp lời đọc và xem các cảnh chuyển tiếp.",
+      "note": "Đã xem đủ 9 cảnh, dời nguồn ảnh và kéo dài thời gian đọc Zalo. Bản 42,4 giây có 0 lỗi, 7 cảnh báo mật độ chữ gồm cả nguồn ảnh, 0 miễn."
+    },
+    {
+      "id": "recut",
+      "stage": 4,
+      "state": "done",
+      "by": "codex",
+      "revision": "851ddd0ae0051fea7206ce2c7d06d6c558fa42e3007a46ae1dfdd6c709745185",
+      "script": "1df87efd92f4d5c62ffe989e9af1832f50c42d2934c7ec870cd7e5707c7190c0",
+      "title": "Dựng lại theo fast-cut",
+      "why": "Thay bố cục lặp bằng nhiều góc quay thực tế và cắt theo lời.",
+      "note": "Đã chuyển sang fast-cut, chia 9 câu thành 26 lượt hình từ thư viện."
+    },
+    {
+      "id": "verifycut",
+      "stage": 5,
+      "state": "done",
+      "by": "codex",
+      "revision": "24775ac4ff3b43be37c1be758401b3c6cd97a0199011f6506b3b264c537ada0d",
+      "script": "1df87efd92f4d5c62ffe989e9af1832f50c42d2934c7ec870cd7e5707c7190c0",
+      "title": "Kiểm tra nhịp cắt và khung dọc",
+      "why": "Rà các góc cắt, phụ đề và nguồn tư liệu.",
+      "note": "Đã kiểm tra 26 lượt hình từ 15 video, 8 ảnh và sửa vị trí chữ. 42,4 giây, 0 lỗi, 13 cảnh báo thời gian đọc nguồn, 0 miễn."
+    }
+  ]
+}

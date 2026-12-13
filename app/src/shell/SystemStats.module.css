@@ -3,6 +3,6 @@
 .label { font-weight: 600; }
 .val { color: var(--text); font-weight: 700; text-align: right; }
 .bar { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
-.bar > span { display: block; height: 100%; background: var(--success); transition: width .4s var(--ease); }
+.bar > span { display: block; height: 100%; background: var(--success); transform-origin: left; transition: transform .4s var(--ease); }
 .bar > .hot { background: var(--danger); }
 .tip { display: flex; flex-direction: column; gap: 2px; font-variant-numeric: tabular-nums; }

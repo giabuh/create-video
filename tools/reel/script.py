@@ -261,13 +261,13 @@ def load_context(proj: Path) -> dict:
     }
 
 
-def gate(proj: Path) -> str | None:
+def gate(proj: Path, *, log_only: bool = False) -> str | None:
     """Why this project may not synthesize voice yet, or None when it may."""
     proj = Path(proj)
     path = proj / "script.json"
     if not path.is_file():
         if any((proj / "audio").glob("*.wav")):
-            return None  # voiced before the script gate existed
+            return None if log_only else workspace_gate(proj, {})  # voiced before the script gate existed
         return "Chưa có kịch bản: project này chưa có script.json. Viết kịch bản và chờ duyệt trước khi tạo giọng."
     try:
         s = load_json(path)
@@ -276,7 +276,26 @@ def gate(proj: Path) -> str | None:
     if not isinstance(s, dict):
         return "script.json không đúng định dạng."
     if is_approved(s):
-        return None
+        return None if log_only else workspace_gate(proj, s)
     if s.get("status") == "approved":
         return "Kịch bản đã thay đổi sau khi duyệt: cần duyệt lại trước khi tạo giọng."
     return f'Kịch bản chưa được duyệt (trạng thái: {s.get("status")}). Duyệt ở màn Kịch bản trong app, hoặc nói "duyệt" trong chat.'
+
+def workspace_gate(proj: Path, script: dict) -> str | None:
+    """Creator decisions block production and export, never lightweight previews."""
+    workspace = proj / "workspace.json"
+    if not workspace.is_file():
+        return None
+    try:
+        state = load_json(workspace)
+    except (ValueError, OSError) as e:
+        return f"workspace.json không đọc được: {e}"
+    if not isinstance(state, dict):
+        return "workspace.json không đúng định dạng."
+    if state.get("paused"):
+        return "Bạn đã tạm dừng. Tiếp tục ở bước Hình ảnh & giọng."
+    if state.get("decisions"):
+        return "Cần trả lời các câu hỏi trong mục Chờ bạn quyết định."
+    if script and state.get("reviewFrames") and state.get("framesApproved") != content_hash(script):
+        return "Cần duyệt khung hình mẫu ở bước Hình ảnh & giọng trước khi dựng."
+    return None

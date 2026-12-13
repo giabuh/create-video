@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "status": "approved",
+  "kind": "ad",
+  "form": "short",
+  "brief": {
+    "audience": "Người bán hàng online, chủ cửa hàng và người làm dịch vụ ở Bình Dương muốn tự chạy quảng cáo Facebook, kể cả người chưa từng chạy quảng cáo.",
+    "need": "Đã thử nhờ AI viết bài hoặc tự bấm quảng cáo nhưng không biết chọn khách, đặt ngân sách và đọc kết quả thế nào.",
+    "promise": "Học cách dùng AI cùng tự tay chạy quảng cáo Facebook cho chính sản phẩm của mình, có giảng viên kèm 1-1.",
+    "proof": [
+      "Tin Học Sao Việt khai giảng lớp Quảng cáo Facebook thực chiến với AI trong tháng 12/2026 tại Thuận An và Dĩ An.",
+      "Khóa học phù hợp với người chưa từng chạy quảng cáo.",
+      "Học viên thực hành trên chính sản phẩm hoặc dịch vụ mình đang kinh doanh, giảng viên kèm 1-1 tại lớp.",
+      "Nội dung: chọn tệp khách, viết bài quảng cáo, tạo chiến dịch, thiết lập ngân sách, đọc chỉ số và tối ưu.",
+      "Ứng dụng AI hỗ trợ làm nội dung và tối ưu quảng cáo.",
+      "Học đến khi thành thạo, hỗ trợ sau khóa học.",
+      "Đăng ký trong tháng 12/2026 được giảm 35% học phí."
+    ],
+    "action": "Nhắn Zalo 0876 929 145 để được tư vấn chi tiết.",
+    "targetSeconds": 45,
+    "format": "1080x1920"
+  },
+  "directions": [
+    {
+      "id": "d1",
+      "framework": "pain-solution",
+      "hook": "Nhờ AI viết bài, đọc lên vẫn như máy?",
+      "premise": "Mở bằng cảnh quen của người bán: hỏi AI viết bài quảng cáo, nhận về một đoạn trơn tru nhưng chẳng giống giọng shop mình, rồi đăng lên cũng không biết cho ai xem, chi bao nhiêu. Nối sang lớp tháng 12 của Sao Việt: học cách bảo AI viết đúng giọng sản phẩm mình, rồi tự chọn khách, đặt ngân sách, đọc số, có giảng viên kèm 1-1. Chốt ưu đãi 35% và nhắn Zalo.",
+      "why": "Nhiều người bán đã thử AI và thấy hụt hẫng: chạm đúng trải nghiệm thật, đồng thời làm nổi chữ “với AI” trong tên lớp."
+    },
+    {
+      "id": "d2",
+      "framework": "myth-truth",
+      "hook": "Có AI rồi, còn cần học quảng cáo?",
+      "premise": "Đặt thẳng câu hỏi nhiều người đang nghĩ. Sự thật: AI viết nháp bài rất nhanh, nhưng chọn ai xem, chi bao nhiêu và khi nào cần chỉnh vẫn là bạn quyết. Lớp tháng 12 dạy cả hai phần trên chính sản phẩm của bạn, giảng viên kèm 1-1, người mới vẫn theo được. Chốt ưu đãi 35% và nhắn Zalo.",
+      "why": "Câu hỏi mang tính thời sự, gợi tò mò và cho thấy lớp không chỉ dạy bấm nút hay dạy dùng AI."
+    },
+    {
+      "id": "d3",
+      "framework": "announce",
+      "hook": "Sao Việt mở lớp chạy quảng cáo cùng AI.",
+      "premise": "Mở bằng tin khai giảng: lớp Quảng cáo Facebook thực chiến với AI, tháng 12 tại Thuận An và Dĩ An. Lần lượt trả lời ai nên học (người bán, người làm dịch vụ, kể cả chưa từng chạy quảng cáo) và học gì (AI viết bài, chọn khách, ngân sách, đọc số) trên sản phẩm thật. Chốt ưu đãi 35% trong tháng 12 và nhắn Zalo.",
+      "why": "Thẳng vào tin mới, hợp với người đã biết Sao Việt và đang chờ lịch lớp."
+    }
+  ],
+  "chosen": "d2",
+  "framework": "myth-truth",
+  "throughline": "Một bài quảng cáo Facebook do AI viết nháp đi xuyên suốt video: lúc đầu trông như đã xong, rồi lộ ra ba ô trống (Ai xem? Chi bao nhiêu? Khi nào chỉnh?), được học viên điền dần ngay tại lớp trên sản phẩm thật, cuối cùng hóa thành thẻ khai giảng và nút nhắn Zalo.",
+  "beats": [
+    {
+      "id": "hook",
+      "role": "hook",
+      "text": "Có AI rồi, còn cần học quảng cáo?",
+      "onScreen": "Có AI rồi, còn cần học quảng cáo?",
+      "visual": "Footage tay gõ trên điện thoại/laptop; ô chat AI gõ ra câu hỏi, một bài quảng cáo nháp bật lên trên màn hình."
+    },
+    {
+      "id": "myth",
+      "role": "myth",
+      "text": "Nhiều người nghĩ là không. Cứ nhờ AI viết bài, bấm quảng cáo là có khách.",
+      "onScreen": "AI viết bài → bấm quảng cáo → có khách?",
+      "visual": "Cùng bài quảng cáo đó, ngón tay bấm nút “Quảng cáo bài viết”; vài bong bóng tin nhắn định hiện ra rồi dừng lại, gắn nhãn “Hiểu lầm”."
+    },
+    {
+      "id": "truth",
+      "role": "truth",
+      "text": "AI viết nháp nhanh thật. Nhưng ai xem, chi bao nhiêu, khi nào chỉnh thì vẫn là bạn quyết.",
+      "onScreen": "Ai xem? · Chi bao nhiêu? · Khi nào chỉnh?",
+      "visual": "Bài quảng cáo thu nhỏ sang một bên, ba ô trống lần lượt bật ra đúng lúc đọc từng cụm; con trỏ nhấp nháy trong ô trống."
+    },
+    {
+      "id": "stakes",
+      "role": "bridge",
+      "text": "Mà ba việc đó mới quyết định tiền quảng cáo có ra khách.",
+      "onScreen": "3 việc quyết định tiền có ra khách",
+      "visual": "Footage người bán ngồi xem điện thoại, nét mặt đắn đo; ba ô trống trên bài quảng cáo sáng lên cùng lúc."
+    },
+    {
+      "id": "help",
+      "role": "help",
+      "text": "Thế nên lớp Quảng cáo Facebook thực chiến với AI dạy bạn cả hai. AI viết bài, còn bạn tự chọn khách, đặt ngân sách, đọc số.",
+      "onScreen": "AI viết bài + bạn chọn khách, đặt ngân sách, đọc số",
+      "visual": "Cắt nhanh footage lớp học Sao Việt; bài quảng cáo đặt trong khung: AI viết phần chữ, rồi ba ô được điền dần đúng lúc đọc “chọn khách”, “ngân sách”, “số liệu”."
+    },
+    {
+      "id": "practice",
+      "role": "bridge",
+      "text": "Bạn làm trên chính sản phẩm mình bán, giảng viên kèm 1-1. Chưa chạy quảng cáo bao giờ vẫn học được từ đầu.",
+      "onScreen": "Thực hành trên sản phẩm của bạn · Kèm 1-1",
+      "visual": "Footage giảng viên cúi xuống chỉ màn hình cạnh học viên; ảnh trong bài quảng cáo đổi thành sản phẩm của học viên."
+    },
+    {
+      "id": "opening",
+      "role": "bridge",
+      "text": "Và tháng 12, Sao Việt khai giảng tại Thuận An và Dĩ An.",
+      "onScreen": "Khai giảng tháng 12 · Thuận An · Dĩ An",
+      "visual": "Bài quảng cáo lật thành thẻ khai giảng trên nền footage lớp học/không gian trung tâm."
+    },
+    {
+      "id": "offer",
+      "role": "bridge",
+      "text": "Đăng ký trong tháng 12, bạn được giảm 35% học phí.",
+      "onScreen": "Giảm 35% học phí khi đăng ký trong tháng 12",
+      "visual": "Con dấu “-35% học phí” đóng lên thẻ khai giảng."
+    },
+    {
+      "id": "cta",
+      "role": "cta",
+      "text": "Nhắn Zalo ngay để Sao Việt tư vấn chi tiết cho bạn nhé.",
+      "onScreen": "Nhắn Zalo 0876 929 145",
+      "visual": "Cảnh cuối: nút Zalo và số 0876 929 145 nổi bật, thẻ khai giảng mờ phía sau, logo Sao Việt."
+    }
+  ],
+  "review": {
+    "by": "claude",
+    "fixed": 4,
+    "hash": "1f2869c568668eacaa5a00147df044a3df71ccad2cd78b712349752e1ff09901"
+  },
+  "approved": {
+    "at": "2026-12-13T13:03:17+07:00",
+    "by": "app",
+    "hash": "1f2869c568668eacaa5a00147df044a3df71ccad2cd78b712349752e1ff09901"
+  }
+}

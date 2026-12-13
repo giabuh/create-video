@@ -9,6 +9,7 @@ Usage: python3 tools/script.py <command> projects/<slug> [options] [--json]
   submit                             agent: hand the script to the owner (status writing -> review)
   approve [--by app|cli] [--rev R]   owner's action: approve (status review -> approved)
   revise                             agent: back to writing after feedback
+  edit <target> <id> <field> <json>  replace one field after an owner edit, invalidating stale review
 Exit codes: 0 ok, 1 failed, 2 usage, 3 the file changed since --rev.
 """
 import argparse
@@ -62,12 +63,17 @@ def _fail(args, message: str, code: int = 1, **extra) -> int:
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="script.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    parsers = {name: sub.add_parser(name) for name in ("show", "check", "choose", "reviewed", "submit", "approve", "revise")}
+    parsers = {name: sub.add_parser(name) for name in ("show", "check", "choose", "reviewed", "submit", "approve", "revise", "edit")}
     for p in parsers.values():
         p.add_argument("project")
         p.add_argument("--json", action="store_true")
     parsers["choose"].add_argument("id")
     parsers["choose"].add_argument("--rev")
+    parsers["edit"].add_argument("target", choices=("beats", "directions"))
+    parsers["edit"].add_argument("id")
+    parsers["edit"].add_argument("field")
+    parsers["edit"].add_argument("value", type=json.loads)
+    parsers["edit"].add_argument("--rev", required=True)
     parsers["reviewed"].add_argument("--by", required=True)
     parsers["reviewed"].add_argument("--fixed", type=int, required=True)
     parsers["approve"].add_argument("--by", choices=("app", "cli"), default="cli")
@@ -98,7 +104,18 @@ def main(argv: list[str]) -> int:
     if getattr(args, "rev", None) and args.rev != S.revision(s):
         return _fail(args, CONFLICT, code=3, conflict=True)
     try:
-        if args.cmd == "choose":
+        if args.cmd == "edit":
+            fields = {"directions": ("hook", "premise"), "beats": ("text", "visual", "onScreen")}
+            if args.field not in fields[args.target] or not isinstance(args.value, str) or not args.value.strip():
+                return _fail(args, "Nội dung chỉnh sửa không hợp lệ.")
+            row = next((r for r in s.get(args.target, []) if r.get("id") == args.id), None)
+            if row is None or (args.target == "directions" and s["status"] != "directions"):
+                return _fail(args, "Mục này đã thay đổi. Hãy mở lại kịch bản.")
+            if args.target == "beats" and s["status"] != "writing":
+                S.revise(s)
+            row[args.field] = args.value.strip()
+            s.pop("review", None)
+        elif args.cmd == "choose":
             S.choose(s, args.id)
         elif args.cmd == "reviewed":
             S.reviewed(s, args.by, args.fixed)

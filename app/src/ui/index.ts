@@ -3,7 +3,7 @@ import './tokens.css';
 import './base.css';
 
 export {ThemeProvider, useTheme} from './theme.tsx';
-export type {ThemeChoice, TextSize} from './theme.tsx';
+export type {ThemeChoice, TextSize, Motion} from './theme.tsx';
 export {Button} from './Button.tsx';
 export {IconButton} from './IconButton.tsx';
 export {Field, Input, Textarea, NumberField} from './Field.tsx';

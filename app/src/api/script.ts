@@ -4,7 +4,8 @@ import {api, type HttpError} from './client.ts';
 import {qk} from './hooks.ts';
 
 const enc = encodeURIComponent;
-export type ScriptAction = {action: 'choose'; id: string; rev: string} | {action: 'approve'; rev: string};
+export type ScriptAction = {action: 'choose'; id: string; rev: string} | {action: 'approve'; rev: string}
+  | {action:'edit'; target:'beats'|'directions'; id:string; field:'hook'|'premise'|'text'|'onScreen'|'visual'; value:string; rev:string};
 
 export const useScript = (slug: string): UseQueryResult<ScriptPayload, HttpError> =>
   useQuery({queryKey: qk.script(slug), queryFn: ({signal}) => api<ScriptPayload>(`/projects/${enc(slug)}/script`, {signal})});

@@ -20,6 +20,14 @@ const byText = (t: string) => [...document.body.querySelectorAll('button')].find
 afterEach(() => { sb = {scenes: [{id: 's1', say: 'một', caption: 'A'}, {id: 's2', say: 'hai', caption: 'B'}]}; update.mockClear(); onSelect.mockClear(); });
 
 describe('ScenePanel', () => {
+  it('protects narration and scene order when the project has a script', () => {
+    act(() => root.render(<ScenePanel storyboard={sb} id="s1" update={update} scripted />));
+    expect(host.querySelector<HTMLTextAreaElement>('textarea[aria-label="Lời đọc"]')!.readOnly).toBe(true);
+    expect(host.querySelector<HTMLTextAreaElement>('textarea[aria-label="Chữ hiện trên màn hình"]')!.readOnly).toBe(false);
+    expect(byText('Dời xuống')).toBeUndefined();
+    expect(byText('Nhân đôi')).toBeUndefined();
+    expect(byText('Xoá cảnh')).toBeUndefined();
+  });
   it('editing the caption goes through update()', () => {
     show('s2');
     const ta = host.querySelector<HTMLTextAreaElement>('textarea[aria-label="Chữ hiện trên màn hình"]')!;

@@ -6,6 +6,7 @@ import {repoRoot} from '../paths.ts';
 import {childEnv} from './accounts.ts';
 import {shellCommand} from './codexStream.ts';
 import type {ProviderTurn} from './provider.ts';
+import {codexAgents} from './agents.ts';
 import {codexBin} from './runner.ts';
 
 type Params = Record<string, any>;
@@ -285,6 +286,11 @@ async function runServer(o: ProviderTurn): Promise<Terminal> {
         return {kind: 'done', costUsd: null, durationMs: p.turn.durationMs ?? Date.now() - started};
       }
       if (method === 'model/rerouted') model = p.toModel;
+      if ((method === 'item/started' || method === 'item/completed') &&
+          (p.item?.type === 'collabAgentToolCall' || p.item?.type === 'subAgentActivity')) {
+        for (const update of codexAgents(p.item)) o.onEvent(update);
+        continue;
+      }
       const event = progress(method, p, model, outputs);
       if (event?.kind === 'tool' && event.id) {
         if (event.status === 'running') toolDetails.set(event.id, event.detail ?? event.summary);

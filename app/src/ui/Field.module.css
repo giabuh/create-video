@@ -1,9 +1,9 @@
 .field { display: flex; flex-direction: column; gap: 6px; }
 .label { font-size: var(--fs-sm); font-weight: 600; color: var(--text-2); }
 .hint { font-size: var(--fs-sm); color: var(--muted); }
-.error { font-size: var(--fs-sm); color: var(--danger-text); }
+.error { animation: reveal var(--dur) var(--ease); font-size: var(--fs-sm); color: var(--danger-text); }
 .control, .num {
-  background: var(--bg-sunken); border: 1px solid var(--line); border-radius: var(--r-md); color: var(--text);
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md); color: var(--text);
   font: 400 var(--fs-md)/1.4 var(--font); transition: border-color var(--dur-fast) var(--ease);
 }
 .control:hover, .num:hover { border-color: var(--line-strong); }
@@ -20,3 +20,4 @@
 .step { display: grid; place-items: center; width: 36px; height: 36px; flex: none; padding: 0; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--muted); cursor: pointer; }
 .step:hover:not(:disabled) { background: var(--panel-2); color: var(--text); }
 .step:disabled { opacity: .4; cursor: not-allowed; }
+@keyframes reveal { from { opacity: 0; transform: translateY(-3px); } }

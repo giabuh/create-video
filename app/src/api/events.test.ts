@@ -18,7 +18,7 @@ describe('mergeJobs', () => {
 
 describe('keysForPath', () => {
   it('script and terminal progress updates refresh the project workflow', () => {
-    expect(keysForPath('projects/p/script.json')).toEqual([qk.script('p'), qk.workflow('p')]);
+    expect(keysForPath('projects/p/script.json')).toEqual([qk.script('p'), [...qk.projects,'home'], qk.workflow('p')]);
     expect(keysForPath('projects/p/workflow.json')).toEqual([qk.workflow('p')]);
   });
 

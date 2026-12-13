@@ -1,4 +1,4 @@
-import {mkdirSync, readdirSync, statSync, watch, type FSWatcher} from 'node:fs';
+import {mkdirSync, readdirSync, statSync, unwatchFile, watch, watchFile, type FSWatcher} from 'node:fs';
 import path from 'node:path';
 import type {EventBus} from './events.ts';
 import {rel, repoRoot} from './paths.ts';
@@ -50,7 +50,12 @@ export function startWatcher(bus: EventBus): () => void {
     mkdirSync(dir, {recursive: true});
     watchDir(dir, false);
   }
+  // One stat for all tabs. Watch the manifest by path because Vite removes
+  // and recreates the entire assets directory when rebuilding.
+  const manifest = path.join(root, 'app/dist/assets/preview.json');
+  const built = (stat: {size: number}) => { if (stat.size) fire(manifest); };
+  watchFile(manifest, {interval: 500, persistent: false}, built);
   const rootW = watch(root, (_ev, name) => { if (name?.toString() === 'config.json') fire(path.join(root, 'config.json')); });
   rootW.on('error', err => { console.error('watcher error:', err.message); rootW.close(); });
-  return () => { watchers.forEach(w => w.close()); watchers.clear(); rootW.close(); timers.forEach(clearTimeout); timers.clear(); };
+  return () => { unwatchFile(manifest, built); watchers.forEach(w => w.close()); watchers.clear(); rootW.close(); timers.forEach(clearTimeout); timers.clear(); };
 }

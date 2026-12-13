@@ -167,3 +167,12 @@ it('shows the proposed file change when the approval request only references the
   expect(events.find(e => e.kind === 'request')).toMatchObject({detail: expect.stringContaining('storyboard.json')});
   expect(events.at(-2)).toMatchObject({kind: 'tool', id: 'edit', status: 'error'});
 });
+
+it('tracks collab tools and activity on the same child without exposing the prompt',async()=>{
+  const {events}=await turn('agents');
+  const tools=events.filter(e=>e.kind==='tool');
+  expect(tools.map(t=>t.id)).toEqual(['agent:child','agent:child','agent:child']);
+  expect(tools[1].summary).toBe('editor');
+  expect(tools[2]).toMatchObject({agent:{state:'done'},output:'Đã kiểm tra'});
+  expect(JSON.stringify(events)).not.toContain('private');
+});

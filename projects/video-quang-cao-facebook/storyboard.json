@@ -1,0 +1,643 @@
+{
+  "scenes": [
+    {
+      "id": "hook",
+      "say": "Bán gì, học chạy quảng cáo món đó.",
+      "caption": "Bán gì, học chạy quảng cáo món đó.",
+      "notes": "Người bán chụp sản phẩm; ảnh vừa chụp đi vào bản nháp quảng cáo minh họa.",
+      "transition": "cut",
+      "media": [],
+      "motion": [
+        {
+          "component": "video-quang-cao-facebook/Shot",
+          "props": {
+            "src": "b-roll-chup-anh-kien-hang.mp4",
+            "from": 2,
+            "focus": 0.45,
+            "creditOffset": 385
+          },
+          "position": "full",
+          "start": 0,
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none",
+          "duration": 0.88
+        },
+        {
+          "component": "video-quang-cao-facebook/Shot",
+          "props": {
+            "src": "b-roll-chup-san-pham-bang-dien-thoai.mp4",
+            "from": 8.8,
+            "focus": 0.5
+          },
+          "position": "full",
+          "start": 0.88,
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "video-quang-cao-facebook/Campaign",
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "click-select-click.mp3",
+          "props": {
+            "step": "hook",
+            "title": "Bán gì,",
+            "detail": "món đó.",
+            "itemsAt": [
+              "học",
+              "món"
+            ]
+          },
+          "enter": "none"
+        }
+      ],
+      "pauseAfter": 0.46,
+      "mediaTransition": "cut"
+    },
+    {
+      "id": "pain",
+      "say": "Bạn đã có hàng để bán, hay đang nhận lịch cho khách? Muốn chạy quảng cáo Phây Búc mà chưa biết bắt đầu từ đâu?",
+      "caption": "Bạn đã có hàng để bán, hay đang nhận lịch cho khách? Muốn chạy quảng cáo Facebook mà chưa biết bắt đầu từ đâu?",
+      "notes": "Bản nháp có ảnh, nhưng các phần chọn khách và viết nội dung vẫn để trống.",
+      "transition": "cut",
+      "media": [],
+      "motion": [
+        {
+          "component": "video-quang-cao-facebook/Shot",
+          "props": {
+            "src": "b-roll-dan-bang-keo-dong-don.mp4",
+            "from": 0.4,
+            "focus": 0.5
+          },
+          "position": "full",
+          "start": 0,
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none",
+          "duration": 1.65
+        },
+        {
+          "component": "video-quang-cao-facebook/Shot",
+          "props": {
+            "src": "b-roll-nhan-tin-dien-thoai.mp4",
+            "from": 17.7,
+            "focus": 0.5
+          },
+          "position": "full",
+          "start": 1.65,
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none",
+          "duration": 1.36
+        },
+        {
+          "component": "video-quang-cao-facebook/Shot",
+          "props": {
+            "src": "phone-photo-table.jpg",
+            "from": 0,
+            "focus": 0.5
+          },
+          "position": "full",
+          "start": 3.01,
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none",
+          "duration": 1.35
+        },
+        {
+          "component": "video-quang-cao-facebook/Shot",
+          "props": {
+            "src": "hook-woman-stressed-laptop.jpg",
+            "from": 0,
+            "focus": 0.5
+          },
+          "position": "full",
+          "start": 4.36,
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "video-quang-cao-facebook/Campaign",
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none",
+          "props": {
+            "step": "pain",
+            "title": "Sản phẩm hay dịch vụ?",
+            "detail": "Bắt đầu từ đâu?",
+            "itemsAt": [
+              "nhận lịch",
+              "Muốn",
+              "bắt đầu"
+            ]
+          },
+          "enter": "none"
+        }
+      ],
+      "pauseAfter": 0.36,
+      "mediaTransition": "cut"
+    },
+    {
+      "id": "class",
+      "say": "Ở lớp Quảng cáo Phây Búc thực chiến với Ây Ai, bạn được học từ đầu.",
+      "caption": "Ở lớp Quảng cáo Facebook thực chiến với AI, bạn được học từ đầu.",
+      "notes": "Tên khóa học xuất hiện cạnh bản nháp.",
+      "transition": "cut",
+      "media": [
+        {
+          "src": "sv-facebook-giang-vien-trinh-bay.jpg",
+          "from": 0,
+          "effect": "zoom-in",
+          "focus": [
+            0.13,
+            0.5
+          ],
+          "fit": "cover",
+          "duration": 1.81
+        },
+        {
+          "src": "video-doc-lop-hoc-dong-hoc-vien-tai-phong-may.mp4",
+          "from": 6,
+          "effect": "zoom-in",
+          "focus": [
+            0.5,
+            0.5
+          ],
+          "fit": "cover"
+        }
+      ],
+      "motion": [
+        {
+          "component": "video-quang-cao-facebook/Campaign",
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "whoosh-fast-small-sweep-transition.mp3",
+          "props": {
+            "step": "class",
+            "title": "Quảng cáo Facebook",
+            "detail": "Thực chiến với AI",
+            "itemsAt": [
+              "thực chiến",
+              "học"
+            ]
+          },
+          "enter": "none"
+        }
+      ],
+      "pauseAfter": 0.36,
+      "mediaTransition": "cut"
+    },
+    {
+      "id": "proof",
+      "say": "Ngay tại lớp, giảng viên kèm bạn một kèm một. Bạn thực hành trên chính sản phẩm hoặc dịch vụ mình đang bán.",
+      "caption": "Ngay tại lớp, giảng viên kèm bạn 1-1. Bạn thực hành trên chính sản phẩm hoặc dịch vụ mình đang bán.",
+      "notes": "Dùng ảnh lớp học Sao Việt, đặt cạnh bài quảng cáo minh họa.",
+      "transition": "cut",
+      "media": [
+        {
+          "src": "07-khoa-hoc-tin-hoc-van-phong.jpg",
+          "from": 0,
+          "effect": "zoom-in",
+          "focus": [
+            0.48,
+            0.5
+          ],
+          "fit": "cover",
+          "duration": 1.26
+        },
+        {
+          "src": "video-ngang-giang-vien-kem-hoc-vien-autocad.mp4",
+          "from": 5,
+          "effect": "zoom-in",
+          "focus": [
+            0.32,
+            0.5
+          ],
+          "fit": "cover",
+          "duration": 1.18
+        },
+        {
+          "src": "video-doc-hoc-vien-nu-hoc-tren-laptop-ghi-chep.mp4",
+          "from": 1,
+          "effect": "zoom-in",
+          "focus": [
+            0.5,
+            0.5
+          ],
+          "fit": "cover",
+          "duration": 1.51
+        },
+        {
+          "src": "video-doc-hoc-vien-tre-thuc-hanh-lap-trinh-va-van-phong.mp4",
+          "from": 2,
+          "effect": "zoom-in",
+          "focus": [
+            0.5,
+            0.5
+          ],
+          "fit": "cover"
+        }
+      ],
+      "motion": [
+        {
+          "component": "video-quang-cao-facebook/Campaign",
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none",
+          "props": {
+            "step": "proof",
+            "title": "Giảng viên kèm 1-1",
+            "detail": "Sản phẩm hoặc dịch vụ của bạn",
+            "itemsAt": [
+              "kèm",
+              "thực hành"
+            ]
+          },
+          "enter": "none"
+        }
+      ],
+      "pauseAfter": 0.36,
+      "mediaTransition": "cut"
+    },
+    {
+      "id": "practice",
+      "say": "Bạn bắt đầu bằng việc chọn khách muốn tiếp cận. Rồi dùng Ây Ai viết nháp bài để mời khách hỏi hàng hoặc đặt lịch.",
+      "caption": "Bạn bắt đầu bằng việc chọn khách muốn tiếp cận. Rồi dùng AI viết nháp bài để mời khách hỏi hàng hoặc đặt lịch.",
+      "notes": "Bản nháp có nhóm khách và lời mời nhắn tin minh họa, lần lượt theo lời đọc.",
+      "transition": "cut",
+      "media": [],
+      "motion": [
+        {
+          "component": "video-quang-cao-facebook/Shot",
+          "props": {
+            "src": "b-roll-chup-anh-kien-hang.mp4",
+            "from": 9,
+            "focus": 0.42,
+            "creditOffset": 385
+          },
+          "position": "full",
+          "start": 0,
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none",
+          "duration": 1.08
+        },
+        {
+          "component": "video-quang-cao-facebook/Shot",
+          "props": {
+            "src": "b-roll-viet-danh-sach-viec-can-lam.mp4",
+            "from": 1,
+            "focus": 0.5
+          },
+          "position": "full",
+          "start": 1.08,
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none",
+          "duration": 1.29
+        },
+        {
+          "component": "video-quang-cao-facebook/Shot",
+          "props": {
+            "src": "b-roll-chup-san-pham-bang-dien-thoai.mp4",
+            "from": 30,
+            "focus": 0.5
+          },
+          "position": "full",
+          "start": 2.37,
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none",
+          "duration": 1.56
+        },
+        {
+          "component": "video-quang-cao-facebook/Shot",
+          "props": {
+            "src": "cosmetic-jar-hands.jpg",
+            "from": 0,
+            "focus": 0.5
+          },
+          "position": "full",
+          "start": 3.93,
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "video-quang-cao-facebook/Campaign",
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "click-select-click.mp3",
+          "props": {
+            "step": "practice",
+            "title": "Chọn khách phù hợp",
+            "detail": "Viết với AI",
+            "itemsAt": [
+              "chọn",
+              "dùng",
+              "hỏi hàng"
+            ]
+          },
+          "enter": "none"
+        }
+      ],
+      "pauseAfter": 0.36,
+      "mediaTransition": "cut"
+    },
+    {
+      "id": "results",
+      "say": "Có bài rồi, bạn tập thiết lập quảng cáo và chọn ngân sách. Khi có kết quả, bạn tập đọc số liệu để biết cần chỉnh gì.",
+      "caption": "Có bài rồi, bạn tập thiết lập quảng cáo và chọn ngân sách. Khi có kết quả, bạn tập đọc số liệu để biết cần chỉnh gì.",
+      "notes": "Theo cùng bài quảng cáo từ phần thiết lập sang báo cáo minh họa.",
+      "transition": "cut",
+      "media": [],
+      "motion": [
+        {
+          "component": "video-quang-cao-facebook/Shot",
+          "props": {
+            "src": "video-doc-hoc-vien-nu-thuc-hanh-tin-hoc-van-phong.mp4",
+            "from": 1,
+            "focus": 0.5
+          },
+          "position": "full",
+          "start": 0,
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none",
+          "duration": 2.15
+        },
+        {
+          "component": "video-quang-cao-facebook/Shot",
+          "props": {
+            "src": "b-roll-bam-may-tinh-ngan-sach.mp4",
+            "from": 1,
+            "focus": 0.55
+          },
+          "position": "full",
+          "start": 2.15,
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none",
+          "duration": 1.09
+        },
+        {
+          "component": "video-quang-cao-facebook/Shot",
+          "props": {
+            "src": "b-roll-phan-tich-bieu-do-tren-ban.mp4",
+            "from": 6,
+            "focus": 0.46
+          },
+          "position": "full",
+          "start": 3.24,
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none",
+          "duration": 1.81
+        },
+        {
+          "component": "video-quang-cao-facebook/Shot",
+          "props": {
+            "src": "video-doc-hoc-vien-nam-thuc-hanh-excel.mp4",
+            "from": 3,
+            "focus": 0.5
+          },
+          "position": "full",
+          "start": 5.05,
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "video-quang-cao-facebook/Campaign",
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "none",
+          "props": {
+            "step": "results",
+            "title": "Thiết lập quảng cáo",
+            "detail": "Đọc kết quả",
+            "itemsAt": [
+              "ngân sách",
+              "kết quả",
+              "số liệu"
+            ]
+          },
+          "enter": "none"
+        }
+      ],
+      "pauseAfter": 0.36,
+      "mediaTransition": "cut"
+    },
+    {
+      "id": "opening",
+      "say": "Tháng mười hai, Tin Học Sao Việt khai giảng tại Thuận An và Dĩ An.",
+      "caption": "Tháng 12, Tin Học Sao Việt khai giảng tại Thuận An và Dĩ An.",
+      "notes": "Giữ hình thu nhỏ của bài quảng cáo cạnh thông tin khai giảng.",
+      "transition": "cut",
+      "media": [
+        {
+          "src": "12-lop-hoc-autocad.jpg",
+          "from": 0,
+          "effect": "zoom-in",
+          "focus": [
+            0.46,
+            0.5
+          ],
+          "fit": "cover",
+          "duration": 1.94
+        },
+        {
+          "src": "video-ngang-giao-vien-huong-dan-lop-tin-hoc-dong-hoc-vien.mp4",
+          "from": 15,
+          "effect": "zoom-in",
+          "focus": [
+            0.52,
+            0.5
+          ],
+          "fit": "cover"
+        }
+      ],
+      "motion": [
+        {
+          "component": "video-quang-cao-facebook/Campaign",
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "whoosh-fast-small-sweep-transition.mp3",
+          "props": {
+            "step": "opening",
+            "title": "Khai giảng tháng 12",
+            "detail": "Thuận An  •  Dĩ An",
+            "itemsAt": [
+              "khai giảng",
+              "Thuận An"
+            ]
+          },
+          "enter": "none"
+        }
+      ],
+      "pauseAfter": 0.75,
+      "mediaTransition": "cut"
+    },
+    {
+      "id": "offer",
+      "say": "Đăng ký trong tháng mười hai, bạn được giảm ba mươi lăm phần trăm học phí.",
+      "caption": "Đăng ký trong tháng 12, bạn được giảm 35% học phí.",
+      "notes": "Thông tin ưu đãi xuất hiện ngay sau hai địa điểm trên cùng bố cục.",
+      "transition": "cut",
+      "media": [
+        {
+          "src": "video-doc-nhieu-hoc-vien-thuc-hanh-tin-hoc-van-phong.mp4",
+          "from": 6,
+          "effect": "zoom-in",
+          "focus": [
+            0.5,
+            0.5
+          ],
+          "fit": "cover",
+          "duration": 1.81
+        },
+        {
+          "src": "sv-facebook-hoc-vien-thuc-hanh.jpg",
+          "from": 0,
+          "effect": "zoom-in",
+          "focus": [
+            0.5,
+            0.5
+          ],
+          "fit": "cover"
+        }
+      ],
+      "motion": [
+        {
+          "component": "video-quang-cao-facebook/Campaign",
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "click-select-click.mp3",
+          "props": {
+            "step": "offer",
+            "title": "Giảm 35%",
+            "detail": "học phí",
+            "itemsAt": [
+              "tháng",
+              "giảm"
+            ]
+          },
+          "enter": "none"
+        }
+      ],
+      "pauseAfter": 0.65,
+      "mediaTransition": "cut"
+    },
+    {
+      "id": "cta",
+      "say": "Nhắn Za lô ngay để Sao Việt tư vấn chi tiết cho bạn nhé.",
+      "caption": "Nhắn Zalo ngay để Sao Việt tư vấn chi tiết cho bạn nhé.",
+      "notes": "Giữ ảnh sản phẩm nhỏ cạnh lời mời nhắn Zalo và số tư vấn.",
+      "transition": "cut",
+      "media": [],
+      "motion": [
+        {
+          "component": "video-quang-cao-facebook/Shot",
+          "props": {
+            "src": "b-roll-nhan-tin-dien-thoai.mp4",
+            "from": 2,
+            "focus": 0.5
+          },
+          "position": "full",
+          "start": 0,
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none",
+          "duration": 1.41
+        },
+        {
+          "component": "video-quang-cao-facebook/Shot",
+          "props": {
+            "src": "15-hoc-ve-autocad-tai-tphcm.jpg",
+            "from": 0,
+            "focus": 0.46
+          },
+          "position": "full",
+          "start": 1.41,
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "video-quang-cao-facebook/Campaign",
+          "position": "full",
+          "backdrop": "none",
+          "exit": "none",
+          "sfx": "whoosh-fast-small-sweep-transition.mp3",
+          "props": {
+            "step": "cta",
+            "title": "Nhắn Zalo",
+            "detail": "0876 929 145",
+            "itemsAt": [
+              "Za",
+              "tư vấn"
+            ]
+          },
+          "enter": "none"
+        }
+      ],
+      "pauseAfter": 1.65,
+      "mediaTransition": "cut"
+    }
+  ],
+  "template": "fast-cut",
+  "brand": "demo",
+  "voice": "phuong",
+  "music": {
+    "file": "Raising Me Higher - Ahjay Stelino.mp3",
+    "volume": 0.3,
+    "duckTo": 0.1
+  },
+  "targetSeconds": 45,
+  "tts": {
+    "speed": 1.06,
+    "pauseAfter": 0.18
+  },
+  "captions": {
+    "size": 50,
+    "maxWords": 5,
+    "box": true,
+    "safe": true
+  },
+  "transition": {
+    "scene": "cut",
+    "media": "cut",
+    "duration": 0.2
+  },
+  "sfx": {
+    "volume": 0.22,
+    "minGap": 0.5
+  }
+}

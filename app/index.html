@@ -5,9 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Reel Studio</title>
     <script>
-      // Apply theme and text size before first paint (no flash). Keep in sync with src/ui/theme.tsx.
+      // Apply display settings before first paint (no flash). Keep in sync with src/ui/theme.tsx.
       try {
         var t = localStorage.getItem('reel.theme'), z = localStorage.getItem('reel.textSize');
+        var motion = localStorage.getItem('reel.motion');
+        document.documentElement.dataset.motion = motion === 'off' || motion === 'light' ? motion : 'full';
         var dark = t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.dataset.theme = dark ? 'dark' : 'light';
         document.documentElement.style.fontSize = z === 'xl' ? '125%' : z === 'lg' ? '112.5%' : '100%';

@@ -2,7 +2,7 @@
 .video { width: 100%; height: 100%; display: block; object-fit: cover; opacity: 0; transition: opacity var(--dur) var(--ease); }
 .contain { object-fit: contain; background: #000; }
 .ready .video { opacity: 1; }
-.shim { position: absolute; inset: 0; background: linear-gradient(100deg, var(--panel-3) 30%, var(--panel-2) 50%, var(--panel-3) 70%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+.shim { position: absolute; inset: 0; background: linear-gradient(100deg, var(--panel-3) 30%, var(--panel-2) 50%, var(--panel-3) 70%); background-size: 200% 100%; animation: shimmer 1.4s linear var(--motion-repeat, infinite); }
 @keyframes shimmer { from { background-position: 200% 0 } to { background-position: -200% 0 } }
 .ph { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: var(--sp-2); text-align: center; color: var(--muted); font-size: var(--fs-sm); background: var(--panel-2); }
 .name { max-width: 100%; overflow-wrap: anywhere; }

@@ -1,4 +1,8 @@
-.header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-4); flex-wrap: wrap; margin-bottom: var(--sp-6); }
-.title { margin: 0; font-size: var(--fs-2xl); font-weight: 800; line-height: 1.2; letter-spacing: -.01em; }
-.subtitle { margin-top: var(--sp-1); color: var(--muted); font-size: var(--fs-sm); }
+.header { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); flex-wrap: wrap; margin-bottom: var(--sp-1); }
+.title { margin: 0; font-size: var(--fs-2xl); font-weight: 700; line-height: 1.2; letter-spacing: -.04em; }
+.subtitle { margin-top: var(--sp-2); color: var(--muted); font-size: var(--fs-md); }
 .actions { display: flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: var(--sp-2); }
+@media (max-width: 650px) {
+  .title { font-size: 1.625rem; }
+  .actions { width: 100%; }
+}

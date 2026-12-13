@@ -38,7 +38,7 @@ export function VersionCard({v, size, register, row, onApprove, onRetry, onCance
         {v.approved && <Chip tone="success">Đã duyệt</Chip>}
         {v.kind === 'draft' && <Chip>{QUALITY.draft}</Chip>}
       </div>
-      <div className={s.viewer} data-viewer>
+      <div className={s.viewer} data-playing={playing} data-viewer>
         <div className={s.stage}>
           <div className={s.frame} style={{'--ar': width / height} as React.CSSProperties}>
             <video ref={ref} src={`/${v.file}`} preload="metadata" playsInline muted={muted} onClick={toggle}

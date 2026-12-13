@@ -1,5 +1,6 @@
 import {readdir, rm, stat} from 'node:fs/promises';
 import path from 'node:path';
+import {checkReferences} from './history.ts';
 import {Hono} from 'hono';
 import {MEDIA_EXTS, MUSIC_EXTS, PathError, safeJoin} from '../paths.ts';
 import {Conflict, readJsonOr, writeJsonAtomic} from '../store.ts';
@@ -44,6 +45,7 @@ export function libraryRoutes({jobs}: Deps): Hono {
     const sbs = await Promise.all(dirs.map(d => readStoryboardOrNull(d.name)));
     dirs.forEach((d, i) => { if (sbs[i]?.data.music?.file === name) throw new HttpError(409, `Dự án "${d.name}" đang dùng bài nhạc này`); });
     await stat(safeJoin('music', name)).catch(() => { throw new HttpError(404, 'unknown music'); });
+    await checkReferences(name, c.req.query('history'));
     await rm(safeJoin('music', name));
     return c.body(null, 204);
   });
@@ -60,6 +62,7 @@ export function libraryRoutes({jobs}: Deps): Hono {
     const name = plainName(c.req.param('name'));
     if (!MUSIC_EXTS.includes(path.extname(name).toLowerCase())) throw new HttpError(400, 'not a sound file');
     await stat(safeJoin('sfx', name)).catch(() => { throw new HttpError(404, 'unknown sfx'); });
+    await checkReferences(name, c.req.query('history'));
     await rm(safeJoin('sfx', name));
     return c.body(null, 204);
   });
@@ -91,6 +94,7 @@ export function libraryRoutes({jobs}: Deps): Hono {
     const onDisk = await readdir(safeJoin('library')).then(l => l.includes(name), () => false);
     if (!onDisk && !Object.hasOwn(idx.data, name)) throw new HttpError(404, 'unknown media');
     const stem = path.parse(name).name;
+    await checkReferences(name, c.req.query('history'));
     await rm(file, {force: true});
     await rm(safeJoin('library', 'thumbs', `${stem}.jpg`), {force: true});
     if (Object.hasOwn(idx.data, name)) {

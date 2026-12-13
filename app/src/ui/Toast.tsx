@@ -5,7 +5,7 @@ import {IconButton} from './IconButton.tsx';
 import {Button} from './Button.tsx';
 import o from './Overlay.module.css';
 
-type ToastInput = {title: string; description?: string; tone?: 'info' | 'success' | 'error'; action?: {label: string; onClick(): void}; download?: {label: string; href: string}; duration?: number};
+type ToastInput = {group?: string; title: string; description?: string; tone?: 'info' | 'success' | 'error'; action?: {label: string; onClick(): void}; download?: {label: string; href: string}; duration?: number};
 type Item = ToastInput & {id: number};
 
 const MAX = 4;
@@ -16,7 +16,8 @@ const emit = () => subs.forEach((f) => f());
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 
 export function toast(t: ToastInput): void {
-  items = [...items, {...t, id: nextId++}].slice(-MAX);
+  const others = t.group ? items.filter(x => x.group !== t.group) : items;
+  items = [...others, {...t, id: nextId++}].slice(-MAX);
   emit();
 }
 const dismiss = (id: number) => { items = items.filter((x) => x.id !== id); emit(); };

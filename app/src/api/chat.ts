@@ -26,7 +26,7 @@ export const useChat = (id: string | null, poll = false) =>
   useQuery({
     queryKey: chatKeys.one(id ?? ''),
     enabled: id !== null,
-    refetchInterval: poll ? 2000 : false,
+    refetchInterval: poll ? 15_000 : false,
     queryFn: ({signal}) => api<ChatDetail>(`/chats/${id}`, {signal}),
   });
 export function useCreateChat() {
@@ -49,6 +49,8 @@ export function useSendChat() {
     }: {
       id: string;
       text: string;
+      requestId?:string;
+      noteIds?:string[];
       account: string;
       model?: string;
       effort?: string;
@@ -88,6 +90,12 @@ const subscribe = (f: () => void) => {
 };
 const emit = () => subs.forEach(f => f());
 
+// Keep the full stream, but notify React once per burst of CLI tokens.
+let streamTimer: ReturnType<typeof setTimeout> | undefined;
+function emitStream() {
+  streamTimer ??= setTimeout(() => { streamTimer = undefined; emit(); }, 40);
+}
+
 export function onChatEvent(ev: Extract<ServerEvent, {type: 'chat' | 'chatBusy' | 'chatChanged'}>, qc: QueryClient): void {
   if (ev.type === 'chatBusy') {
     busy = ev.chatId;
@@ -106,6 +114,11 @@ export function onChatEvent(ev: Extract<ServerEvent, {type: 'chat' | 'chatBusy' 
     if (e.kind === 'output')
       streams.set(id, {...stream, output: {...stream.output, [e.id]: ((stream.output[e.id] ?? '') + e.text).slice(-24000)}});
     if (e.kind === 'text') streams.set(id, {...stream, draft: ''});
+    if (e.kind === 'tool' && e.id && e.status !== 'running' && e.output !== undefined && Object.hasOwn(stream.output, e.id)) {
+      const output = {...stream.output};
+      delete output[e.id];
+      streams.set(id, {...stream, output});
+    }
     if (e.kind === 'done' || e.kind === 'error' || e.kind === 'request') {
       if (e.kind !== 'request') streams.delete(id);
       const c = qc.getQueryData<ChatDetail>(chatKeys.one(id))?.chat;
@@ -129,10 +142,21 @@ export function onChatEvent(ev: Extract<ServerEvent, {type: 'chat' | 'chatBusy' 
       )
         toast({title, description: c?.title});
     }
+    if (e.kind === 'delta' || e.kind === 'output') return emitStream();
     emit();
-    if (e.kind === 'delta' || e.kind === 'output') return;
+    const key = chatKeys.one(id);
+    const state = qc.getQueryState<ChatDetail>(key);
+    const cached = state?.data;
+    // A concurrent snapshot can include this event already. A gap or a fetch in
+    // progress needs reconciliation with the persisted transcript.
+    if (cached && state.fetchStatus === 'idle' && !state.isInvalidated && ev.index !== undefined && ev.index <= cached.events.length) {
+      if (ev.index === cached.events.length) qc.setQueryData(key, {...cached, events: [...cached.events, e]});
+    } else {
+      void qc.invalidateQueries({queryKey: key});
+    }
+  } else {
+    void qc.invalidateQueries({queryKey: chatKeys.one(id)});
   }
-  void qc.invalidateQueries({queryKey: chatKeys.one(id)});
   if (ev.type === 'chatChanged' || ev.event.kind === 'user' || ev.event.kind === 'done' || ev.event.kind === 'error')
     void qc.invalidateQueries({queryKey: chatKeys.list});
 }
@@ -141,6 +165,7 @@ export function resetChatDrafts(): void {
   emit();
 }
 export const getChatDraft = (id: string) => streams.get(id)?.draft ?? '';
+export const useChatDrafting = (id: string | null) => useSyncExternalStore(subscribe, () => !!id && !!getChatDraft(id));
 export const useChatStream = (id: string | null) => useSyncExternalStore(subscribe, () => (id ? (streams.get(id) ?? blank) : blank));
 export const useChatRuns = () => useSyncExternalStore(subscribe, () => runs);
 // Panel open state: any screen (e.g. the editor top bar) can open it.
@@ -164,20 +189,6 @@ export const useChatInsert = (): string => useSyncExternalStore(subscribe, () =>
 export function takeChatInsert(): string {
   const t = insert;
   insert = '';
-  if (t) emit();
-  return t;
-}
-
-// A message to send right away (the script view's Chọn / Duyệt). The chat body sends it, or keeps it as a draft when it cannot send now.
-let autoSend = '';
-export function sendChatText(text: string): void {
-  autoSend = text;
-  emit();
-}
-export const useChatAutoSend = (): string => useSyncExternalStore(subscribe, () => autoSend);
-export function takeChatAutoSend(): string {
-  const t = autoSend;
-  autoSend = '';
   if (t) emit();
   return t;
 }

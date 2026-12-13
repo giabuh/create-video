@@ -33,3 +33,12 @@
 .banner { flex-basis: 100%; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--bg-sunken); border: 1px solid var(--line-strong); font-size: var(--fs-sm); font-weight: 600; }
 .voice { width: clamp(9rem, 12vw, 13rem); flex: none; }
 .save { font-size: var(--fs-sm); color: var(--muted); white-space: nowrap; display: inline-flex; align-items: center; gap: var(--sp-1); }
+.count { padding: 0 var(--sp-1); border-radius: var(--r-sm); background: var(--warning-soft); color: var(--warning-text); line-height: 1.4; }
+.quick{display:flex;align-items:center;gap:4px;order:3}
+.actions[data-writing] > button:not(:last-child){display:none}
+@media(min-width:851px){.top{min-height:60px}.actions{margin-left:0}}
+@media(max-width:580px){
+  .top{display:flex;flex-wrap:wrap}.quick{margin-left:auto}
+  .compactActions{display:flex;order:4}.compactActions>button{padding-inline:8px;font-size:var(--fs-sm)}
+  .identity{min-width:60px}.voice,.quick>button:last-child{display:none}
+}

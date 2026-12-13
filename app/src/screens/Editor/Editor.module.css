@@ -4,7 +4,7 @@
 }
 .top { padding: var(--sp-3) var(--sp-5); border-bottom: 1px solid var(--line); }
 .state { padding: var(--sp-6); }
-.work { display: grid; grid-template-columns: minmax(0, 1fr) var(--chat-width, 30%); flex: 1; min-width: 0; min-height: 0; }
+.work { display: grid; grid-template-columns: minmax(0, 1fr) var(--chat-width, 25%); flex: 1; min-width: 0; min-height: 0; }
 .center {
   display: flex; flex-direction: column; min-height: 0; min-width: 0;
   padding: 0 clamp(10px, 1.15vw, 20px) var(--sp-3); container-type: inline-size;
@@ -58,3 +58,8 @@
 .empty button { margin-top: var(--sp-3); color: var(--accent-text); }
 .empty h2 { margin: var(--sp-3) 0 var(--sp-1); color: var(--text); font-size: var(--fs-xl); }
 .empty p { margin: 0; max-width: 44ch; }
+@media (min-width:851px){
+  .work[data-closed]{grid-template-columns:minmax(0,1fr) 0}
+  .work[data-closed] .chat{visibility:hidden;transform:translateX(100%);pointer-events:none}
+  .chat{transition:transform var(--dur-slow) var(--ease),visibility var(--dur)}
+}

@@ -1,6 +1,6 @@
 import {QueryClient} from '@tanstack/react-query';
 import {describe, expect, it} from 'vitest';
-import {getChatDraft, insertChatText, onChatEvent, resetChatDrafts, sendChatText, takeChatAutoSend, takeChatInsert} from './chat.ts';
+import {getChatDraft, insertChatText, onChatEvent, resetChatDrafts, takeChatInsert} from './chat.ts';
 
 describe('chat draft lifecycle', () => {
   it('delta -> reset -> text', () => {
@@ -25,10 +25,16 @@ describe('chat insert store', () => {
   });
 });
 
-describe('auto-send queue', () => {
-  it('is taken once', () => {
-    sendChatText('Tôi duyệt kịch bản.');
-    expect(takeChatAutoSend()).toBe('Tôi duyệt kịch bản.');
-    expect(takeChatAutoSend()).toBe('');
-  });
+it('applies persisted chat events in sequence, ignores repeats and refetches a gap', () => {
+  const qc = new QueryClient();
+  const key = ['chat', 'c'];
+  qc.setQueryData(key, {chat: {id: 'c'}, events: []});
+  const send = (index: number) => onChatEvent({type: 'chat', chatId: 'c', index, event: {kind: 'text', text: String(index)}}, qc);
+  send(0);
+  send(0);
+  send(1);
+  expect(qc.getQueryData(key)).toMatchObject({events: [{text: '0'}, {text: '1'}]});
+  expect(qc.getQueryState(key)?.isInvalidated).toBe(false);
+  send(3);
+  expect(qc.getQueryState(key)?.isInvalidated).toBe(true);
 });

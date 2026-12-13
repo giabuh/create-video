@@ -8,17 +8,23 @@ const out = o => process.stdout.write(JSON.stringify(o) + '\n');
 let prompt = '';
 process.stdin.setEncoding('utf8');
 if (args[0] === 'app-server') {
-  let threadId, mode, model, dev;
+  let threadId, mode, model, dev, access;
   const turnId = 'turn';
   const notify = (method, params) => out({method, params: {threadId, turnId, ...params}});
   createInterface({input: process.stdin}).on('line', line => {
     const {id, method, params: p} = JSON.parse(line);
     const reply = result => out({id, result});
     if (method === 'initialize') reply({});
+    if (method === 'account/rateLimits/read') {
+      const now = Math.floor(Date.now()/1000);
+      reply({rateLimits:{limitId:'codex',primary:{usedPercent:14,windowDurationMins:300,resetsAt:now+3600},
+        secondary:{usedPercent:41,windowDurationMins:10080,resetsAt:now+172800}}});
+    }
     if (method === 'thread/start' || method === 'thread/resume') {
       threadId = p.threadId ?? randomUUID();
       mode = p.threadId ? 'resume' : 'new';
       model = p.model;
+      access = p.sandbox + ' ' + p.approvalPolicy;
       dev = p.developerInstructions ? 'yes' : 'no';
       reply({thread: {id: threadId}});
     }
@@ -27,6 +33,10 @@ if (args[0] === 'app-server') {
     if (method === 'turn/start') {
       reply({turn: {id: turnId}});
       const input = p.input[0].text;
+      if (input === 'CHECK_ACCESS') {
+        notify('item/completed',{item:{type:'subAgentActivity',id:'spawn',kind:'started',agentThreadId:'child',agentPath:'/root/editor'}});
+        notify('item/completed',{item:{type:'collabAgentToolCall',id:'wait',tool:'wait',receiverThreadIds:['child'],agentsStates:{child:{status:'completed',message:'Đã xem cảnh mở đầu'}}}});
+      }
       const item = {
         type: 'commandExecution',
         id: 'shell',
@@ -47,7 +57,7 @@ if (args[0] === 'app-server') {
         (model ? ' -m=' + model : '') +
         (p.effort ? ' -c=' + JSON.stringify(p.effort) : '') +
         ' prompt=' +
-        input;
+        (input === 'CHECK_ACCESS' ? access : input);
       notify('item/completed', {item: {id: 'msg', type: 'agentMessage', text}});
       notify('turn/completed', {turn: {id: turnId, status: 'completed'}});
     }

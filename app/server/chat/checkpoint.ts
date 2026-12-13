@@ -1,151 +1,123 @@
-import {isUtf8} from 'node:buffer';
 import {randomUUID} from 'node:crypto';
-import {constants, link, lstat, mkdir, open, readdir, rename, unlink, writeFile} from 'node:fs/promises';
+import {rmdir, stat, unlink, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import type {Checkpoint, RestoreResult, SourceChange} from '../../shared/checkpoint.ts';
-import {repoRoot, SLUG_RE} from '../paths.ts';
-import {HttpError, isObj} from '../routes/util.ts';
+import type {HistoryDetail, HistoryPoint} from '../../shared/history.ts';
+import type {Engine} from '../../shared/types.ts';
+import {safeJoin} from '../paths.ts';
+import {HttpError} from '../routes/util.ts';
 import {withSlugLock} from '../slugLock.ts';
-import {chatDir} from './store.ts';
+import {compare, type Sources} from './historyParts.ts';
+import {capture, conflict, diff, directory, identity, load, location, replace, verify} from './historySources.ts';
+import {compact, findPoint, mediaNames, readHistory, readSources, savePoint, type Meta} from './historyStore.ts';
 
-type Sources = Record<string, string>;
-
-function location(chatId: string, slug: string, id: string) {
-  const key = /^[a-zA-Z0-9_-]{1,128}$/;
-  if (typeof slug !== 'string' || !SLUG_RE.test(slug) || ![chatId, id].every(s => typeof s === 'string' && key.test(s))) throw new HttpError(400, 'Mã mốc không hợp lệ.');
-  return path.join(chatDir(), 'checkpoints', chatId, id);
-}
-
-function sourcePath(slug: string, name: string): boolean {
-  if (name.split('/').some(part => !part || part.startsWith('.') || /[\\:\x00-\x1f]/.test(part))) return false;
-  const project = `projects/${slug}/`;
-  if (name.startsWith(project)) return /^(script\.json|storyboard\.json|[^/]+\.md)$/.test(name.slice(project.length)) && !name.endsWith('/CREDITS.md');
-  return name.startsWith(`studio/src/videos/${slug}/`) && /\.(?:[jt]sx?|css|json|md)$/.test(name);
-}
-
-const unsafe = () => new HttpError(409, 'Đường dẫn không an toàn. Hãy kiểm tra liên kết tượng trưng trong dự án và lịch sử.');
-const missing = (e: unknown) => (e as NodeJS.ErrnoException).code === 'ENOENT';
-
-// Walk from the filesystem root, never using recursive mkdir through an unchecked parent.
-async function directory(dir: string, create = false): Promise<boolean> {
-  const absolute = path.resolve(dir);
-  let parent = path.parse(absolute).root;
-  for (const part of absolute.slice(parent.length).split(path.sep)) {
-    parent = path.join(parent, part);
-    let stat = await lstat(parent).catch(e => { if (!missing(e)) throw e; });
-    if (!stat) {
-      if (!create) return false;
-      await mkdir(parent, {mode: 0o700}).catch(e => { if (e.code !== 'EEXIST') throw e; });
-      stat = await lstat(parent);
+// The caller holds the project lock across both source captures and the write.
+// A rejected edit (e.g. stale base revision) must never create a restore point.
+export async function recordEdit<T>(slug: string, meta: Meta, edit: () => Promise<T>): Promise<T> {
+  const before = await capture(slug);
+  const value = await edit();
+  const after = await capture(slug);
+  if (diff(before, after).length || meta.approved || meta.pinned) {
+    if (meta.group === 'storyboard') {
+      const {parts} = compare(before, after);
+      meta = {...meta, group: parts.length === 1 ? parts[0].typingKey : undefined};
     }
-    if (!stat.isDirectory()) throw unsafe();
+    await savePoint(slug, before, after, meta);
   }
-  return true;
-}
-
-async function text(file: string): Promise<string> {
-  const handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
-    .catch(e => { if (e.code === 'ELOOP') throw unsafe(); throw e; });
-  try {
-    const stat = await handle.stat();
-    if (!stat.isFile() || stat.nlink !== 1) throw unsafe();
-    const bytes = await handle.readFile();
-    if (!isUtf8(bytes)) throw new HttpError(409, 'Tệp nguồn không phải văn bản UTF-8.');
-    return bytes.toString('utf8');
-  } finally { await handle.close(); }
-}
-
-async function capture(slug: string): Promise<Sources> {
-  const sources: Sources = {};
-  async function walk(dir: string, recursive: boolean) {
-    const folder = path.join(repoRoot(), dir);
-    if (!await directory(folder)) return;
-    const entries = await readdir(folder, {withFileTypes: true});
-    for (const entry of entries) {
-      const name = dir + '/' + entry.name;
-      if (entry.isSymbolicLink() && (recursive || sourcePath(slug, name))) throw unsafe();
-      if (entry.isDirectory() && recursive && !entry.name.startsWith('.')) await walk(name, true);
-      if (entry.isFile() && sourcePath(slug, name)) sources[name] = await text(path.join(repoRoot(), name));
-    }
-  }
-  await walk(`projects/${slug}`, false);
-  await walk(`studio/src/videos/${slug}`, true);
-  return sources;
-}
-
-function diff(before: Sources, after: Sources): SourceChange[] {
-  return [...new Set([...Object.keys(before), ...Object.keys(after)])].sort()
-    .filter(name => before[name] !== after[name])
-    .map(path => ({path, before: before[path] ?? null, after: after[path] ?? null}));
-}
-
-async function identity(slug:string){
-  const dir=path.join(repoRoot(),'projects',slug);
-  if(!await directory(dir))return null;
-  const {dev,ino,birthtimeNs}=await lstat(dir,{bigint:true});
-  return [dev,ino,birthtimeNs].join('-');
-}
-
-async function load(dir: string, slug: string, side: 'before' | 'after'): Promise<Sources> {
-  if (!await directory(dir)) throw new HttpError(404, 'Không tìm thấy mốc này.');
-  const raw = await text(path.join(dir, side + '.json')).catch(e => {
-    if (missing(e)) throw new HttpError(404, 'Không tìm thấy mốc này.');
-    throw e;
-  });
-  let data: unknown;
-  try { data = JSON.parse(raw); } catch { throw unsafe(); }
-  if (!isObj(data) || !isObj(data.sources)) throw unsafe();
-  if (data.slug !== slug) throw new HttpError(404, 'Không tìm thấy mốc này.');
-  if(data.projectId!==await identity(slug))throw new HttpError(409,'Dự án gốc đã bị xóa hoặc thay thế.');
-  const sources: Sources = {};
-  for (const [name, content] of Object.entries(data.sources)) {
-    if (!sourcePath(slug, name) || typeof content !== 'string') throw unsafe();
-    sources[name] = content;
-  }
-  return sources;
-}
-
-async function save(dir: string, slug: string, side: 'before' | 'after', sources: Sources) {
-  await directory(dir, true);
-  await writeFile(path.join(dir, side + '.json'), JSON.stringify({slug, sources,projectId:await identity(slug)}), {flag: 'wx', mode: 0o600}).catch(e => {
-    if (e.code === 'EEXIST') throw new HttpError(409, 'Mốc này đã được lưu.');
-    throw e;
-  });
+  return value;
 }
 
 export async function beginCheckpoint(chatId: string, slug: string): Promise<string> {
   const id = randomUUID();
-  await save(location(chatId, slug, id), slug, 'before', await capture(slug));
+  const dir = location(chatId, slug, id);
+  const sources = await capture(slug);
+  await directory(dir, true);
+  await writeFile(path.join(dir, 'before.json'), JSON.stringify({slug, sources, projectId: await identity(slug)}), {flag: 'wx', mode: 0o600});
   return id;
 }
 
-export async function finishCheckpoint(chatId: string, slug: string, id: string): Promise<string[]> {
+export async function finishCheckpoint(chatId: string, slug: string, id: string, actor: Engine | 'assistant' = 'assistant'): Promise<string[]> {
   const dir = location(chatId, slug, id);
-  const before = await load(dir, slug, 'before');
-  const after = await capture(slug);
-  await save(dir, slug, 'after', after);
-  return diff(before, after).map(change => change.path);
+  return withSlugLock(slug, async () => {
+    const index = await readHistory(slug);
+    if (index.points.some(p => p.id === id)) throw new HttpError(409, 'Mốc này đã được lưu.');
+    const before = await load(dir, slug, 'before');
+    const after = await capture(slug);
+    const point = await savePoint(slug, before, after, {id, chatId, actor, label: 'Lượt trợ lý'});
+    await unlink(path.join(dir, 'before.json'));
+    await rmdir(dir).catch(() => {});
+    return point.files;
+  });
+}
+
+async function chatPair(chatId: string, slug: string, id: string) {
+  location(chatId, slug, id);
+  const point = await findPoint(slug, await readHistory(slug), id, chatId);
+  return {before: await readSources(slug, point.before), after: await readSources(slug, point.after)};
 }
 
 export async function getCheckpoint(chatId: string, slug: string, id: string): Promise<Checkpoint> {
-  const dir = location(chatId, slug, id);
-  const before = await load(dir, slug, 'before');
-  const after = await load(dir, slug, 'after');
-  return {id, slug, changes: diff(before, after)};
+  return withSlugLock(slug, async () => {
+    const {before, after} = await chatPair(chatId, slug, id);
+    return {id, slug, changes: diff(before, after)};
+  });
 }
 
 export async function restoreCheckpoint(chatId: string, slug: string, id: string, rewind: boolean): Promise<RestoreResult> {
-  return withSlugLock(slug, () => restore(chatId, slug, id, rewind));
+  return withSlugLock(slug, async () => {
+    const {before, after} = await chatPair(chatId, slug, id);
+    const current = await capture(slug);
+    return restore(slug, current, diff(before, rewind === true ? current : after), chatId);
+  });
 }
 
-async function restore(chatId: string, slug: string, id: string, rewind: boolean): Promise<RestoreResult> {
-  const dir = location(chatId, slug, id);
-  const before = await load(dir, slug, 'before');
-  const after = await load(dir, slug, 'after');
+// Project routes already hold the lock. Metadata is intentionally separate from
+// comparisons, so browsing the list never inflates a script or scene component.
+export async function listHistory(slug: string): Promise<HistoryPoint[]> {
+  const index = await readHistory(slug);
+  const projectId = await identity(slug);
+  return index.points.filter(p => p.projectId === projectId).map(({id, at, actor, label, files, pinned, approved, bytes}) =>
+    ({id, at, actor, label, files, pinned, approved, bytes}));
+}
+
+export async function pinHistory(slug: string, id: string, pinned: boolean) {
+  const index = await readHistory(slug);
+  const point = await findPoint(slug, index, id);
+  point.pinned = pinned;
+  await compact(slug, index);
+}
+
+async function targetOf(slug: string, id: string, side: 'before' | 'after') {
+  const point = await findPoint(slug, await readHistory(slug), id);
+  return readSources(slug, point[side]);
+}
+
+export async function historyDetail(slug: string, id: string, side: 'before' | 'after'): Promise<HistoryDetail> {
+  const target = await targetOf(slug, id, side);
+  const {parts} = compare(await capture(slug), target);
+  const refs = mediaNames(target['projects/' + slug + '/storyboard.json'] ?? '');
+  const missing = [];
+  for (const name of refs) {
+    if (/[\\/\0]/.test(name)) continue;
+    const found = await Promise.all((['library', 'music', 'sfx'] as const).map(key =>
+      stat(safeJoin(key, name)).then(info => info.isFile(), () => false)));
+    if (!found.some(Boolean)) missing.push(name);
+  }
+  return {parts: parts.map(({id, label, current, saved}) => ({id, label, current, saved})), missing};
+}
+
+export async function restoreHistory(slug: string, id: string, side: 'before' | 'after', selected: string[]) {
+  const target = await targetOf(slug, id, side);
   const current = await capture(slug);
-  const changes = diff(before, rewind === true ? current : after);
+  const {parts, result} = compare(current, target);
+  const choices = parts.filter(p => selected.includes(p.id));
+  if (!choices.length || choices.length !== selected.length) throw new HttpError(409, 'Nội dung vừa thay đổi. Hãy tải lại để so sánh trước khi khôi phục.');
+  for (const part of choices) part.apply();
+  return restore(slug, current, diff(result, current));
+}
+
+async function restore(slug: string, current: Sources, changes: SourceChange[], chatId?: string): Promise<RestoreResult> {
   const backupId = randomUUID();
-  const backup = location(chatId, slug, backupId);
   const restored = {...current};
   for (const change of changes) {
     if ((current[change.path] ?? null) !== change.after) throw conflict(change.path);
@@ -156,8 +128,7 @@ async function restore(chatId: string, slug: string, id: string, rewind: boolean
 
   // Persist both sides before touching source. The backup describes just this operation,
   // even if an unrelated file is edited while the restore runs.
-  await save(backup, slug, 'before', current);
-  await save(backup, slug, 'after', restored);
+  await savePoint(slug, current, restored, {id: backupId, chatId, label: 'Khôi phục', approved: false});
   const applied: SourceChange[] = [];
   try {
     for (const change of changes) {
@@ -173,36 +144,4 @@ async function restore(chatId: string, slug: string, id: string, rewind: boolean
     throw error;
   }
   return {backupId, files: changes.map(change => change.path)};
-}
-
-const conflict = (name: string) => new HttpError(409, 'Tệp đã thay đổi sau lượt này. Không thể hoàn tác ' + name);
-
-async function verify(change: SourceChange) {
-  const dest = path.join(repoRoot(), change.path);
-  const exists = await directory(path.dirname(dest));
-  const actual = exists ? await text(dest).catch(e => {
-    if (missing(e)) return null;
-    throw e;
-  }) : null;
-  if (actual !== change.after) throw conflict(change.path);
-}
-
-// Check again just before committing each file. Never truncate an existing inode.
-async function replace(change: SourceChange) {
-  const dest = path.join(repoRoot(), change.path);
-  if (change.before === null) {
-    await verify(change);
-    return unlink(dest);
-  }
-  const parent = path.dirname(dest);
-  await directory(parent, true);
-  const temp = path.join(parent, randomUUID() + '.tmp');
-  await writeFile(temp, change.before, {flag: 'wx'});
-  try {
-    await verify(change);
-    if (change.after === null) await link(temp, dest);
-    else await rename(temp, dest);
-  } finally {
-    await unlink(temp).catch(e => { if (!missing(e)) throw e; });
-  }
 }

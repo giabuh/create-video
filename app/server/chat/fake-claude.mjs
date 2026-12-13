@@ -4,6 +4,7 @@ import {createInterface} from 'node:readline';
 import path from 'node:path';
 
 const args = process.argv.slice(2);
+if (args.includes('/usage')) process.exit(0);
 const flag = f => {
   const i = args.indexOf(f);
   return i >= 0 ? args[i + 1] : undefined;
@@ -29,6 +30,14 @@ if (flag('--input-format') === 'stream-json') {
     }
     started = true;
     prompt = msg.message.content;
+    if (prompt === 'ASK_STYLE') {
+      out({type: 'control_request', request_id: 'style', request: {
+        subtype: 'can_use_tool', tool_name: 'AskUserQuestion',
+        input: {questions:[{question:'Bạn muốn dùng phong cách nào?', options:[
+          {label:'Giao diện (Khuyên dùng)'},{label:'Poster'},{label:'Sổ tay'}],multiSelect:false}]}
+      }});
+      return;
+    }
     if (prompt === 'PERMIT') {
       out({
         type: 'control_request',
@@ -57,6 +66,20 @@ async function run() {
     process.exit(1);
   }
   out({type: 'system', subtype: 'init', session_id: sid});
+  if (prompt === 'CHECK_ACCESS') {
+    const text = 'Claude access ' + flag('--permission-mode');
+    out({type:'assistant',message:{content:[{type:'text',text}]}});
+    out({type:'result',subtype:'success',is_error:false,result:text});
+    return;
+  }
+  if (prompt === 'STUDIO_TEST') {
+    const data={decisions:[{title:'Phong cách nào?', options:['Tối giản','Sôi động']},{title:'Dùng nhạc?',options:['Có','Không']}],
+      proposals:[{target:'beats',item:'hook',original:'Đăng bài mỗi ngày mà vắng khách?',options:['Bạn đang chờ tin nhắn đầu tiên?','Cách nào để đến đúng người mua?']}]};
+    const text='Mời bạn xem hai cách mở đầu.\n```studio\n'+JSON.stringify(data)+'\n```';
+    out({type:'assistant',message:{content:[{type:'text',text}]}});
+    out({type:'result',subtype:'success',is_error:false,result:text});
+    return;
+  }
   if (prompt.includes('CRASH')) {
     process.stderr.write('boom: fake crash\n');
     process.exit(3);

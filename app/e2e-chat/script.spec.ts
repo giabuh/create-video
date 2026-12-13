@@ -22,7 +22,7 @@ test('script view: pick a direction, then approve the script', async ({page}) =>
   await page.goto(`/p/${slug}`);
   const view = page.getByRole('region', {name: 'Kịch bản', exact: true});
   await expect(view.getByText('AI đang viết brief')).toBeVisible();
-  await page.getByRole('radio', {name: 'Video', exact: true}).click();
+  await page.getByRole('button', {name: 'Dựng', exact: true}).click();
   await expect(page.getByText('Chưa có cảnh nào')).toBeVisible();
   await page.getByRole('button', {name: 'Xem kịch bản', exact: true}).click();
   await expect(view).toBeVisible();
@@ -33,6 +33,19 @@ test('script view: pick a direction, then approve the script', async ({page}) =>
   writeScript(ROOT, slug, DIRECTIONS_STAGE); // the agent's first stop; the file watcher refreshes the view
   await expect(view.getByText('Chờ bạn chọn hướng')).toBeVisible();
   await expect(view.getByRole('button', {name: 'Duyệt kịch bản'})).toHaveCount(0);
+  await expect(view.locator('[data-art]')).toHaveCount(2);
+  await expect(view.locator('[data-art]').nth(1)).toHaveAttribute('data-art', 'announce');
+  await view.getByRole('button', {name: 'Kết hợp hai hướng'}).click();
+  const combine = page.getByRole('button', {name: 'Soạn yêu cầu'});
+  const options = page.getByRole('dialog').getByRole('checkbox');
+  await options.first().check();
+  await expect(combine).toBeDisabled();
+  await options.last().check();
+  await combine.click();
+  await expect(page.getByLabel('Nội dung góp ý')).toHaveValue(/d1 .*d2 .*chờ tôi chọn/);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(read().status).toBe('directions');
   await chat.getByRole('button', {name: 'Nâng cao'}).click(); // the account select sits in this collapsed section
   await expect(page.getByRole('combobox', {name: 'Tài khoản Claude'})).not.toHaveText(''); // an account is selected; without one the message would stay a draft
   await page.getByRole('button', {name: 'Xong'}).click();
@@ -52,7 +65,7 @@ test('script view: pick a direction, then approve the script', async ({page}) =>
   await expect(input).toHaveValue('projects/' + slug + '/script.json ');
   await input.fill('/permissions');
   await input.press('Enter');
-  await expect(page.getByRole('combobox', {name: 'Quyền thao tác'})).toBeVisible();
+  await expect(page.getByRole('combobox', {name: 'Quyền thao tác'})).toHaveText('Toàn quyền');
   await page.getByRole('dialog').getByRole('button', {name: 'Đóng', exact: true}).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
@@ -62,11 +75,17 @@ test('script view: pick a direction, then approve the script', async ({page}) =>
   await expect(view.getByText('Đăng bài mỗi ngày mà vắng khách?')).toBeVisible();
   await expect(page.getByLabel('Tin nhắn cho Claude')).toBeEnabled(); // the first turn has finished
   await view.getByRole('button', {name: 'Góp ý câu này'}).first().click();
-  await expect(page.getByLabel('Tin nhắn cho Claude')).toHaveValue('[kịch bản · câu hook] ');
-  await page.getByLabel('Tin nhắn cho Claude').fill('');
+  await expect(page.getByRole('dialog')).toContainText(WRITING_STAGE.beats[0].text);
+  await page.getByLabel('Nội dung góp ý').fill('Nhấn mạnh câu mở đầu');
+  await page.getByRole('button',{name:'Gom yêu cầu'}).click();
+  await expect(page.getByRole('button',{name:/1 · Xem và gửi/})).toBeVisible();
+  await expect(input).toHaveValue('');
   await view.getByRole('button', {name: 'Duyệt kịch bản'}).click();
   await expect.poll(() => read().status).toBe('approved');
   expect(read().approved.by).toBe('app');
   await expect(chat.getByText(/prompt=Tôi duyệt kịch bản\./)).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Hình ảnh & giọng'})).toBeVisible();
+  await expect(page.getByRole('combobox',{name:'Câu nghe thử'})).toContainText('Đăng bài');
+  await page.getByRole('navigation',{name:'Các bước sản xuất'}).getByText('Kịch bản').click();
   await expect(view.getByText('Đã duyệt')).toBeVisible();
 });

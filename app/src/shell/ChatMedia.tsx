@@ -93,7 +93,7 @@ export function FrameCapture({slug, disabled, current}: {slug: string; disabled:
   </>;
 }
 
-async function loadFrame(slug: string, moment: Moment, signal: AbortSignal) {
+export async function loadFrame(slug: string, moment: Moment, signal: AbortSignal) {
   // Refuse a newer on-disk preview instead of annotating a different edit.
   const bytes = new TextEncoder().encode(JSON.stringify(moment.props));
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));

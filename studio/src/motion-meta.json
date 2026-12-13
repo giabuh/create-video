@@ -250,6 +250,61 @@
   "slug": "audit-fixture"
  },
  {
+  "name": "Shot",
+  "ownsExit": false,
+  "slug": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai"
+ },
+ {
+  "name": "Frame",
+  "ownsExit": false,
+  "slug": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai"
+ },
+ {
+  "name": "Hook",
+  "ownsExit": false,
+  "slug": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai"
+ },
+ {
+  "name": "Myth",
+  "ownsExit": false,
+  "slug": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai"
+ },
+ {
+  "name": "Truth",
+  "ownsExit": false,
+  "slug": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai"
+ },
+ {
+  "name": "Stakes",
+  "ownsExit": false,
+  "slug": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai"
+ },
+ {
+  "name": "Help",
+  "ownsExit": false,
+  "slug": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai"
+ },
+ {
+  "name": "Practice",
+  "ownsExit": false,
+  "slug": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai"
+ },
+ {
+  "name": "Opening",
+  "ownsExit": false,
+  "slug": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai"
+ },
+ {
+  "name": "Offer",
+  "ownsExit": false,
+  "slug": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai"
+ },
+ {
+  "name": "Cta",
+  "ownsExit": false,
+  "slug": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai"
+ },
+ {
   "name": "Beat",
   "ownsExit": true,
   "slug": "khai-giang-lop-facebook"
@@ -358,5 +413,15 @@
   "name": "Cta",
   "ownsExit": true,
   "slug": "khai-gianh-lop-facebook"
+ },
+ {
+  "name": "Shot",
+  "ownsExit": true,
+  "slug": "video-quang-cao-facebook"
+ },
+ {
+  "name": "Campaign",
+  "ownsExit": true,
+  "slug": "video-quang-cao-facebook"
  }
 ]

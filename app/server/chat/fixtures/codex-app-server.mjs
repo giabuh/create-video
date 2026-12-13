@@ -45,6 +45,11 @@ const start = await receive('turn/start');
 assert.equal(start.params.threadId, threadId);
 reply(start, {turn: {id: turnId, status: 'inProgress', items: []}});
 const prompt = start.params.input[0].text;
+if (prompt === 'agents') {
+  notify('item/completed',{item:{type:'collabAgentToolCall',id:'start',tool:'spawnAgent',receiverThreadIds:['child'],prompt:'private',agentsStates:{child:{status:'running'}}}});
+  notify('item/completed',{item:{type:'subAgentActivity',id:'event',kind:'started',agentThreadId:'child',agentPath:'/root/editor'}});
+  notify('item/completed',{item:{type:'collabAgentToolCall',id:'wait',tool:'wait',receiverThreadIds:['child'],agentsStates:{child:{status:'completed',message:'Đã kiểm tra'}}}});
+}
 if (prompt === 'crash') {
   console.error('Codex mất kết nối');
   process.exit(1);

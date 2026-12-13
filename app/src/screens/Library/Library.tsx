@@ -72,7 +72,7 @@ function MediaTab(): React.JSX.Element {
 
   return (
     <div className={s.stack}>
-      <DropZone accept={MEDIA_EXTS} title="Kéo-thả ảnh/video vào đây" description="MP4, MOV, HEIC, JPG… Tự xoay đúng chiều, đổi về 30 fps, tạo thumbnail." buttonLabel="Chọn file"
+      <DropZone accept={MEDIA_EXTS} title="Kéo ảnh hoặc video vào đây" description="MP4, MOV, HEIC, JPG… Ứng dụng giữ nguyên tệp gốc." buttonLabel="Chọn file"
         onFiles={(f) => void upload(f, 'media')}>
         <UploadRows target="media" />
       </DropZone>
@@ -113,7 +113,7 @@ export function LibraryScreen(): React.JSX.Element {
   const [drive, setDrive] = useState(false);
   return (
     <>
-      <PageHeader title="Thư viện" subtitle="Ảnh, video học viên và nhạc nền. File gốc không bị sửa — app tạo bản chuẩn hoá trong library/." actions={<DriveButton onClick={() => setDrive(true)} />} />
+      <PageHeader title="Thư viện" subtitle="Quản lý tư liệu, nghe nhạc và xem thử hiệu ứng cho video." actions={<DriveButton onClick={() => setDrive(true)} />} />
       <DriveDrawer open={drive} onOpenChange={setDrive} />
       <div className={s.tabs}>
         <Tabs<'media' | 'music' | 'sfx' | 'effects'> aria-label="Loại thư viện" value={tab} onChange={setTab} tabs={[

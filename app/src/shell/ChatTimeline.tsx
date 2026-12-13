@@ -17,13 +17,16 @@ import {
 } from 'lucide-react';
 import type {ChatAnswer, ChatEvent, Engine} from '../../shared/types.ts';
 import {IconButton, toast} from '../ui/index.ts';
+import {AgentCard, isAgent} from './AgentCard.tsx';
 import {ChatTimelinePrompt} from './ChatTimelinePrompt.tsx';
+import {insertChatText} from '../api/chat.ts';
 import {limitText} from './chatView.ts';
 import {copyText} from './clipboard.ts';
 import {mdToHtml} from './markdown.ts';
 import s from './ChatTimeline.module.css';
 
 type Props = {
+  jump?:(pane:'video'|'script',id?:string)=>void;
   chatId: string;
   engine: Engine;
   events: ChatEvent[];
@@ -80,7 +83,7 @@ const Actions = memo(function Actions({index, onFork}: {index: number; onFork: P
 
 type Tool = Extract<ChatEvent, {kind: 'tool'}>;
 
-type Row = {batch?: Tool[]; event: ChatEvent; index: number; answer?: ChatAnswer};
+type Row = {retry?:string; event: ChatEvent; index: number; answer?: ChatAnswer};
 
 // Updates keep the original row and event index. Providers can reuse IDs on the next turn.
 function transcript(events: ChatEvent[]) {
@@ -89,6 +92,8 @@ function transcript(events: ChatEvent[]) {
   const tools = new Map<string, Row>();
   let plan: Row | undefined;
   let start = 0;
+  let unanswered = '';
+  let emptyUsage = false;
   for (const [index, event] of events.entries()) {
     if ((event.kind === 'user' && !event.followup) || event.kind === 'done' || event.kind === 'error') {
       requests.clear();
@@ -96,7 +101,11 @@ function transcript(events: ChatEvent[]) {
       plan = undefined;
       start = index;
     }
-    const row = {event, index};
+    const row: Row = {event, index};
+    if(event.kind==='user') {unanswered=event.text;emptyUsage=false}
+    if(event.kind==='text'||event.kind==='request'||event.kind==='tool'||event.kind==='plan') unanswered='';
+    if(event.kind==='usage') emptyUsage=event.input===0&&event.output===0;
+    if(event.kind==='done'&&unanswered&&emptyUsage) row.retry=unanswered;
     if (event.kind === 'request') requests.set(event.id, row);
     if (event.kind === 'resolved') {
       const request = requests.get(event.id);
@@ -113,7 +122,14 @@ function transcript(events: ChatEvent[]) {
     if (event.kind === 'tool' && event.id) {
       const prior = tools.get(event.id);
       if (prior?.event.kind === 'tool') {
-        prior.event = {...prior.event, ...event};
+        const old = prior.event;
+        prior.event = {...old, ...event};
+        if (event.agent && old.agent) {
+          prior.event.agent = {...old.agent, ...event.agent};
+          prior.event.summary = event.summary || old.summary;
+          if (event.agent.state === 'unknown' && old.agent.state !== 'starting') prior.event.agent.state = old.agent.state;
+          if (event.agent.state === 'running') prior.event.output = undefined;
+        }
         continue;
       }
       tools.set(event.id, row);
@@ -129,19 +145,7 @@ function transcript(events: ChatEvent[]) {
   }
   const last = events.findLast(e => !['checkpoint', 'usage', 'notice'].includes(e.kind));
   const interrupted = last && last.kind !== 'done' && last.kind !== 'error';
-  const compact: Row[] = [];
-  for (const row of rows) {
-    const e = row.event;
-    if (e.kind === 'usage') continue;
-    if (e.kind !== 'tool' || e.status === 'running' || e.status === 'error') {
-      compact.push(row);
-      continue;
-    }
-    const prev = compact.at(-1);
-    if (prev?.batch) prev.batch.push(e);
-    else compact.push({...row, batch: [e]});
-  }
-  return {rows, compact, start, interrupted};
+  return {rows, start, interrupted};
 }
 
 function Plan({steps, active}: {steps: Extract<ChatEvent, {kind: 'plan'}>['steps']; active: boolean}) {
@@ -202,27 +206,12 @@ function Activity({tool, live, active, verbose}: {tool: Tool; live?: string; act
   );
 }
 
-export function ChatTimeline({chatId, events, engine, running, verbose, output, draft, onAnswer, onFork, media, checkpoint}: Props) {
-  const {rows, compact, start, interrupted} = useMemo(() => transcript(events), [events]);
+export function ChatTimeline({chatId, events, engine, running, verbose, output, draft, onAnswer, onFork, media, checkpoint,jump}: Props) {
+  const {rows, start, interrupted} = useMemo(() => transcript(events), [events]);
   return (
     <div key={chatId} className={s.timeline}>
-      {(verbose ? rows : compact).map(({event: e, index: i, answer, batch}) => {
-        if (batch && batch.length > 1)
-          return (
-            <details key={i} className={s.batch}>
-              <summary>
-                <Terminal size={15} />
-                {batch.length} thao tác ·{' '}
-                {Array.from(new Set(batch.map(t => t.name)))
-                  .slice(0, 3)
-                  .join(', ')}
-                <ChevronRight size={14} />
-              </summary>
-              {batch.map((tool, j) => (
-                <Activity key={j} tool={tool} active={false} verbose={false} />
-              ))}
-            </details>
-          );
+      {rows.map(({event: e, index: i, answer, retry}) => {
+
         const active = running && i >= start;
         switch (e.kind) {
           case 'user': {
@@ -237,6 +226,10 @@ export function ChatTimeline({chatId, events, engine, running, verbose, output, 
                     </div>
                   )}
                   <span data-body>{e.text}</span>
+                  {jump && [...e.text.matchAll(/\[(kịch bản · câu|cảnh) ([\w-]+)\]/g)].map((m,index)=>
+                    <button type="button" key={index} onClick={()=>jump(m[1]==='cảnh'?'video':'script',m[2])}>
+                      ↗ {m[1]==='cảnh'?'Mở cảnh':'Mở câu'} {m[2]}
+                    </button>)}
                 </div>
                 <div className={s.meta}>
                   {e.followup && <span>Tin bổ sung</span>}
@@ -257,6 +250,9 @@ export function ChatTimeline({chatId, events, engine, running, verbose, output, 
               </div>
             );
           case 'request':
+            if (!verbose && !e.questions?.length && answer?.allow) return null;
+            if (jump && active && e.questions?.length && !answer)
+              return <div className={s.notice} key={i}>Chờ bạn quyết định trong vùng làm việc.</div>;
             return <ChatTimelinePrompt key={`${i}-${e.id}`} request={e} active={active} answer={answer} onAnswer={onAnswer} />;
           case 'plan':
             return <Plan key={i} steps={e.steps} active={active} />;
@@ -284,6 +280,8 @@ export function ChatTimeline({chatId, events, engine, running, verbose, output, 
               </div>
             );
           case 'tool':
+            if (!verbose && !isAgent(e)) return null;
+            if (isAgent(e)) return <AgentCard key={i} tool={e} chatId={chatId} active={active} engine={engine}/>;
             return (
               <Activity
                 key={`${i}-${verbose}`}
@@ -296,6 +294,10 @@ export function ChatTimeline({chatId, events, engine, running, verbose, output, 
           case 'checkpoint':
             return <Fragment key={i}>{checkpoint(e.id, e.files)}</Fragment>;
           case 'done':
+            if (retry) return <div key={i} className={s.emptyReply}>
+              <span>Lượt này kết thúc khi chưa có câu trả lời.</span>
+              <button type="button" onClick={()=>insertChatText(retry)}>Đưa tin nhắn vào ô soạn</button>
+            </div>;
             return e.durationMs == null ? null : (
               <div key={i} className={s.meta}>
                 <Clock3 size={13} aria-hidden />
@@ -312,7 +314,7 @@ export function ChatTimeline({chatId, events, engine, running, verbose, output, 
           Lượt này bị ngắt.
         </div>
       )}
-      {running && draft && <Markdown text={draft} />}
+      {running && draft && <Markdown text={jump?draft.split(/(?:^|\n)```studio\b/)[0]:draft} />}
     </div>
   );
 }

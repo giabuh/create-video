@@ -2,6 +2,8 @@ import {readFile, rm, stat, lstat, readdir} from 'node:fs/promises';
 import path from 'node:path';
 import {Hono} from 'hono';
 import {SLUG_RE, repoRoot, safeJoin} from '../paths.ts';
+import {createQuotaReader} from '../chat/quota.ts';
+import {agentLog} from '../chat/agents.ts';
 import {getCheckpoint} from '../chat/checkpoint.ts';
 import {UUID_RE} from '../chat/service.ts';
 import {
@@ -56,6 +58,13 @@ export function chatRoutes(deps: Deps): Hono {
   });
   app.get('/chat/models', async c => c.json(await chat.models()));
   app.get('/chat/accounts', async c => c.json(await chat.accounts()));
+  const quota = createQuotaReader();
+  app.get('/chat/accounts/:account/quota', async c => {
+    c.header('Cache-Control','no-store');
+    const data = await quota(c.req.param('account'),c.req.query('refresh') === '1');
+    if (!data) throw new HttpError(404,'Không tìm thấy tài khoản');
+    return c.json(data);
+  });
   app.get('/chat/skills', async c => c.json(await listSkills(repoRoot())));
   app.get('/chats', async c => c.json(await chat.list(c.req.query('q')?.slice(0, 200))));
   app.post('/chats', async c => {
@@ -68,6 +77,14 @@ export function chatRoutes(deps: Deps): Hono {
     const d = await chat.get(idOf(c.req.param('id')));
     if (!d) throw new HttpError(404, 'chat not found');
     return c.json(d);
+  });
+  app.get('/chats/:id/agents/:tool', async c => {
+    const id = idOf(c.req.param('id'));
+    const tool = c.req.param('tool');
+    const detail = await chat.get(id);
+    if (detail?.chat.engine !== 'claude' || !detail.events.some(e => e.kind === 'tool' && e.id === tool && (e.name === 'Agent' || e.name === 'Task')))
+      throw new HttpError(404, 'Không tìm thấy tác vụ con trong phiên này.');
+    return c.json(await agentLog(id, tool));
   });
   app.put('/chats/:id/images/:filename', async c => {
     const id = idOf(c.req.param('id'));
@@ -105,6 +122,7 @@ export function chatRoutes(deps: Deps): Hono {
     if (typeof b.text !== 'string' || b.text.length > MAX_TEXT || (!b.text.trim() && !images.length))
       throw new HttpError(400, 'text must be 1–20000 characters');
     if (typeof b.account !== 'string') throw new HttpError(400, 'account must be a string');
+    if (b.requestId !== undefined && (typeof b.requestId !== 'string'||!UUID_RE.test(b.requestId))) throw new HttpError(400,'bad request id');
     const opt = (v: unknown, k: string) => {
       if (v != null && typeof v !== 'string') throw new HttpError(400, `${k} must be a string`);
       return v ?? undefined;
@@ -114,19 +132,22 @@ export function chatRoutes(deps: Deps): Hono {
       mode = b.mode ?? 'send';
     if (access !== 'read' && access !== 'workspace' && access !== 'full') throw new HttpError(400, 'bad access');
     if (mode !== 'send' && mode !== 'queue' && mode !== 'steer') throw new HttpError(400, 'bad mode');
+    if (b.noteIds !== undefined && (!Array.isArray(b.noteIds) || !b.noteIds.length ||
+        !b.noteIds.every(k=>typeof k==='string' && UUID_RE.test(k)))) throw new HttpError(400,'Mã góp ý không hợp lệ.');
     await chat.send(
       id,
       {
         access,
         text: b.text,
         account: b.account,
+        requestId:b.requestId,
         model: opt(b.model, 'model'),
         effort: opt(b.effort, 'effort'),
         screen,
         slug: slugOf(b.slug),
         images,
       },
-      mode,
+      mode, b.noteIds,
     );
     return c.body(null, 202);
   });

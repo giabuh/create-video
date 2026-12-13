@@ -100,3 +100,21 @@ def test_audit_and_export_follow_the_exact_revision(project):
     write_json(p / "storyboard.json", {"scenes": [{"id": "hook", "duration": 4}]})
     assert cli(p)["current"] == 4
     cli(p, "check-export", fail=True)
+
+
+def test_style_review_allows_logging_and_never_exports_while_paused(project):
+    s = approve(project)
+    state = {"reviewFrames": True}
+    write_json(project / "workspace.json", state)
+    before = cli(project)
+    assert not before["canProduce"]
+    cli(project, "task", "style", "3", "doing", "--by", "codex", "--title", "Làm khung hình mẫu")
+    assert "khung hình" in cli(project, "check-export", fail=True)["error"]
+    state.update(framesApproved=script.content_hash(s), notes=[{"text": "Một góp ý"}])
+    write_json(project / "workspace.json", state)
+    assert cli(project)["canProduce"]
+    assert cli(project)["revision"] == before["revision"]
+    state.update(paused=True, style="Giấy")
+    write_json(project / "workspace.json", state)
+    assert "tạm dừng" in cli(project, "check-export", "--editor", fail=True)["error"]
+    assert cli(project)["revision"] != before["revision"]

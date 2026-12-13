@@ -43,15 +43,17 @@ it('preserves legacy messages, renders attachments and forks at the original inc
 
 it('expands live activity in place and keeps the final result when a tool finishes', () => {
   const events: ChatEvent[] = [user, {kind: 'tool', id: 't', name: 'Bash', summary: 'ls projects', status: 'running', detail: 'ls projects -a'}];
-  show(events, {output: {t: 'đang đọc'}, draft: '**Đợi chút**'});
+  show(events, {verbose:true, output: {t: 'đang đọc'}, draft: '**Đợi chút**'});
   expect(log.querySelector('strong')?.textContent).toBe('Đợi chút');
   expect(log.textContent).toContain('Bash: ls projects');
-  const row = log.querySelector<HTMLButtonElement>('[aria-expanded="false"]')!;
+  const row = log.querySelector<HTMLButtonElement>('[aria-expanded="true"]')!;
+  act(() => row.click());
+  expect(row.getAttribute('aria-expanded')).toBe('false');
   act(() => row.click());
   expect(log.textContent).toContain('ls projects -a');
   expect(log.textContent).toContain('đang đọc');
   show([...events, {kind: 'tool', name: 'Bash', summary: 'ls projects', id: 't', output: 'video-01', status: 'done', durationMs: 800}],
-    {output: {t: 'đang đọc'}});
+    {verbose:true,output: {t: 'đang đọc'}});
   expect(log.textContent?.match(/Bash: ls projects/g)).toHaveLength(1);
   expect(row.getAttribute('aria-expanded')).toBe('true');
   expect(log.textContent).toContain('video-01');
@@ -143,4 +145,17 @@ it('keeps both turns readable when the provider reuses tool IDs and a timestamp 
     {verbose: true, output: {'1': 'Bản mới'}});
   expect([...log.querySelectorAll('pre')].map(el => el.textContent)).toEqual(['Bản cũ', 'Bản mới']);
   expect(log.querySelectorAll('time')).toHaveLength(1);
+});
+
+it('hides routine tools by default, keeps full long replies and preserves the original fork index', () => {
+  const reply = 'Câu trả lời dài. '.repeat(95) + 'Phần cuối cùng.';
+  const onFork = vi.fn();
+  show([user, {kind:'tool',id:'a',name:'Read',summary:'secret.md',status:'done'},
+    {kind:'tool',id:'b',name:'Bash',summary:'ls projects',status:'running'},
+    {kind:'text',text:reply}], {jump:vi.fn(),onFork});
+  expect(log.textContent).not.toMatch(/secret.md|ls projects|thao tác|Xem đầy đủ|Thu gọn/);
+  expect(log.textContent).toContain('Phần cuối cùng.');
+  expect(log.querySelector('details')).toBeNull();
+  log.querySelectorAll<HTMLButtonElement>('[aria-label="Tách nhánh từ đây"]')[1].click();
+  expect(onFork).toHaveBeenCalledWith(3);
 });

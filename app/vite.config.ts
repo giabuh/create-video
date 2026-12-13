@@ -10,12 +10,24 @@ export default defineConfig({
   plugins: [react(), {
     // studio's generated videos/index.ts imports every video's components; the preview loads them per video instead
     name: 'lazy-video-motion', enforce: 'pre',
+    transform(_code, id) {
+      // Prepare updates this registry for a new video. Its import is redirected
+      // below, so Vite watch otherwise never re-expands the glob for new folders.
+      if (id === path.join(here, 'src/videoMotion.ts')) this.addWatchFile(videosIndex);
+    },
     async resolveId(source, importer, options) {
       if (!/(^|\/)videos(\/index(\.ts)?)?$/.test(source)) return null;
       const r = await this.resolve(source, importer, {...options, skipSelf: true});
       return r?.id === videosIndex ? path.join(here, 'src/videoMotion.ts') : null;
     },
   }],
+  // Let an open Editor find the current hashed preview entry after each production rebuild.
+  build: {
+    manifest: 'assets/preview.json',
+    // A second entry keeps shared imports out of index.html's module. Importing a
+    // rebuilt player must never run the app bootstrap or create another React root.
+    rolldownOptions: {input: ['index.html', 'src/previewRuntime.ts'], preserveEntrySignatures: 'strict'},
+  },
   resolve: {
     alias: {'@studio': path.join(repo, 'studio/src')},
     dedupe: ['react', 'react-dom', 'remotion', '@remotion/media', '@remotion/google-fonts', '@remotion/player'],

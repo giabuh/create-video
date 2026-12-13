@@ -1,12 +1,12 @@
 :root, [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0D0E11; --bg-sunken: #0F1115; --panel: #15171C; --panel-2: #1C1F26; --panel-3: #22262F;
-  --line: #262A33; --line-strong: #2F343E;
-  --text: #ECEEF2; --text-2: #C9CED6; --muted: #A0A6B1; --dim: #8B919C;
-  --accent: #F5B83D; --accent-ink: #1A1300; --accent-text: #F5C866; --accent-soft: #3A2E12;
+  --bg: #18191B; --bg-sunken: #191B1D; --panel: #212325; --panel-2: #292B2D; --panel-3: #333537;
+  --line: #393B3D; --line-strong: #515456;
+  --text: #F3F4EF; --text-2: #D6D9D4; --muted: #B3B6B4; --dim: #A1A49F;
+  --accent: #FFCA48; --accent-ink: #261B00; --accent-text: #F8C75C; --accent-soft: #40351E;
   --info: #6E9BFF; --info-text: #9DBBFF; --info-soft: #1B2A4A;
   --success: #4CC38A; --success-text: #7BDDA9; --success-soft: #173326;
-  --warning-text: #F5C866; --warning-soft: #3A2A12;
+  --warning-text: #F8C75C; --warning-soft: #3A2A12;
   --danger: #FF6B6B; --danger-text: #FF9B9B; --danger-soft: #3A1A1A;
   --voice-text: #CDB6FF; --voice-soft: #2A2238;
   --neutral: #5A5F6B;
@@ -16,13 +16,13 @@
 }
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #F6F7F9; --bg-sunken: #EEF0F3; --panel: #FFFFFF; --panel-2: #F3F4F7; --panel-3: #E9EBEF;
-  --line: #E2E5EA; --line-strong: #CDD2DA;
-  --text: #14161A; --text-2: #2E333B; --muted: #5A616D; --dim: #626977;
-  --accent: #F5B83D; --accent-ink: #1A1300; --accent-text: #8A5A00; --accent-soft: #FDF0D5;
+  --bg: #F7F7F5; --bg-sunken: #F0F1ED; --panel: #FFFFFF; --panel-2: #F7F7F5; --panel-3: #EEEFEA;
+  --line: #E3E4DE; --line-strong: #CCCEC6;
+  --text: #20211E; --text-2: #3A3C35; --muted: #646660; --dim: #696C63;
+  --accent: #FFCA48; --accent-ink: #261B00; --accent-text: #875200; --accent-soft: #FFF6D9;
   --info: #2F5FD0; --info-text: #2550B8; --info-soft: #E3EBFD;
   --success: #1F8A5B; --success-text: #17714A; --success-soft: #DDF3E8;
-  --warning-text: #8A5A00; --warning-soft: #FDF0D5;
+  --warning-text: #875200; --warning-soft: #FFF6D9;
   --danger: #C93A3A; --danger-text: #B02E2E; --danger-soft: #FBE3E3;
   --voice-text: #6B4BC4; --voice-soft: #EEE8FB;
   --neutral: #9AA0AB;
@@ -30,26 +30,34 @@
   --shadow-pop: 0 12px 32px rgba(20,22,26,.14);
   --scrim: rgba(20,22,26,.35);
 }
-[data-video-workspace] {
-  --desk: #121111; --dock: #191818; --edge: #38322e;
-  --bg-sunken: #161514; --panel-2: #242120; --panel-3: #2d2927;
-  --line: #36312e; --line-strong: #473f39;
-}
-[data-theme="light"] [data-video-workspace] {
-  --desk: #f2efeb; --dock: #fbf9f6; --edge: #d8d0c6;
-  --bg-sunken: #f7f4f0; --panel-2: #eee9e3; --panel-3: #e7e0d8;
-  --line: #dfd8d0; --line-strong: #cdc3b7;
-}
+[data-video-workspace] { --desk: var(--bg); --dock: var(--panel); --edge: var(--line); }
 :root {
   --font: 'Be Vietnam Pro', system-ui, sans-serif;
-  --fs-xs: .8125rem; --fs-sm: .875rem; --fs-md: 1rem; --fs-lg: 1.125rem; --fs-xl: 1.375rem; --fs-2xl: 1.75rem;
+  --fs-xs: .75rem; --fs-sm: .8125rem; --fs-md: .875rem; --fs-lg: 1rem; --fs-xl: 1.3125rem; --fs-2xl: 2rem;
   --r-sm: 8px; --r-md: 10px; --r-lg: 14px; --r-pill: 999px;
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px; --sp-7: 28px; --sp-8: 32px;
-  --dur-fast: 120ms; --dur: 200ms; --dur-slow: 320ms; --ease: cubic-bezier(.2,.8,.2,1);
+  --dur-fast: 120ms; --dur: 200ms; --dur-slow: 320ms; --dur-major: 440ms; --ease: cubic-bezier(.2,.8,.2,1);
+}
+/* The motion preference applies to Studio chrome, never to the video composition. */
+:root[data-motion="light"], :root[data-working], :root:has([data-playing="true"]) {
+  --dur-fast: 80ms; --dur: 100ms; --dur-slow: 120ms; --dur-major: 120ms;
+  --motion-repeat: 1; --motion-distance: 0px;
+}
+:root[data-motion="off"] {
+  --dur-fast: 0ms; --dur: 0ms; --dur-slow: 0ms; --dur-major: 0ms;
+}
+:root[data-motion="off"] :not([data-video-content], [data-video-content] *),
+:root[data-motion="off"] :not([data-video-content], [data-video-content] *)::before,
+:root[data-motion="off"] :not([data-video-content], [data-video-content] *)::after {
+  animation: none !important; transition: none !important; scroll-behavior: auto !important;
 }
 @media (prefers-reduced-motion: reduce) {
-  :root { --dur-fast: 0ms; --dur: 0ms; --dur-slow: 0ms; }
-  *, *::before, *::after { animation-duration: 0ms !important; transition-duration: 0ms !important; }
+  :root, :root[data-motion] { --dur-fast: 0ms; --dur: 0ms; --dur-slow: 0ms; --dur-major: 0ms; }
+  :not([data-video-content], [data-video-content] *),
+  :not([data-video-content], [data-video-content] *)::before,
+  :not([data-video-content], [data-video-content] *)::after {
+    animation: none !important; transition: none !important; scroll-behavior: auto !important;
+  }
 }
 @keyframes fade-in { from { opacity: 0 } to { opacity: 1 } }
 @keyframes fade-out { from { opacity: 1 } to { opacity: 0 } }

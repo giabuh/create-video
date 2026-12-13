@@ -25,7 +25,7 @@ export function SystemStats(): React.JSX.Element | null {
         {rows.map(([k, v]) => (
           <div key={k} className={s.row}>
             <span className={s.label}>{k}</span><b className={s.val}>{v}</b>
-            <span className={s.bar} aria-hidden><span className={v >= 85 ? s.hot : ''} style={{width: `${Math.min(v, 100)}%`}} /></span>
+            <span className={s.bar} aria-hidden><span className={v >= 85 ? s.hot : ''} style={{transform: `scaleX(${Math.min(v, 100) / 100})`}} /></span>
           </div>
         ))}
       </div>

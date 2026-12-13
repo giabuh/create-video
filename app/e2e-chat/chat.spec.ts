@@ -1,5 +1,30 @@
 import {expect, test} from '@playwright/test';
 
+test('quota hides expired values and refreshes both windows without sending a message', async ({page}) => {
+  let refresh = false;
+  await page.route('**/api/chat/accounts/claude/quota*', route => {
+    refresh = new URL(route.request().url()).searchParams.get('refresh') === '1';
+    const now = Math.floor(Date.now() / 1000);
+    return route.fulfill({json: {
+      fetchedAt: Date.now(),
+      stale: !refresh,
+      fiveHour: {used: refresh ? 0 : 95, resetsAt: now + (refresh ? 3600 : -60)},
+      week: {used: 40, resetsAt: now + 2 * 86400},
+    }});
+  });
+  await page.goto('/');
+  await page.getByRole('button', {name: 'Chat với AI'}).first().click();
+  const panel = page.getByRole('region', {name: 'Hạn mức còn lại của claude', exact: true});
+  await expect(panel).toContainText('Chờ cập nhật');
+  await expect(panel).toContainText('60% · cũ');
+  await expect(panel.locator('time')).toHaveCount(1);
+  await panel.getByRole('button', {name: 'Làm mới hạn mức'}).click();
+  await expect(panel).toContainText('100%');
+  await expect(panel).not.toContainText('cũ');
+  await expect(panel.locator('time')).toHaveCount(2);
+  expect(refresh).toBe(true);
+});
+
 test('chat with the fake claude CLI', async ({page}) => {
   await page.goto('/');
   await page.getByRole('button', {name: 'Chat với AI'}).first().click();
@@ -16,13 +41,20 @@ test('chat with the fake claude CLI', async ({page}) => {
   await box.fill('Xin chào');
   await sendButton.click();
   await expect(dialog.getByText('acc=default mode=new sys=yes prompt=Xin chào')).toBeVisible();
-  await expect(dialog.getByText('Bash: ls projects')).toBeVisible();
+  await expect(dialog.getByText('Bash: ls projects')).toHaveCount(0);
 
   await expect(box).toBeEnabled();
+  const limits = dialog.getByRole('region', {name:'Hạn mức còn lại của claude', exact:true});
+  await expect(limits).toContainText('68%');
+  await expect(limits).toContainText('37%');
+  await expect(limits.locator('time')).toHaveCount(2);
+  await limits.getByRole('button',{name:'Làm mới hạn mức'}).click();
   await send('lần hai');
   await expect(dialog.getByText('acc=default mode=resume sys=yes prompt=lần hai')).toBeVisible();
 
   await expect(box).toBeEnabled();
+  await send('CHECK_ACCESS');
+  await expect(dialog.getByText('Claude access bypassPermissions')).toBeVisible();
   await send('LIMIT');
   await expect(dialog.getByText(/claude hết limit \(reset/)).toBeVisible();
   await expect(dialog.getByText(/Chọn tài khoản khác/)).toBeVisible();
@@ -54,16 +86,30 @@ test('codex chat with the fake codex CLI', async ({page}) => {
   await page.getByRole('menuitem', {name: 'Phiên Codex'}).click();
   const box = page.getByLabel('Tin nhắn cho Codex');
   await expect(box).toBeVisible();
+  await expect(dialog.getByRole('button', {name: 'Toàn quyền'})).toBeVisible();
   await box.fill('xin chào codex');
   await box.press('Enter');
   const first = dialog.getByText(/engine=codex mode=new thread=[0-9a-f-]{36} dev=yes prompt=xin chào codex/);
   await expect(first).toBeVisible();
-  await expect(dialog.getByText('Bash: ls projects')).toBeVisible();
+  await expect(dialog.getByText('Bash: ls projects')).toHaveCount(0);
+  const limits = dialog.getByRole('region', {name:'Hạn mức còn lại của codex'});
+  await expect(limits).toContainText('86%');
+  await expect(limits).toContainText('59%');
+  await expect(limits.locator('time')).toHaveCount(2);
   const thread = /thread=([0-9a-f-]{36})/.exec(await first.innerText())![1];
   await expect(box).toBeEnabled();
   await box.fill('lần hai');
   await box.press('Enter');
   await expect(dialog.getByText(`engine=codex mode=resume thread=${thread} dev=yes prompt=lần hai`)).toBeVisible();
+  await box.fill('CHECK_ACCESS');
+  await box.press('Enter');
+  await expect(dialog.getByText(/prompt=danger-full-access never/)).toBeVisible();
+  const task = dialog.locator('summary').filter({hasText:'Trợ lý con'});
+  await expect(task).toHaveCount(1);
+  await expect(task).toContainText('editor');
+  await expect(task).toContainText('Đã xong');
+  await task.click();
+  await expect(dialog.getByText('Đã xem cảnh mở đầu')).toBeVisible();
 });
 
 test('image attachment and copy', async ({page, context}) => {
@@ -77,7 +123,8 @@ test('image attachment and copy', async ({page, context}) => {
   const box = page.getByLabel('Tin nhắn cho Claude');
 
   const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
-  await page.locator('input[type=file]').setInputFiles({name: 'shot.png', mimeType: 'image/png', buffer: PNG});
+  await expect(box).toBeEditable();
+  await dialog.locator('input[type=file]').setInputFiles({name: 'shot.png', mimeType: 'image/png', buffer: PNG});
   await expect(dialog.getByRole('button', {name: 'Bỏ ảnh'})).toBeVisible();
   await box.fill('xem ảnh này');
   await box.press('Enter');

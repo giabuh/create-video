@@ -81,7 +81,7 @@ export function RendersScreen(): React.JSX.Element {
 
   const editorPath = `/p/${encodeURIComponent(slug)}`;
   const openEditor = () => nav(editorPath, {viewTransition: true});
-  const crumb = <span className={s.crumb}><Link viewTransition to="/">Dự án</Link> / <Link viewTransition to={editorPath}>{slug}</Link></span>;
+  const crumb = <span className={s.crumb}><Link viewTransition to="/projects">Dự án</Link> / <Link viewTransition to={editorPath}>{slug}</Link></span>;
   const header = (
     <PageHeader title="Bản render" subtitle={crumb}
       actions={<>

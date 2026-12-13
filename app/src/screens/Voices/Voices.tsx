@@ -85,8 +85,8 @@ export function VoicesScreen(): React.JSX.Element {
   const onClose = () => setAdding(false);
   return (
     <div className={s.page}>
-      <PageHeader title="Giọng đọc" subtitle="Nghe thử nhiều cách đọc cùng một câu, chọn cái hay nhất rồi lưu làm mặc định."
-        actions={<Button icon={<Plus size={16} />} onClick={() => setAdding(true)}>Thêm giọng (mẫu 6–10 s)</Button>} />
+      <PageHeader title="Giọng đọc" subtitle="So sánh giọng đọc, nghe thử một câu và chọn giọng mặc định."
+        actions={<Button variant="primary" icon={<Plus size={16} />} onClick={() => setAdding(true)}>Thêm giọng</Button>} />
       {voices.isError ? <ErrorState title="Không tải được danh sách giọng" error={voices.error} onRetry={() => void voices.refetch()} />
         : voices.isLoading ? <div className={s.skel}>{[0, 1].map((i) => <Skeleton key={i} height={190} />)}</div>
         : !list.length ? <EmptyState icon={<Mic size={28} />} title="Chưa có giọng nào" description="Thêm một giọng từ mẫu ghi âm 6–10 giây." action={<Button variant="primary" icon={<Plus size={16} />} onClick={() => setAdding(true)}>Thêm giọng</Button>} />

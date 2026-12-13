@@ -1,5 +1,6 @@
 import {Hono} from 'hono';
 import {workflow} from '../workflow.ts';
+import {recordEdit} from '../chat/checkpoint.ts';
 import {safeJoin} from '../paths.ts';
 import {runScript, SCRIPT_CONFLICT} from '../scriptTool.ts';
 import type {ScriptReply} from '../scriptTool.ts';
@@ -21,15 +22,18 @@ const payloadOf = (r: ScriptReply): ScriptPayload => ({
 });
 
 /** An owner action from the app: the state is saved here; the client sends the chat message afterwards. */
-async function act(chat: Deps['chat'], slug: string, cmd: 'choose' | 'approve', args: string[]): Promise<ScriptPayload> {
+async function act(chat: Deps['chat'], slug: string, cmd: 'choose' | 'approve' | 'edit', args: string[]): Promise<ScriptPayload> {
   await needProject(slug);
   return withSlugLock(slug, async () => {
     await needEditable(slug);
     if (chat.projectBusy(slug)) throw new HttpError(409, 'Chờ trợ lý hoàn tất lượt hiện tại trước khi duyệt.');
-    const {code, reply} = await runScript(cmd, slug, args);
-    if (code === SCRIPT_CONFLICT) throw new HttpError(409, CONFLICT_MSG);
-    if (!reply.ok) throw new HttpError(400, reply.errors?.join(' ') ?? 'Không thực hiện được.');
-    return payloadOf(reply);
+    const label = {choose:'Chọn hướng kịch bản', approve:'Duyệt kịch bản', edit:'Chỉnh sửa kịch bản'}[cmd];
+    return recordEdit(slug, {label, approved: cmd === 'approve'}, async () => {
+      const {code, reply} = await runScript(cmd, slug, args);
+      if (code === SCRIPT_CONFLICT) throw new HttpError(409, CONFLICT_MSG);
+      if (!reply.ok) throw new HttpError(400, reply.errors?.join(' ') ?? 'Không thực hiện được.');
+      return payloadOf(reply);
+    });
   });
 }
 
@@ -50,6 +54,15 @@ export function scriptRoutes(deps: Deps): Hono {
   app.post('/projects/:slug/script/choose', async c => {
     const b = await bodyOf(c);
     return c.json(await act(deps.chat, c.req.param('slug'), 'choose', [field(b.id, ID_RE, 'id'), '--rev', field(b.rev, REV_RE, 'rev')]));
+  });
+  app.post('/projects/:slug/script/edit', async c => {
+    const b = await bodyOf(c);
+    if (typeof b.value !== 'string' || !b.value.trim() || b.value.length > 8000) throw new HttpError(400, 'Cần nội dung từ 1 đến 8000 ký tự.');
+    return c.json(await act(deps.chat, c.req.param('slug'), 'edit', [
+      field(b.target, /^(beats|directions)$/, 'target'), field(b.id, ID_RE, 'id'),
+      field(b.field, /^(hook|premise|text|onScreen|visual)$/, 'field'), JSON.stringify(b.value),
+      '--rev', field(b.rev, REV_RE, 'rev'),
+    ]));
   });
   app.post('/projects/:slug/script/approve', async c => {
     const b = await bodyOf(c);

@@ -168,3 +168,12 @@ it('rejects a CLI flag passed as a resume ID before launching', async () => {
   expect(inits).toEqual([]);
   expect(events).toEqual([expect.objectContaining({kind: 'error'})]);
 });
+
+it('ignores empty background results and separates child activity from the main reply', async () => {
+  const {events} = await turn('resumed-with-notification', {resume:true,access:'full'});
+  expect(events.at(-1)).toMatchObject({kind:'done',durationMs:321});
+  expect(events.filter(e=>e.kind==='text')).toEqual([{kind:'text',text:'Đã nhận câu hỏi'}]);
+  expect(events).toContainEqual(expect.objectContaining({kind:'tool',id:'task',agent:expect.objectContaining({state:'running',action:'Read · script.json'})}));
+  expect(events).toContainEqual(expect.objectContaining({kind:'tool',status:'done',output:'Đã dựng'}));
+  expect(JSON.stringify(events)).not.toContain('private');
+});

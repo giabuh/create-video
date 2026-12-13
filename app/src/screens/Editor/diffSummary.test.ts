@@ -2,16 +2,22 @@ import {describe, expect, it} from 'vitest';
 import type {Storyboard} from '../../../shared/types.ts';
 import {summarizeChange} from './diffSummary.ts';
 
-const a: Storyboard = {scenes: [{id: 's1', say: 'a', caption: 'A'}, {id: 's2', say: 'b', caption: 'B'}]};
+const a: Storyboard = {scenes: [{id: 'hook', say: 'a'}, {id: 'pain', say: 'b'}]};
 
 describe('summarizeChange', () => {
   it('empty when equal', () => expect(summarizeChange(a, structuredClone(a))).toBe(''));
-  it('changed say and caption', () => {
-    expect(summarizeChange(a, {scenes: [{...a.scenes[0], say: 'x'}, {...a.scenes[1], caption: 'y'}]}))
-      .toBe('AI vừa đổi: cảnh s1 (lời đọc), cảnh s2 (chữ hiện)');
+  it('refers to the scene by its on-screen number', () => {
+    expect(summarizeChange(a, {scenes: [a.scenes[0], {...a.scenes[1], say: 'x'}]})).toBe('Đã sửa cảnh 2');
   });
-  it('added and removed', () => {
-    expect(summarizeChange(a, {scenes: [a.scenes[0], {id: 's5', say: ''}]})).toBe('AI vừa đổi: thêm cảnh s5, xoá cảnh s2');
+  it('keeps bulk edits short even when settings also change', () => {
+    const scenes = Array.from({length: 9}, (_, i) => ({id: 'scene-' + i}));
+    expect(summarizeChange({scenes}, {template: 'free', scenes: scenes.map(s => ({...s, caption: 'a', motion: []}))})).toBe('Đã cập nhật 9 cảnh');
   });
-  it('reordered', () => expect(summarizeChange(a, {scenes: [a.scenes[1], a.scenes[0]]})).toBe('AI vừa đổi: đổi thứ tự cảnh'));
+  it('counts additions, removals and replacements', () => {
+    expect(summarizeChange(a, {scenes: [a.scenes[0]]})).toBe('Đã xoá 1 cảnh');
+    expect(summarizeChange({scenes: []}, a)).toBe('Đã thêm 2 cảnh');
+    expect(summarizeChange(a, {scenes: [a.scenes[0], {id: 'new'}]})).toBe('Đã cập nhật video');
+  });
+  it('reordered', () => expect(summarizeChange(a, {scenes: [...a.scenes].reverse()})).toBe('Đã đổi thứ tự cảnh'));
+  it('settings only', () => expect(summarizeChange(a, {...a, voice: 'new'})).toBe('Đã cập nhật video'));
 });

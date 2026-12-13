@@ -22,7 +22,7 @@ def run(args):
     if args.command == "show":
         return show(p)
     if args.command == "check-export" or (args.command == "task" and args.stage >= 3):
-        reason = script.gate(p)
+        reason = script.gate(p, log_only=args.command == 'task')
         if reason:
             raise ValueError(reason)
     if args.command == "check-export":

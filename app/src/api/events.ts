@@ -48,9 +48,11 @@ export function keysForPath(path: string): (readonly unknown[])[] {
       if (NOISE.test(path)) return [];
       const progress = qk.workflow(p[1]);
       if (p[2] === 'workflow.json') return [progress];
-      if (p[2] === 'script.json') return [qk.script(p[1]), progress];
+      if (p[2] === 'workspace.json') return [['workspace', p[1]], [...qk.projects,'home'], progress];
+      if (p[2] === 'script.json') return [qk.script(p[1]), [...qk.projects,'home'], progress];
       return [qk.project(p[1]), qk.projects, progress];
     }
+    case 'app': return path === 'app/dist/assets/preview.json' ? [qk.previewEntry] : [];
     case 'library': return [qk.library];
     case 'music': return [qk.music];
     case 'sfx': return [qk.sfx];
@@ -60,26 +62,6 @@ export function keysForPath(path: string): (readonly unknown[])[] {
     case 'studio': return p[2] === 'videos' && p[3] ? [qk.templates, qk.workflow(p[3])] : p[1] === 'src' ? [qk.templates] : [];
     default: return [];
   }
-}
-
-// Production build (`npm start`): `vite build --watch` rebuilds after studio/src edits. Wait for the new bundle, then offer a
-// reload; never reload by itself, an unsaved storyboard edit would be lost.
-const bundleSrc = (html: string) => /<script[^>]+src="([^"]*\/assets\/index-[^"]+\.js)"/.exec(html)?.[1];
-let awaitingBuild = false;
-async function offerReloadOnNewBuild(): Promise<void> {
-  if (awaitingBuild) return;
-  awaitingBuild = true;
-  const mine = bundleSrc(document.documentElement.outerHTML);
-  try {
-    for (let i = 0; i < 60; i++) { // a failed build never changes the bundle: give up after a minute
-      await new Promise((r) => setTimeout(r, 1000));
-      const next = bundleSrc(await fetch('/', {cache: 'no-store'}).then((r) => r.text()).catch(() => ''));
-      if (next && next !== mine) {
-        toast({title: 'Giao diện vừa được cập nhật', description: 'Tải lại để xem motion mới.', duration: 60_000, action: {label: 'Tải lại', onClick: () => location.reload()}});
-        return;
-      }
-    }
-  } finally { awaitingBuild = false; }
 }
 
 const TERMINAL = new Set(['done', 'failed', 'cancelled']);
@@ -144,7 +126,6 @@ export function useServerEvents(): void {
     const pending = new Map<string, readonly unknown[]>();
     let flushTimer: ReturnType<typeof setTimeout> | undefined;
     const onChanged = (path: string) => { // coalesce bursts of file events into one invalidation
-      if (import.meta.env.PROD && path.startsWith('studio/src/')) void offerReloadOnNewBuild();
       const sb = /^projects\/([^/]+)\/storyboard\.json$/.exec(path);
       if (sb) checkStoryboardFile(sb[1]);
       keysForPath(path).forEach((k) => pending.set(JSON.stringify(k), k));

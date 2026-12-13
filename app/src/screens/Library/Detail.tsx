@@ -2,7 +2,7 @@ import {useEffect, useRef, useState} from 'react';
 import {Link} from 'react-router';
 import {Plus, Trash2} from 'lucide-react';
 import type {LibraryEntry, LibraryResponse} from '../../../shared/types.ts';
-import {useDeleteLibraryEntry, useSaveLibraryEntry} from '../../api/hooks.ts';
+import {useMediaHistory, useDeleteLibraryEntry, useSaveLibraryEntry} from '../../api/hooks.ts';
 import {useJobs} from '../../api/events.ts';
 import {Button, ConfirmDialog, Field, IconButton, RangeSlider, TagInput, Textarea, VideoThumb, fmtSec, fmtNum, toast} from '../../ui/index.ts';
 import s from './Library.module.css';
@@ -23,7 +23,8 @@ export function Detail({name, lib, onGone}: {name: string; lib: LibraryResponse;
   }, [server]);
   const [confirm, setConfirm] = useState(false);
   const save = useSaveLibraryEntry();
-  const del = useDeleteLibraryEntry();
+  const history = useMediaHistory(confirm ? name : null);
+  const del = useDeleteLibraryEntry(history.query);
   const ingesting = useJobs().some((j) => j.kind === 'ingest' && (j.state === 'running' || j.state === 'queued'));
   const tags = [...new Set(Object.values(lib.data).flatMap((e) => e.tags))].sort();
   const used = lib.usage[name] ?? [];
@@ -86,8 +87,8 @@ export function Detail({name, lib, onGone}: {name: string; lib: LibraryResponse;
         <Button variant="primary" size="sm" loading={save.isPending} loadingText="Đang lưu…" disabled={!dirty} onClick={onSave}>Lưu</Button>
         <Button size="sm" onClick={() => setConfirm(true)}>Xoá khỏi thư viện</Button>
       </div>
-      <ConfirmDialog open={confirm} onOpenChange={setConfirm} danger loading={del.isPending} title="Xoá khỏi thư viện?" confirmLabel="Xoá"
-        description={`${name} sẽ bị xoá khỏi thư viện (file chuẩn hoá và thumbnail). File gốc không bị sửa.`} onConfirm={onDelete} />
+      <ConfirmDialog open={confirm} onOpenChange={setConfirm} danger loading={del.isPending || history.loading} title="Xoá khỏi thư viện?" confirmLabel="Xoá"
+        description={`${name} sẽ bị xoá khỏi thư viện (file chuẩn hoá và thumbnail). File gốc không bị sửa.${history.warning}`} onConfirm={onDelete} />
     </div>
   );
 }

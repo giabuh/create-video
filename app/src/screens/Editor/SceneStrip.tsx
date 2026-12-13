@@ -93,9 +93,12 @@ export const SceneStrip = memo(function SceneStrip({ref}: {ref: React.Ref<SceneS
         style={duration === null ? undefined : {'--duration': duration} as React.CSSProperties}
         onClick={() => seekToScene(id)}>
         <span className={s.start}>{range ? fmtClock(range[0]) : '—'}</span>
-        <span className={s.thumbnail}>{thumb}</span>
-        <span className={s.info}><b title={label}>{label}</b><span className={s.dur}>{duration === null ? '—' : fmtSec(duration)}</span></span>
-        {duration !== null && duration > 0 && <span className={s.playhead} data-testid="timeline-playhead" aria-hidden />}
+        <span className={s.thumbnail}>
+          {thumb}
+          {duration !== null && <span className={s.dur}>{fmtSec(duration)}</span>}
+          {duration !== null && duration > 0 && <span className={s.playhead} data-testid="timeline-playhead" aria-hidden />}
+        </span>
+        <span className={s.info}><b title={label}>{label}</b></span>
       </button>
     );
   };

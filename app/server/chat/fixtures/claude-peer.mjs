@@ -24,7 +24,18 @@ assert.equal(first.session_id, session_id);
 send({type: 'system', subtype: 'init', session_id});
 
 const prompt = first.message.content;
-if (prompt.startsWith('echo')) {
+if (prompt === 'resumed-with-notification') {
+  assert.equal(process.env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS, '1');
+  send({...result,duration_ms:60,usage:{input_tokens:0,output_tokens:0},result:''});
+  send({...first,isReplay:true});
+  send({type:'assistant',message:{content:[{type:'tool_use',id:'task',name:'Agent',input:{description:'Dựng cảnh',prompt:'private'}}]}});
+  send({type:'system',subtype:'task_started',task_id:'sub',tool_use_id:'task'});
+  send({type:'assistant',parent_tool_use_id:'task',message:{content:[{type:'text',text:'private'},{type:'tool_use',name:'Read',input:{file_path:'script.json'}}]}});
+  send({type:'system',subtype:'task_notification',task_id:'sub',status:'completed',summary:'Đã dựng'});
+  send({type:'user',message:{content:[{type:'tool_result',tool_use_id:'task',content:'OK'}]}});
+  send({type:'assistant',message:{content:[{type:'text',text:'Đã nhận câu hỏi'}]}});
+  send({...result,duration_ms:321});
+} else if (prompt.startsWith('echo')) {
   assert(!args.includes('--dangerously-skip-permissions'));
   assert.equal(flag('--permission-mode'), 'manual');
   assert.equal(flag('--resume'), '11111111-1111-4111-8111-111111111111');

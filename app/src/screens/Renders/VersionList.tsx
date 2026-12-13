@@ -18,7 +18,7 @@ export const VersionList = memo(function VersionList({hidden, versions, current,
     const next = matches[index];
     if (!next) return;
     onSelect(next.name);
-    list.current?.children[index]?.scrollIntoView({block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+    list.current?.children[index]?.scrollIntoView({block: 'nearest', behavior: 'auto'});
   };
   return (
     <section hidden={hidden} className={s.library} aria-label="Danh sách phiên bản">

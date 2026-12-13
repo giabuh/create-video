@@ -1,9 +1,9 @@
 .root {
   --indent: 39px;
-  margin: calc(-1 * var(--composer-pad)) calc(-1 * var(--composer-pad)) var(--composer-pad);
+  margin: 0;
   border-radius: 15px 15px 0 0;
   border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--paper) 94%, var(--accent-soft));
+  background: color-mix(in srgb, var(--dock) 94%, var(--accent-soft));
   color: var(--text);
   overflow: hidden;
   font-size: var(--fs-sm);
@@ -34,7 +34,7 @@
 .num {
   position: relative; flex: none; display: grid; place-items: center; border-radius: 50%;
   width: 27px; height: 27px; border: 1px solid var(--edge-chat); color: var(--muted);
-  background: var(--paper); font-size: var(--fs-xs);
+  background: var(--dock); font-size: var(--fs-xs);
 }
 .row[data-done=true] .num { background: var(--success-soft); border-color: transparent; }
 .row[data-done=true] :is(small,.num), .task svg[data-done=true] { color: var(--success-text); }
@@ -59,3 +59,5 @@
   .heading small { font-size: 12px; }
   .actions { column-gap: 10px; }
 }
+.root{margin:0;background:var(--panel);--paper:var(--panel);--edge-chat:var(--edge);border:0}
+.list{max-height:65dvh}

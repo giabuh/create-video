@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import {Trash2, Volume2} from 'lucide-react';
-import {useDeleteSfx, useSfx} from '../../api/hooks.ts';
+import {useMediaHistory, useDeleteSfx, useSfx} from '../../api/hooks.ts';
 import {useUploads} from '../../api/upload.ts';
 import {AudioPlayer, ConfirmDialog, DropZone, IconButton, toast, EmptyState, ErrorState, Skeleton, fmtBytes} from '../../ui/index.ts';
 import {MUSIC_EXTS} from '../../../shared/exts.ts';
@@ -16,8 +16,9 @@ const groupOf = (name: string) => GROUPS.find(([k]) => name.startsWith(`${k}-`))
 export function SfxTab(): React.JSX.Element {
   const {upload} = useUploads();
   const q = useSfx();
-  const del = useDeleteSfx();
   const [pending, setPending] = useState<string | null>(null);
+  const history = useMediaHistory(pending);
+  const del = useDeleteSfx(history.query);
   const sections = [...GROUPS, ['other', 'Khác'] as [string, string]]
     .map(([k, label]) => ({label, files: (q.data ?? []).filter((m) => groupOf(m.name) === k)})).filter((g) => g.files.length);
   return (
@@ -44,8 +45,8 @@ export function SfxTab(): React.JSX.Element {
             </ul>
           </section>
         ))}
-      <ConfirmDialog open={pending !== null} onOpenChange={(o) => { if (!o) setPending(null); }} danger loading={del.isPending}
-        title={`Xoá hiệu ứng "${pending ?? ''}"?`} description="Xoá file khỏi thư mục sfx/. Không hoàn tác được." confirmLabel="Xoá hiệu ứng"
+      <ConfirmDialog open={pending !== null} onOpenChange={(o) => { if (!o) setPending(null); }} danger loading={del.isPending || history.loading}
+        title={`Xoá hiệu ứng "${pending ?? ''}"?`} description={`Xoá file khỏi thư mục sfx/. Không hoàn tác được.${history.warning}`} confirmLabel="Xoá hiệu ứng"
         onConfirm={() => pending && del.mutate(pending, {
           onSuccess: () => { setPending(null); toast({title: 'Đã xoá hiệu ứng', tone: 'success'}); },
           onError: (e) => { setPending(null); toast({title: 'Không xoá được hiệu ứng', description: e.message, tone: 'error'}); },

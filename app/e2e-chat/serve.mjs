@@ -13,6 +13,10 @@ writeFileSync(path.join(home, '.claude', '.credentials.json'), '{}');
 mkdirSync(path.join(home, '.claude-acc2'));
 writeFileSync(path.join(home, '.claude-acc2', '.credentials.json'), '{}');
 symlinkSync(path.join(home, '.claude', 'projects'), path.join(home, '.claude-acc2', 'projects'));
+writeFileSync(path.join(home,'.claude.json'),JSON.stringify({cachedUsageUtilization:{fetchedAtMs:Date.now(),utilization:{
+  five_hour:{utilization:32,resets_at:new Date(Date.now()+3_600_000).toISOString()},
+  seven_day:{utilization:63,resets_at:new Date(Date.now()+259_200_000).toISOString()},
+}}}));
 mkdirSync(path.join(home, '.codex'));
 writeFileSync(path.join(home, '.codex', 'auth.json'), '{}');
 

@@ -1,6 +1,6 @@
 .PHONY: app dev stop restart test audit-selftest audit draft render samples push pull sync
 
-# App (http://127.0.0.1:5317), production build: smooth preview; studio/src edits rebuild (~2 s) and offer a reload.
+# App (http://127.0.0.1:5317), production build: smooth preview; studio/src edits refresh the player in place.
 app:
 	cd app && npm start
 

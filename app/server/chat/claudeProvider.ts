@@ -6,6 +6,7 @@ import {repoRoot} from '../paths.ts';
 import {childEnv} from './accounts.ts';
 import {promptWithImages} from './images.ts';
 import type {ProviderTurn} from './provider.ts';
+import {claudeAgentEvents} from './agents.ts';
 import {claudeBin} from './runner.ts';
 import {parseLine, toolSummary} from './stream.ts';
 
@@ -103,8 +104,9 @@ function stepStatus(status: unknown): Step['status'] {
 function activity(emit: ProviderTurn['onEvent']) {
   const tools = new Map<string, Tool & {start: number; input: Obj}>();
   const tasks = new Map<string, Step>();
+  const agents = claudeAgentEvents(emit);
   return (msg: Obj) => {
-    if (msg.parent_tool_use_id != null) return;
+    if (agents.record(msg)) return;
     const toolId = msg.tool_use_id;
     if (msg.type === 'tool_progress' || (msg.type === 'system' && msg.subtype === 'task_progress')) {
       if (typeof toolId !== 'string') return;
@@ -126,6 +128,10 @@ function activity(emit: ProviderTurn['onEvent']) {
         const summary = b.name === 'Skill' && typeof input.skill === 'string' ? `Đang dùng skill ${input.skill}` : toolSummary(input);
         const tool: Tool = {kind: 'tool', id: b.id, name: b.name, summary, detail: JSON.stringify(input, null, 2).slice(0, 16000), status: 'running'};
         tools.set(b.id, {...tool, input, start: Date.now()});
+        if (b.name === 'Agent' || b.name === 'Task') {
+          agents.start(tool, input);
+          continue;
+        }
         emit(tool);
         if (b.name === 'TodoWrite' && Array.isArray(input.todos)) {
           const steps: Plan['steps'] = [];
@@ -145,6 +151,10 @@ function activity(emit: ProviderTurn['onEvent']) {
           continue;
         }
         const {start, input, ...tool} = running;
+        if (tool.name === 'Agent' || tool.name === 'Task') {
+          agents.result(id, input, !!b.is_error, output);
+          continue;
+        }
         emit({...tool, status, output, durationMs: tool.durationMs ?? Date.now() - start});
         if (b.is_error) continue;
         if (tool.name === 'TaskCreate' && typeof input.subject === 'string') {
@@ -170,7 +180,8 @@ export async function runClaude(o: ProviderTurn): Promise<void> {
   const start = Date.now();
   let child: ChildProcessWithoutNullStreams;
   try {
-    child = spawn(claudeBin(), args(o), {cwd: repoRoot(), env: childEnv(o.account)});
+    // Each app turn owns a short-lived CLI process. Detached tasks are killed when it exits.
+    child = spawn(claudeBin(), args(o), {cwd: repoRoot(), env: {...childEnv(o.account), CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'}});
   } catch (err) {
     return o.onEvent({kind: 'error', message: `Không chạy được Claude: ${err}`});
   }
@@ -178,6 +189,9 @@ export async function runClaude(o: ProviderTurn): Promise<void> {
   let terminal: Terminal | undefined;
   let awaitingReplay: NodeJS.Timeout | undefined;
   let previousResult: Terminal | undefined;
+  let awaitingContent: NodeJS.Timeout | undefined;
+  let contentSeen = false;
+  let textSeen = false;
   let lastError = '';
   let limit: {account: string; resetsAt: number | null} | undefined;
   readline.createInterface({input: child.stderr}).on('line', line => {
@@ -240,6 +254,25 @@ export async function runClaude(o: ProviderTurn): Promise<void> {
       if (terminal) continue;
       const msg = decode(line);
       if (!msg) continue;
+      if (msg.parent_tool_use_id == null && msg.type === 'assistant') {
+        const blocks = object(msg.message)?.content;
+        if (Array.isArray(blocks)) {
+          textSeen ||= blocks.some(b => object(b)?.type === 'text' && !!object(b)?.text);
+          contentSeen ||= textSeen || blocks.some(b => object(b)?.type === 'tool_use');
+        }
+      }
+      if (msg.type === 'control_request' || contentSeen) clearTimeout(awaitingContent);
+      // On resume, a previous background task can emit its own empty success
+      // before the user's new prompt has been answered. Keep stdin open.
+      const totals = object(msg.usage);
+      if (msg.type === 'result' && msg.subtype === 'success' && !msg.is_error && !limit &&
+          !contentSeen && !msg.result && totals?.input_tokens === 0 && totals.output_tokens === 0) {
+        if (!awaitingContent) awaitingContent = setTimeout(() => {
+          finish({kind: 'error', message: 'Claude chưa trả lời sau thông báo nền. Hãy gửi lại tin nhắn.'});
+        }, 90000);
+        lastError = 'Claude kết thúc mà chưa trả lời. Hãy gửi lại tin nhắn.';
+        continue;
+      }
       if (msg.type === 'user' && msg.parent_tool_use_id == null && typeof msg.uuid === 'string') {
         if (followups.has(msg.uuid)) {
           clearTimeout(awaitingReplay);
@@ -270,7 +303,7 @@ export async function runClaude(o: ProviderTurn): Promise<void> {
         continue;
       }
       if (msg.type === 'assistant' || msg.type === 'result') usage(msg);
-      if (msg.type === 'assistant' || msg.type === 'user' || msg.type === 'tool_progress' || msg.subtype === 'task_progress') {
+      if (msg.type === 'assistant' || msg.type === 'user' || msg.type === 'tool_progress' || ['task_started', 'task_progress', 'task_notification'].includes(String(msg.subtype))) {
         record(msg);
         continue;
       }
@@ -289,6 +322,7 @@ export async function runClaude(o: ProviderTurn): Promise<void> {
           const message = (r.isError && r.message) || (limit ? 'Đã hết hạn mức Claude' : 'Claude báo lỗi');
           finish({kind: 'error', message, limit});
         } else {
+          if (!textSeen && typeof msg.result === 'string' && msg.result.trim()) o.onEvent({kind:'text',text:msg.result});
           const done: Terminal = {kind: 'done', costUsd: r.costUsd, durationMs: r.durationMs ?? Date.now() - start};
           if (!followups.size) finish(done);
           else {
@@ -307,6 +341,7 @@ export async function runClaude(o: ProviderTurn): Promise<void> {
   for (const ticket of followups.values()) ticket.reject(new Error('Claude chưa xác nhận tin nhắn'));
   pending.clear();
   const code = await closed;
+  clearTimeout(awaitingContent);
   clearTimeout(terminate);
   clearTimeout(kill);
   o.signal.removeEventListener('abort', interrupt);

@@ -9,9 +9,16 @@ export function showProblems({errors = [], warnings = []}: Problems): void {
   const text = [...errors, ...warnings].join('\n');
   if (!text || (text === last.text && Date.now() - last.at < 10_000)) return;
   last = {text, at: Date.now()};
-  toast(errors.length
-    ? {title: 'Storyboard có lỗi', description: text, tone: 'error', duration: 15_000}
-    : {title: `Cần chú ý (${warnings.length})`, description: text, tone: 'info', duration: 12_000});
+  if (errors.length) {
+    toast({group: 'validation-errors', title: 'Chưa cập nhật được video', description: errors.join('\n'), tone: 'error', duration: 10_000});
+    return;
+  }
+  const notes = warnings.map(message => {
+    const words = message.split('lời đọc có từ có thể đọc sai: ')[1];
+    return words ? `Giọng đọc có thể phát âm sai “${words}”.` : message.replace(/^.*?: lời đọc /, 'Lời đọc ');
+  });
+  toast({group: 'voice-warnings', title: warnings.length > 1 ? `Cần kiểm tra ${warnings.length} chỗ trong lời đọc` : 'Kiểm tra lời đọc',
+    description: [...new Set(notes)].join(' '), tone: 'info'});
 }
 
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
