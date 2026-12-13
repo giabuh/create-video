@@ -1,0 +1,121 @@
+import {readFile, writeFile, mkdir} from 'node:fs/promises';
+import {expect, it} from 'vitest';
+import {makeTestRoot} from '../testRoot.ts';
+import {setup} from './testApp.ts';
+
+async function fixture() {
+  const dir = await makeTestRoot();
+  const {req} = setup();
+  const get = async (slug = 'p1') => (await req('/api/projects/' + slug + '/variants')).json();
+  const change = (json: object, slug = 'p1') => req('/api/projects/' + slug + '/variants', {method: 'POST', json});
+  return {dir, req, get, change};
+}
+
+it('opens a legacy project without migration and isolates a new variant from its original', async () => {
+  const {dir, req, get, change} = await fixture();
+  const path = dir + '/projects/p1/';
+  await writeFile(
+    path + 'script.json',
+    JSON.stringify({version: 1, status: 'approved', approved: {hash: 'x'}, brief: {promise: 'A'}, beats: [{text: 'old'}]}),
+  );
+  await writeFile(path + 'reel-v3.mp4', 'video');
+  const original = await readFile(path + 'storyboard.json', 'utf8');
+  expect(await get()).toMatchObject({root: 'p1', revision: 0, variants: [{slug: 'p1', name: 'Bản gốc'}]});
+  const result = await change({action: 'create', mode: 'creative', name: 'B', pageIds: [], revision: 0});
+  expect(result.status).toBe(201);
+  const {slug} = await result.json();
+  expect((await get(slug)).variants.map((v: {slug: string}) => v.slug)).toEqual(['p1', slug]);
+  expect(await (await req('/api/projects/' + slug)).json()).toMatchObject({storyboard: {data: {scenes: []}}, versions: []});
+  expect(JSON.parse(await readFile(dir + '/projects/' + slug + '/script.json', 'utf8'))).toEqual({
+    version: 1,
+    status: 'brief',
+    brief: {promise: 'A'},
+  });
+  expect(await (await req('/api/projects')).json()).toHaveLength(1);
+  expect(await readFile(path + 'storyboard.json', 'utf8')).toBe(original);
+  expect((await req('/api/projects/p1', {method: 'DELETE'})).status).toBe(409);
+});
+
+it('shares a video, then splits only the chosen Page with its own editable source and unapproved script', async () => {
+  const {dir, req, get, change} = await fixture();
+  await writeFile(
+    dir + '/brands/demo/brand.json',
+    JSON.stringify({
+      pages: [
+        {id: 'a', name: 'Page A'},
+        {id: 'b', name: 'Page B', logo: 'target.png', phone: '1234'},
+      ],
+    }),
+  );
+  const source = dir + '/studio/src/videos/p1';
+  await mkdir(source, {recursive: true});
+  await writeFile(source + '/index.ts', 'export const name="p1/Card"');
+  await writeFile(
+    dir + '/projects/p1/storyboard.json',
+    JSON.stringify({cta: {phone: '0000'}, scenes: [{id: 's1', motion: [{component: 'p1/Card'}]}]}),
+  );
+  await writeFile(
+    dir + '/projects/p1/script.json',
+    JSON.stringify({version: 1, status: 'approved', approved: {hash: 'x'}, beats: [{text: 'first'}]}),
+  );
+  expect((await change({action: 'assign', pageIds: ['bad'], revision: 0})).status).toBe(400);
+  expect((await change({action: 'assign', pageIds: ['a', 'b'], revision: 0})).status).toBe(200);
+  expect((await change({action: 'assign', pageIds: [], revision: 0})).status).toBe(409);
+  const r = await change({action: 'split', pageIds: ['b'], revision: 1, name: 'Riêng', mode: 'quick'});
+  expect(r.status).toBe(201);
+  const {slug} = await r.json();
+  expect((await get()).variants).toMatchObject([{pageIds: ['a']}, {pageIds: ['b']}]);
+  const detail = await (await req('/api/projects/' + slug)).json();
+  expect(detail.storyboard.data).toMatchObject({pageLogo: 'target.png', cta: {phone: '1234'}});
+  expect(detail.storyboard.data.scenes[0].motion[0].component).toBe(slug + '/Card');
+  expect(await readFile(dir + '/studio/src/videos/' + slug + '/index.ts', 'utf8')).toContain(slug + '/Card');
+  const script = JSON.parse(await readFile(dir + '/projects/' + slug + '/script.json', 'utf8'));
+  expect(script.status).toBe('writing');
+  expect(script.approved).toBeUndefined();
+  expect(script.beats[0].text).toBe('first');
+});
+
+it('records individual Facebook publications by render and Page without assigning later exports', async () => {
+  const {dir, get, change} = await fixture();
+  await writeFile(
+    dir + '/brands/demo/brand.json',
+    JSON.stringify({
+      pages: [
+        {id: 'a', name: 'First'},
+        {id: 'b', name: 'Second'},
+      ],
+    }),
+  );
+  await writeFile(dir + '/projects/p1/reel-v3.mp4', 'video');
+  await change({action: 'assign', pageIds: ['a', 'b'], revision: 0});
+  const post = {
+    action: 'post',
+    pageIds: ['a'],
+    date: '2026-12-13',
+    version: 'reel-v3',
+    url: 'https://www.facebook.com/page/posts/123',
+    revision: 1,
+  };
+  expect((await change({...post, url: 'javascript:alert(1)'})).status).toBe(400);
+  expect((await change({...post, version: 'reel-v2'})).status).toBe(400);
+  expect((await change({...post, date: '2026-02-30'})).status).toBe(400);
+  expect((await change(post)).status).toBe(200);
+  await writeFile(dir + '/projects/p1/reel-v4.mp4', 'new');
+  expect((await get()).posts).toEqual([
+    {slug: 'p1', pageName: 'First', pageId: 'a', date: post.date, url: post.url, version: 'reel-v3'},
+  ]);
+});
+
+it('plans one new script per selected Page in the same project', async () => {
+  const {dir, req, get} = await fixture();
+  await writeFile(
+    dir + '/brands/demo/brand.json',
+    JSON.stringify({pages: ['a', 'b', 'c', 'd'].map((id) => ({id, name: 'Page ' + id}))}),
+  );
+  const create = (pageIds: string[]) => req('/api/projects', {method: 'POST', json: {name: 'test', brand: 'demo', pageIds}});
+  expect((await create(['bad'])).status).toBe(400);
+  expect((await create(['a', 'b', 'c', 'd'])).status).toBe(201);
+  const group = await get('test');
+  expect(group.variants).toMatchObject([{pageIds: ['a']}, {pageIds: ['b'], mode: 'creative'}, {pageIds: ['c']}, {pageIds: ['d']}]);
+  expect(await (await req('/api/projects')).json()).toHaveLength(2);
+});

@@ -1,4 +1,5 @@
-import {mkdir, stat, writeFile} from 'node:fs/promises';
+import {mainProjects, readGroup, variantRoot, pagesOf, planPages, pageSelection} from '../variants.ts';
+import {mkdir, stat, writeFile, rm} from 'node:fs/promises';
 import {Hono} from 'hono';
 import {recordEdit} from '../chat/checkpoint.ts';
 import {driveName, driveSizes} from '../drive.ts';
@@ -9,6 +10,7 @@ import {SLUG_RE, safeJoin, slugify} from '../paths.ts';
 import {runPreview} from '../procs.ts';
 import {deleteRender, PUBLISHED_MSG, runDriveDelete, UPLOADING_MSG, uploadVersion} from '../publish.ts';
 import {withSlugLock} from '../slugLock.ts';
+import {checkExport} from '../workflow.ts';
 import {readJsonOr, writeJsonAtomic} from '../store.ts';
 import {listVersions, projectStatus, readMeta, writeMeta} from '../versions.ts';
 import type {Config, DriveStatus, Json, ValidationResult, ProjectDetail, ProjectSummary, RenderProps, Storyboard, Timings} from '../../shared/types.ts';
@@ -70,7 +72,7 @@ export function projectRoutes({jobs, worker, chat}: Deps): Hono {
   const app = new Hono();
   app.get('/projects', async c => {
     const config = await readConfig();
-    const slugs = await projectSlugs().catch(() => []);
+    const slugs = await mainProjects(await projectSlugs().catch(() => []));
     const res = await Promise.all(slugs.map(slug => summarize(jobs, slug, config).catch((e: Error) => { console.warn(`skip project ${slug}: ${e.message}`); return null; })));
     const out = res.filter((s): s is ProjectSummary => s !== null);
     return c.json(out.sort((a, b) => b.mtime - a.mtime));
@@ -98,12 +100,23 @@ export function projectRoutes({jobs, worker, chat}: Deps): Hono {
       if (typeof b.targetSeconds !== 'number' || !(b.targetSeconds > 0) || b.targetSeconds > 600) throw new HttpError(400, 'bad targetSeconds');
       sb.targetSeconds = b.targetSeconds;
     }
+    const resolvedBrand=brand??(await readConfig()).defaults.brand;
+    const pages=b.pageIds===undefined?[]:await pagesOf(resolvedBrand);
+    const pageIds=pageSelection(b.pageIds??[],pages);
+    sb.pageLogo=pages.find(p=>p.id===pageIds[0])?.logo;
+    if(pageIds.length) sb.brand=resolvedBrand;
     const dir = safeJoin('projects', slug);
     await mkdir(safeJoin('projects'), {recursive: true});
     await mkdir(dir).catch(e => { throw (e as NodeJS.ErrnoException).code === 'EEXIST' ? new HttpError(409, 'project exists') : e; });
-    await writeFile(safeJoin('projects', slug, 'storyboard.json'), JSON.stringify(sb, null, 2) + '\n', {flag: 'wx'});
-    // a new video starts at the script: the agent fills this in, prepare() refuses voice until it is approved
-    await writeFile(safeJoin('projects', slug, 'script.json'), JSON.stringify({version: 1, status: 'brief'}, null, 2) + '\n', {flag: 'wx'});
+    try {
+      await writeFile(safeJoin('projects', slug, 'storyboard.json'), JSON.stringify(sb, null, 2) + '\n', {flag: 'wx'});
+      // a new video starts at the script: the agent fills this in, prepare() refuses voice until it is approved
+      await writeFile(safeJoin('projects', slug, 'script.json'), JSON.stringify({version: 1, status: 'brief'}, null, 2) + '\n', {flag: 'wx'});
+      if(pageIds.length) await planPages(slug,resolvedBrand,pageIds);
+    } catch(error) {
+      await rm(dir,{recursive:true,force:true});
+      throw error;
+    }
     return c.json(await summarize(jobs, slug, await readConfig()), 201);
   });
 
@@ -184,9 +197,20 @@ export function projectRoutes({jobs, worker, chat}: Deps): Hono {
     const slug = c.req.param('slug');
     await needProject(slug);
     await needEditable(slug);
+    const {reviewedRevision} = c.req.raw.body ? await bodyOf(c) : {};
+    if (reviewedRevision !== undefined) {
+      if (typeof reviewedRevision !== 'string' || !/^[a-f0-9]{64}$/.test(reviewedRevision))
+        throw new HttpError(400, 'Mã bản nháp không hợp lệ.');
+      const checked = await checkExport(safeJoin('projects', slug)).catch((error: Error) => {
+        throw new HttpError(409, error.message);
+      });
+      if (checked.revision !== reviewedRevision) throw new HttpError(409, 'Bản nháp đã thay đổi. Hãy xem lại trước khi xuất.');
+      if (chat.projectBusy(slug) || jobs.hasLive(j => j.project === slug && ['voice', 'render', 'delete-project'].includes(j.kind)))
+        throw new HttpError(409, 'Đang xử lý video này. Hãy chờ hoàn tất.');
+    }
     return c.json(jobs.enqueue({
       kind: 'render', lane: 'render', label: `Render ${slug}`, project: slug, cancellable: true,
-      run: async ctx => (await import('../render.ts')).renderVersion(slug, ctx, worker as never),
+      run: async ctx => (await import('../render.ts')).renderVersion(slug, ctx, worker as never, reviewedRevision),
     }), 202);
   });
 
@@ -308,6 +332,7 @@ export function projectRoutes({jobs, worker, chat}: Deps): Hono {
     uploads = [...new Set(uploads)];
     for (const v of uploads) if (!(await stat(safeJoin('projects', slug, `${v}.mp4`)).catch(() => null))) throw new HttpError(400, 'bad upload');
     await withSlugLock(slug, async () => {
+      if (await variantRoot(slug)!==slug || (await readGroup(slug)).group.variants.length>1) throw new HttpError(409,'Dự án có các biến thể liên kết. Không thể xoá riêng.');
       const cur = (await readMeta(slug)).data;
       await writeMeta(slug, {...cur, deleting: {uploads, state: 'uploading'}});
     });

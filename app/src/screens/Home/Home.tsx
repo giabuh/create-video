@@ -58,10 +58,10 @@ function Activity(): React.JSX.Element {
       {runs.map(run => {
         const content = <><span><b>{run.slug || 'Trò chuyện chung'}</b><small>{run.account} · Bắt đầu {fmtRelTime(run.since)}</small></span><ArrowUpRight size={17} aria-hidden /></>;
         function select() {
-          try { localStorage.setItem('chat-last-' + (run.slug ?? 'global'), JSON.stringify(run.id)); } catch { /* storage disabled */ }
+          try { localStorage.setItem('chat-last-' + (run.projectRoot ?? run.slug ?? 'global'), JSON.stringify(run.id)); } catch { /* storage disabled */ }
         }
         return run.slug
-          ? <Link key={run.id} to={`/p/${encodeURIComponent(run.slug)}`} className={s.task} onClick={select}>{content}</Link>
+          ? <Link key={run.id} to={`/p/${encodeURIComponent(run.slug)}${run.overview ? '?overview=1' : ''}`} className={s.task} onClick={select}>{content}</Link>
           : <button type="button" key={run.id} className={s.task} onClick={() => { select(); setChatOpen(true); }}>{content}</button>;
       })}
       {jobs.length > 0 && <JobsPanel />}

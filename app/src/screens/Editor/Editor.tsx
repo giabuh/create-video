@@ -1,5 +1,5 @@
 import {memo, useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
-import {useParams} from 'react-router';
+import {useNavigate, useParams, useSearchParams} from 'react-router';
 import {useProject} from '../../api/hooks.ts';
 import {Film, PanelRightClose} from 'lucide-react';
 import {useCapturedFrame} from '../../shell/ChatMedia.tsx';
@@ -10,6 +10,7 @@ import {EditorProvider, useEditor} from './EditorContext.tsx';
 import {ChatBody, type ProjectSender} from '../../shell/ChatBody.tsx';
 import {ScriptPane} from './ScriptPane.tsx';
 import {defaultStage, hasScript, type Pane} from './scriptView.ts';
+import {type VariantActions,VariantWorkspace, useVariants, variantLabel} from './Variants.tsx';
 import {StageBar, ReviewStage, ExportStage} from './StageBar.tsx';
 import {MediaStage} from './MediaStage.tsx';
 import {FeedbackProvider, Decisions, useFeedback} from './Feedback.tsx';
@@ -25,10 +26,11 @@ const OWN_SPACE = `${OWN_KEYS},button,a,summary,[role=button],[role=separator]`;
 const DEFAULT_CHAT_SHARE = 0.25;
 const PREVIEW_MIN = 320;
 
-function useEditorKeys(): void {
+function useEditorKeys(overview:boolean): void {
   const {playerRef, undo, redo} = useEditor();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (overview) return;
       const t = e.target instanceof Element ? e.target : null;
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.defaultPrevented && !t?.closest('input,textarea,[contenteditable]')) {
         const k = e.key.toLowerCase();
@@ -39,7 +41,7 @@ function useEditorKeys(): void {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [playerRef, undo, redo]);
+  }, [playerRef, undo, redo,overview]);
 }
 
 function EmptyPreview({needsReview, onReview}: {needsReview: boolean; onReview(): void}) {
@@ -58,8 +60,14 @@ function EmptyPreview({needsReview, onReview}: {needsReview: boolean; onReview()
 }
 
 function EditorBody({sender}:{sender:React.MutableRefObject<ProjectSender|null>}): React.JSX.Element {
-  useEditorKeys();
+  const [params]=useSearchParams();
+  const nav=useNavigate();
+  const overview=params.get('overview')==='1';
+  useEditorKeys(overview);
   const {slug, storyboard, playerRef} = useEditor();
+  const variants=useVariants(slug,overview);
+  const group=variants.data;
+  const variantActions=useRef<VariantActions|null>(null);
   const script = useScript(slug);
   const withScript = hasScript(script.data);
   const {state}=useFeedback();
@@ -81,10 +89,11 @@ function EditorBody({sender}:{sender:React.MutableRefObject<ProjectSender|null>}
   },[suggested,picked]);
   const switchPane=useCallback((next:Pane)=>navigate(next==='script'?2:4),[navigate]);
   const jump=useCallback((next:Pane,id?:string)=>{
+    if(overview)void nav("/p/"+slug);
     switchPane(next);
     if(id&&next==='script')setLine({id});
     if(id&&next==='video')setScene({id});
-  },[switchPane]);
+  },[switchPane,overview,nav,slug]);
   const visible=narrow?mobileChat:!collapsed;
   const chatRef = useRef<HTMLElement>(null);
   const open = useChatOpen();
@@ -116,7 +125,7 @@ function EditorBody({sender}:{sender:React.MutableRefObject<ProjectSender|null>}
     const observer = new ResizeObserver(measure);
     observer.observe(work);
     return () => observer.disconnect();
-  }, []);
+  }, [variants.isPending]);
   const minWidth = Math.min(304, Math.max(0,workWidth-PREVIEW_MIN));
   const maxWidth = Math.max(minWidth, workWidth - PREVIEW_MIN);
   const clampWidth = (width: number) => Math.round(Math.max(minWidth, Math.min(maxWidth, width)));
@@ -128,12 +137,7 @@ function EditorBody({sender}:{sender:React.MutableRefObject<ProjectSender|null>}
     if (narrow && mobileChat) playerRef.current?.pause();
   }, [narrow, mobileChat, playerRef]);
 
-  return (
-    <div className={s.root}>
-      <TopBar stage={stage} chatVisible={visible} onChat={()=>visible?(narrow?setMobileChat(false):collapse(true)):setChatOpen(true)} />
-      <div ref={workRef} className={s.work} data-closed={!visible || undefined}
-        style={{'--chat-width': `${chatWidth}px`} as React.CSSProperties}>
-        <div className={s.center} inert={narrow && mobileChat}>
+  const editor=<>
           <StageBar stage={stage} navigate={navigate} jump={jump}/>
           <Decisions slug={slug}/>
           {/* until the script answer arrives nothing is shown, so the view does not start on the video and jump to the script */}
@@ -153,6 +157,16 @@ function EditorBody({sender}:{sender:React.MutableRefObject<ProjectSender|null>}
               <EmptyPreview needsReview={withScript && !script.data?.check?.approved} onReview={() => navigate(suggested)} />
             ))}
           </>}</div>
+  </>;
+  if (variants.isPending) return <Skeleton width="100%" height={44}/>;
+  return (
+    <div className={s.root}>
+      <TopBar project={group?.root} overview={overview} stage={stage} chatVisible={visible} onChat={()=>visible?(narrow?setMobileChat(false):collapse(true)):setChatOpen(true)} />
+      <div ref={workRef} className={s.work} data-closed={!visible || undefined}
+        style={{'--chat-width': `${chatWidth}px`} as React.CSSProperties}>
+        <div className={s.center} inert={narrow && mobileChat}>
+          {group?<VariantWorkspace actions={variantActions} group={group} sender={sender} overview={overview}>{editor}</VariantWorkspace>:<>
+          <Button size="sm" onClick={()=>void variants.refetch()}>Không tải được biến thể · Thử lại</Button>{editor}</>}
         </div>
         <aside ref={chatRef} inert={!visible} id="editor-chat" className={s.chat} data-chat-docked aria-label="Chat">
           <div className={s.splitter} role="separator" tabIndex={0} aria-label="Đổi độ rộng chat"
@@ -180,8 +194,9 @@ function EditorBody({sender}:{sender:React.MutableRefObject<ProjectSender|null>}
               e.preventDefault();
             }}
           />
-          {narrow && <Button size="sm" variant="ghost" icon={<PanelRightClose size={16} />} onClick={() => setMobileChat(false)}>Về {pane === 'script' ? 'kịch bản' : 'video'}</Button>}
-          <EditorChat sender={sender} active={visible} autoFocus={false} onPane={jump} />
+          {narrow && <Button size="sm" variant="ghost" icon={<PanelRightClose size={16} />} onClick={() => setMobileChat(false)}>Về {overview?'tổng quan':pane === 'script' ? 'kịch bản' : 'video'}</Button>}
+          <EditorChat onVariantRequest={(text,clear)=>variantActions.current?.request(text,clear)??false} sender={sender} projectRoot={group?.root} overview={overview}
+           variantNames={group&&group.variants.length>1 ? Object.fromEntries(group.variants.map(v=>[v.slug,variantLabel(group,v)])) : undefined} active={visible} autoFocus={false} onPane={jump} />
         </aside>
       </div>
     </div>

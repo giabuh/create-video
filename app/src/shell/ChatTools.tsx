@@ -131,7 +131,9 @@ export function History({
   );
 }
 
-export function Queue({id, items, running}: {id: string; items: QueuedMessage[]; running: boolean}) {
+export function Queue({id, items, running, variantNames}: {
+  id: string; items: QueuedMessage[]; running: boolean; variantNames?: Record<string, string>;
+}) {
   const [edit, set] = useState(''),
     [text, write] = useState(''),
     [saving, save] = useState(false);
@@ -151,8 +153,10 @@ export function Queue({id, items, running}: {id: string; items: QueuedMessage[];
   }
   return (
     <div className={s.queue}>
-      {items.map((m, i) => (
-        <div key={m.id}>
+      {items.map((m, i) => {
+        const target = m.overview ? 'Tổng quan' : m.slug && variantNames?.[m.slug];
+        const label = (target ? target + ' · ' : '') + (m.text || m.images.length + ' tệp');
+        return <div key={m.id}>
           {edit === m.id ? (
             <>
               <input value={text} aria-label="Tin đang chờ" onChange={e => write(e.target.value)} autoFocus />
@@ -161,8 +165,8 @@ export function Queue({id, items, running}: {id: string; items: QueuedMessage[];
             </>
           ) : (
             <>
-              <span title={m.text}>
-                {i + 1}. {m.text || m.images.length + ' tệp'}
+              <span title={label}>
+                {i + 1}. {label}
                 {m.access === 'full' ? ' · Toàn quyền' : ''}
               </span>
               {!running && <IconButton size="sm" label="Chạy hàng chờ" icon={<Play size={14} />} onClick={() => void act(m.id, 'run')} />}
@@ -182,8 +186,8 @@ export function Queue({id, items, running}: {id: string; items: QueuedMessage[];
               <IconButton size="sm" label="Bỏ tin chờ" icon={<X size={14} />} onClick={() => void act(m.id, 'delete')} />
             </>
           )}
-        </div>
-      ))}
+        </div>;
+      })}
     </div>
   );
 }

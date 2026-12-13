@@ -1,4 +1,5 @@
 import type {RenderProps} from '../../studio/src/types.ts';
+import type {BrandPage} from './pages.ts';
 export type {RenderProps};
 
 export type Json = Record<string, unknown>;
@@ -31,6 +32,7 @@ export type SceneSpec = SoundSettings & {
 };
 export type CtaSpec = SoundSettings & {title?: string; logoSize?: number; phone?: string; fanpage?: string; address?: string; duration?: number};
 export type Storyboard = {
+  pageLogo?: string;
   schemaVersion?: number;   // missing = 1 (tools/reel/validate.py migrate)
   template?: string; brand?: string; voice?: string; tts?: Json;
   music?: {file: string; syncBeats?:boolean; offset?:number; volume?: number; duckTo?:number} | null; targetSeconds?: number;
@@ -83,7 +85,7 @@ export type TryVariant = {file: string; ref: string; tts: Json; seconds: number}
 export type Tries = {voice: string; text: string; variants: Record<string, TryVariant>};
 export type SystemStats = {cpu: number; ram: {usedMiB: number; totalMiB: number}; gpu: {percent: number; usedMiB: number; totalMiB: number; name: string} | null};
 export type VoiceInfo = {name: string; ref: string; refs: string[]; isDefault: boolean; seconds: number | null};
-export type BrandFile = {name: string; logo: string | null; colors: {primary: string; accent: string; text: string; background: string; accent2?: string; surface?: string}; cta?: {title?: string; logoSize?: number; phone?: string; fanpage?: string; address?: string}; captions?: Json};
+export type BrandFile = {name: string; logo: string | null; colors: {primary: string; accent: string; text: string; background: string; accent2?: string; surface?: string}; cta?: {title?: string; logoSize?: number; phone?: string; fanpage?: string; address?: string}; captions?: Json; pages?: BrandPage[]};
 export type BrandSummary = {id: string; brand: BrandFile; isDefault: boolean; mtime: number}; // mtime of brands/<id>/brand.json, used as baseMtime
 export type Config = Json & {
   defaults: {voice: string; template: string; brand: string; chatAccess?: AccessMode};
@@ -141,9 +143,9 @@ export type ChatEvent =
   | {kind: 'plan'; steps: {text: string; status: 'pending' | 'running' | 'done'}[]}
   | {kind: 'usage'; input?: number; output?: number; cached?: number; context?: number; window?: number; model?: string}
   | {kind: 'output'; id: string; text: string}
-  | {kind: 'checkpoint'; id: string; files: string[]}
+  | {kind: 'checkpoint'; id: string; files: string[]; slug?: string}
   | {kind: 'notice'; text: string}
-  | {kind: 'user'; text: string; account: string; at: number; images?: string[]; followup?: boolean; requestId?:string} // images: stored names (chat images route)
+  | {kind: 'user'; text: string; account: string; at: number; images?: string[]; followup?: boolean; requestId?:string; slug?:string; overview?:boolean} // images: stored names (chat images route)
   | {kind: 'delta'; text: string}
   | {kind: 'text'; text: string}
   | {kind: 'tool'; agent?: AgentActivity; name: string; summary: string; id?: string; detail?: string; status?: 'running' | 'done' | 'error'; output?: string; durationMs?: number}
@@ -154,9 +156,10 @@ export type ChatAccount = {name: string; engine: Engine; limit: LimitInfo | null
 /** Models a chat may pick per engine, each with the efforts it supports. No model/effort on a turn = the CLI's own default. */
 export type ChatModelOption = {value: string; efforts: string[]};
 export type ChatModels = Record<Engine, ChatModelOption[]>;
-export type ChatMessage = {text:string; images:string[]; account:string; model?:string; effort?:string; access?:AccessMode; slug:string|null; screen:string; requestId?:string};
+// ChatMeta.slug owns the conversation. A message and its run retain the selected variant.
+export type ChatMessage = {text:string; images:string[]; account:string; model?:string; effort?:string; access?:AccessMode; slug:string|null; overview?:boolean; screen:string; requestId?:string};
 export type QueuedMessage = ChatMessage & {id:string};
-export type ChatRun = {access:AccessMode; account:string; id:string; slug:string|null; since:number; interactive:boolean};
+export type ChatRun = {access:AccessMode; account:string; id:string; slug:string|null; projectRoot?:string; overview?:boolean; since:number; interactive:boolean};
 export type ChatMeta = {access?:AccessMode; pinned?:boolean; archived?:boolean; queue?:QueuedMessage[]; parent?:string;id: string; title: string; engine: Engine; account: string; model?: string; effort?: string; slug: string | null; started: boolean; threadId: string | null; createdAt: number; updatedAt: number};
 export type ChatDetail = {chat: ChatMeta; events: ChatEvent[]; live?: {draft:string; output:Record<string,string>}};
 export type ServerEvent =

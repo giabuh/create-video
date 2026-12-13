@@ -54,7 +54,11 @@ export function chatRoutes(deps: Deps): Hono {
             .then(text => JSON.parse(text))
             .catch(() => null)
         : null;
-    return c.json({frames, audit});
+    // A standalone audit may leave a previous draft's images in preview/. The review
+    // publisher writes this manifest after all sheets for a passing audit are in place.
+    const manifest = frames.length ? await lstat(path.join(preview, '.reel-review.json')).catch(() => null) : null;
+    const reviewReady = !!st && !!manifest?.isFile() && manifest.mtimeMs >= st.mtimeMs;
+    return c.json({frames, audit, reviewReady});
   });
   app.get('/chat/models', async c => c.json(await chat.models()));
   app.get('/chat/accounts', async c => c.json(await chat.accounts()));
@@ -131,7 +135,8 @@ export function chatRoutes(deps: Deps): Hono {
     const access = b.access ?? 'workspace',
       mode = b.mode ?? 'send';
     if (access !== 'read' && access !== 'workspace' && access !== 'full') throw new HttpError(400, 'bad access');
-    if (mode !== 'send' && mode !== 'queue' && mode !== 'steer') throw new HttpError(400, 'bad mode');
+    if (mode !== 'send' && mode !== 'queue' && mode !== 'steer' && mode !== 'auto') throw new HttpError(400, 'bad mode');
+    if (b.overview !== undefined && typeof b.overview !== 'boolean') throw new HttpError(400, 'bad overview');
     if (b.noteIds !== undefined && (!Array.isArray(b.noteIds) || !b.noteIds.length ||
         !b.noteIds.every(k=>typeof k==='string' && UUID_RE.test(k)))) throw new HttpError(400,'Mã góp ý không hợp lệ.');
     await chat.send(
@@ -145,6 +150,7 @@ export function chatRoutes(deps: Deps): Hono {
         effort: opt(b.effort, 'effort'),
         screen,
         slug: slugOf(b.slug),
+        ...(b.overview && {overview: true}),
         images,
       },
       mode, b.noteIds,
@@ -197,17 +203,16 @@ export function chatRoutes(deps: Deps): Hono {
     return c.body(null, 204);
   });
   app.get('/chats/:id/checkpoints/:key', async c => {
-    const id = idOf(c.req.param('id')),
-      chatInfo = await chat.meta(id);
-    if (!chatInfo.slug) throw new HttpError(404, 'Chưa chọn dự án');
-    return c.json(await getCheckpoint(id, chatInfo.slug, idOf(c.req.param('key'))));
+    const id = idOf(c.req.param('id')), key = idOf(c.req.param('key'));
+    const slug = await chat.checkpointSlug(id, key, slugOf(c.req.query('slug')));
+    return c.json(await getCheckpoint(id, slug, key));
   });
   app.post('/chats/:id/checkpoints/:key', async c => {
     const b = await bodyOf(c);
-    const id = idOf(c.req.param('id')),
-      slug = (await chat.meta(id)).slug;
+    const id = idOf(c.req.param('id')), key = idOf(c.req.param('key'));
+    const slug = await chat.checkpointSlug(id, key, slugOf(c.req.query('slug')));
     if (deps.jobs.hasLive(j => j.project === slug)) throw new HttpError(409, 'Dự án đang chạy tác vụ');
-    return c.json(await chat.restore(id, idOf(c.req.param('key')), b.rewind === true));
+    return c.json(await chat.restore(id, key, b.rewind === true, slug));
   });
   return app;
 }

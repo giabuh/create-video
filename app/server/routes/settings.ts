@@ -1,17 +1,35 @@
 import {mkdir, readdir, readFile, rm, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {Hono} from 'hono';
-import {repoRoot, safeJoin, slugify, SLUG_RE} from '../paths.ts';
+import {IMAGE_EXTS, repoRoot, safeJoin, sanitizeFilename, slugify, SLUG_RE} from '../paths.ts';
 import {readJson, writeJsonAtomic} from '../store.ts';
 import type {BrandFile, BrandSummary} from '../../shared/types.ts';
 import {DEFAULT_ACCENT2, DEFAULT_SURFACE} from '../../shared/brandDefaults.ts';
-import {bodyOf, HttpError, isObj, mtimeField, readConfigV, readStoryboardOrNull, slugParam} from './util.ts';
+import {bodyOf, HttpError, isObj, mtimeField, plainName, readConfigV, readStoryboardOrNull, slugParam} from './util.ts';
 import type {Deps} from './util.ts';
+import {saveUpload} from './uploads.ts';
 
 const configFile = () => path.join(repoRoot(), 'config.json');
 const brandFile = (id: string) => safeJoin('brands', id, 'brand.json');
 const COLORS = ['primary', 'accent', 'text', 'background']; // required; accent2 and surface are optional but must be strings when present
 const OPTIONAL_COLORS = ['accent2', 'surface'];
+
+function validatePages(pages: unknown) {
+  if (!Array.isArray(pages)) throw new HttpError(400, 'Danh sách Page không hợp lệ');
+  const ids = new Set<string>();
+  for (const page of pages) {
+    if (!isObj(page) || typeof page.id !== 'string' || !SLUG_RE.test(page.id) || ids.has(page.id))
+      throw new HttpError(400, 'Mã Page không hợp lệ hoặc bị trùng');
+    ids.add(page.id);
+    if (typeof page.name !== 'string' || !page.name.trim()) throw new HttpError(400, 'Thiếu tên Page');
+    for (const key of ['audience', 'phone', 'style']) {
+      if (page[key] !== undefined && typeof page[key] !== 'string') throw new HttpError(400, 'Thông tin Page không hợp lệ');
+    }
+    if (page.logo !== undefined && (typeof page.logo !== 'string' || !IMAGE_EXTS.includes(path.extname(plainName(page.logo)).toLowerCase())))
+      throw new HttpError(400, 'Logo Page không hợp lệ');
+  }
+  return ids;
+}
 
 async function brandSummary(id: string, defaultId: string): Promise<BrandSummary> {
   const v = await readJson<BrandFile>(brandFile(id));
@@ -43,8 +61,22 @@ export function settingsRoutes(_deps: Deps): Hono {
     const brand = b.brand;
     if (!isObj(brand) || typeof brand.name !== 'string' || !isObj(brand.colors) || !COLORS.every(k => typeof (brand.colors as Record<string, unknown>)[k] === 'string') || !OPTIONAL_COLORS.every(k => (brand.colors as Record<string, unknown>)[k] === undefined || typeof (brand.colors as Record<string, unknown>)[k] === 'string')) throw new HttpError(400, 'bad brand');
     const baseMtime = mtimeField(b.baseMtime);
-    await readFile(brandFile(id)).catch(() => { throw new HttpError(404, 'brand not found'); });
+    const current = await readJson<BrandFile>(brandFile(id)).catch(() => { throw new HttpError(404, 'brand not found'); });
+    // Older clients omit Pages. Keep their identities for assignments and past publications.
+    if (brand.pages === undefined) brand.pages = current.data.pages;
+    else {
+      const ids = validatePages(brand.pages);
+      if (current.mtime === baseMtime && current.data.pages?.some(p => !ids.has(p.id)))
+        throw new HttpError(400, 'Không thể xoá hoặc đổi mã Page đã lưu');
+    }
     return c.json({mtime: await writeJsonAtomic(brandFile(id), brand, baseMtime)});
+  });
+
+  app.put('/brands/:id/page-logos/:filename', async c => {
+    const id = slugParam(c.req.param('id'), 'brand id');
+    const name = sanitizeFilename(c.req.param('filename'), IMAGE_EXTS);
+    await readFile(brandFile(id)).catch(() => { throw new HttpError(404, 'brand not found'); });
+    return c.json({logo: await saveUpload(c, safeJoin('brands', id), name)});
   });
 
   app.post('/brands', async c => {

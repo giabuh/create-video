@@ -1,4 +1,5 @@
 import {Fragment, memo, useId, useMemo, useState} from 'react';
+import {Link} from 'react-router';
 import {
   CheckCircle2,
   ChevronRight,
@@ -26,6 +27,9 @@ import {mdToHtml} from './markdown.ts';
 import s from './ChatTimeline.module.css';
 
 type Props = {
+  activeSlug?: string;
+  projectRoot?: string;
+  variantNames?: Record<string, string>;
   jump?:(pane:'video'|'script',id?:string)=>void;
   chatId: string;
   engine: Engine;
@@ -206,7 +210,9 @@ function Activity({tool, live, active}: {tool: Tool; live?: string; active: bool
   );
 }
 
-export function ChatTimeline({chatId, events, engine, running, verbose, output, draft, onAnswer, onFork, media, checkpoint,jump}: Props) {
+export function ChatTimeline({
+  chatId, events, engine, running, verbose, output, draft, onAnswer, onFork, media, checkpoint, jump, activeSlug, projectRoot, variantNames,
+}: Props) {
   const {rows, start, interrupted} = useMemo(() => transcript(events), [events]);
   return (
     <div key={chatId} className={s.timeline}>
@@ -214,6 +220,7 @@ export function ChatTimeline({chatId, events, engine, running, verbose, output, 
         const active = running && i >= start;
         switch (e.kind) {
           case 'user': {
+            const target = e.slug ?? projectRoot;
             return (
               <div key={i} className={s.mine} data-msg>
                 <div className={s.bubble}>
@@ -225,12 +232,15 @@ export function ChatTimeline({chatId, events, engine, running, verbose, output, 
                     </div>
                   )}
                   <span data-body>{e.text}</span>
-                  {jump && [...e.text.matchAll(/\[(kịch bản · câu|cảnh) ([\w-]+)\]/g)].map((m,index)=>
+                  {jump && !e.overview && (!target || target === activeSlug) && [...e.text.matchAll(/\[(kịch bản · câu|cảnh) ([\w-]+)\]/g)].map((m,index)=>
                     <button type="button" key={index} onClick={()=>jump(m[1]==='cảnh'?'video':'script',m[2])}>
                       ↗ {m[1]==='cảnh'?'Mở cảnh':'Mở câu'} {m[2]}
                     </button>)}
                 </div>
                 <div className={s.meta}>
+                  {variantNames && target && <Link to={'/p/' + encodeURIComponent(target) + (e.overview ? '?overview=1' : '')}>
+                    {e.overview ? 'Tổng quan' : variantNames[target] ?? target}
+                  </Link>}
                   {e.followup && <span>Tin bổ sung</span>}
                   <span>{e.account}</span>
                   <Timestamp at={e.at} />

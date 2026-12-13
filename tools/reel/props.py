@@ -1,4 +1,5 @@
 """Builds the fully resolved render-props.json consumed by the Remotion `Reel` composition."""
+import re
 from pathlib import Path
 
 from .align import estimate_words, find_word
@@ -313,13 +314,17 @@ def build_render_props(storyboard: dict, settings: dict, brand: dict, audio: dic
     video = settings["video"]
     plat = platform_for(video["width"], video["height"], storyboard.get("platform"))
     meta = _media_meta(storyboard, media_index)
+    # A variant keeps the logo selected at creation even when a Page is later rebranded.
+    logo = storyboard.get("pageLogo")
+    if not isinstance(logo, str) or not re.fullmatch(r"[a-zA-Z0-9_-]+[.](?:png|jpg|jpeg|webp|svg)", logo):
+        logo = brand.get("logo")
     return {
         "template": settings["template"],
         "fps": video["fps"], "width": video["width"], "height": video["height"],
         "platform": plat["platform"], "safe": plat["safe"], "captionBand": plat["captionBand"],
         **({"mediaMeta": meta} if meta else {}),
         "brand": {"name": brand.get("name", ""),
-                  "logo": f"brands/{settings['brand']}/{brand['logo']}" if brand.get("logo") else None,
+                  "logo": f"brands/{settings['brand']}/{logo}" if logo else None,
                   "colors": brand["colors"]},
         "captions": {**{k: cap[k] for k in ("font", "size", "color", "highlightColor")}, "box": bool(cap.get("box")),
                      **({"hide": True} if cap.get("hide") else {}), **({"safe": True} if cap.get("safe") else {})},

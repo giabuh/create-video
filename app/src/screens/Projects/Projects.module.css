@@ -41,3 +41,9 @@
 .form { min-width: 0; }
 @keyframes appear { from { opacity: .3; transform: translateY(var(--motion-distance, 6px)); } }
 @media (max-width: 480px) { .search { flex-basis: 100%; } }
+
+.pageChoices { margin:0; border:0; padding:0; min-width:0; }
+.pageChoices legend { font-size:var(--fs-sm); font-weight:600; padding:0; }
+.pageChoices p { font-size:var(--fs-sm); color:var(--muted); margin:4px 0; }
+.pageChoices label { display:flex; align-items:center; gap:10px; min-height:40px; overflow-wrap:anywhere; cursor:pointer; }
+.pageChoices input { width:18px; height:18px; margin:0; accent-color:var(--accent-text); flex:none; }

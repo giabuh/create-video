@@ -74,7 +74,12 @@ function keep(key: string, value: unknown) {
 
 // Typing, job progress and the surrounding editor need not rebuild the transcript.
 // Only this subtree subscribes to the actual token stream.
-const Conversation = memo(function Conversation({chatId, engine, events, running, verbose, blocked, fork, jump}: {
+const Conversation = memo(function Conversation({
+  chatId, engine, events, running, verbose, blocked, fork, jump, activeSlug, projectRoot, variantNames,
+}: {
+  activeSlug?: string;
+  projectRoot?: string;
+  variantNames?: Record<string, string>;
   jump?:(pane:'video'|'script',id?:string)=>void;
   chatId: string; engine: Engine; events: ChatEvent[]; running: boolean; verbose: boolean; blocked: boolean;
   fork(id: string, engine: Engine, index: number): void;
@@ -83,12 +88,13 @@ const Conversation = memo(function Conversation({chatId, engine, events, running
   const onFork = useCallback((index: number) => fork(chatId, engine, index), [fork, chatId, engine]);
   return (
     <ChatTimeline chatId={chatId} engine={engine} events={events} running={running} verbose={verbose}
+      activeSlug={activeSlug} projectRoot={projectRoot} variantNames={variantNames}
       jump={jump} draft={stream.draft} output={stream.output} onFork={onFork}
       onAnswer={(id, answer) => api('/chats/' + chatId + '/answer', {body: {id, ...answer}})}
       media={name => <ChatMedia chatId={chatId} name={name} />}
       checkpoint={(id, files) => (
         <div data-review>
-          <ChangeReview chatId={chatId} id={id} files={files} busy={running || blocked} />
+          <ChangeReview chatId={chatId} id={id} files={files} busy={running || blocked} variantNames={variantNames} />
         </div>
       )}
     />
@@ -101,6 +107,7 @@ export type ProjectSender = {
   ready: boolean;
   chatId:string|null;
   send(text:string, files?:File[], requestId?:string,noteIds?:string[]):Promise<string | undefined>;
+  sendTo(targetSlug: string, text: string): Promise<string | undefined>;
 };
 
 export function ChatBody({
@@ -108,22 +115,31 @@ export function ChatBody({
   sender,
   autoFocus = true,
   onPane,
+  projectRoot,
+  overview = false,
+  variantNames,
+  onVariantRequest,
 }: {
   active: boolean;
   sender?:React.MutableRefObject<ProjectSender|null>;
   autoFocus?: boolean;
+  projectRoot?: string;
+  overview?: boolean;
+  variantNames?: Record<string, string>;
+  onVariantRequest?(text: string, clear: () => void): boolean;
   onPane?: (pane: 'script' | 'video',id?:string) => void;
 }) {
   const {pathname} = useLocation();
   const slug = matchPath('/p/:slug/*', pathname)?.params.slug ?? null;
-  const storage = 'chat-last-' + (slug ?? 'global');
+  const owner = projectRoot ?? slug;
+  const storage = 'chat-last-' + (owner ?? 'global');
   const [picked, pick] = useState(() => stored<string | null>(storage, null));
   useLayoutEffect(() => pick(stored<string | null>(storage, null)), [storage]);
   const chats = useChats(),
     accounts = useChatAccounts(),
     create = useCreateChat(),
     qc = useQueryClient();
-  const visible = chats.data?.filter(c => !c.archived && (!slug || c.slug === slug)) ?? [];
+  const visible = chats.data?.filter(c => !c.archived && (!owner || c.slug === owner)) ?? [];
   const selected = visible.find(c => c.id === picked) ?? visible[0];
   useEffect(() => {
     if (selected && !visible.some(c => c.id === picked)) pick(selected.id);
@@ -143,7 +159,7 @@ export function ChatBody({
   }, [storage]);
   const start = async (e: Engine) => {
     try {
-      const c = await create.mutateAsync({slug, engine: e});
+      const c = await create.mutateAsync({slug: owner, engine: e});
       select(c.id);
     } catch (err) {
       report(err);
@@ -180,7 +196,7 @@ export function ChatBody({
     keep('chat-saved', next);
     setFavorites(next);
   };
-  const scope = chat?.slug ?? slug;
+  const scope = slug ?? chat?.slug ?? null;
   const key = 'chat-input-' + (chatId ?? storage);
   const [draft, write] = useState(() => ({key, text: stored(key, ''), files: uploads.get(key) ?? []}));
   const {text, files} = draft;
@@ -230,6 +246,7 @@ export function ChatBody({
   const defaultAccess = preference === 'full' || preference === 'read' ? preference : 'workspace';
   const [override, setAccess] = useState<AccessMode>();
   const access = override ?? defaultAccess;
+  const composerAccess = overview ? 'read' : access;
   const models = useChatModels().data?.[engine] ?? [],
     skills = useChatSkills();
   useLayoutEffect(() => {
@@ -254,7 +271,8 @@ export function ChatBody({
   const percent = usage?.context !== undefined && usage.window ? Math.round((usage.context * 100) / usage.window) : null;
   const {lastTool, requests} = useMemo(() => currentTurn(events), [events]);
   const waiting = running && requests.length > 0;
-  const directReady = !!run?.interactive && !waiting && run.access === access && run.account === acct?.name;
+  const sameTarget = run?.slug === scope && !!run.overview === overview;
+  const directReady = sameTarget && !!run?.interactive && !waiting && run.access === composerAccess && run.account === acct?.name;
   const [skillsOnly, setSkillsOnly] = useState(false);
   const [hi, setHi] = useState(0),
     [dismissed, dismiss] = useState(false);
@@ -376,9 +394,15 @@ export function ChatBody({
     setHi(0);
     focus();
   };
-  async function submit(queue = false, direct?: string, attachments?:File[], requestId?:string,noteIds?:string[]) {
+  async function submit(queue = false, direct?: string, attachments?:File[], requestId?:string,noteIds?:string[],
+    target?: {slug: string; chatId: string | null}) {
     if (lock.current || !acct || (!direct && !canSend)) return;
     const t = (direct ?? text).trim();
+    if (!direct && !files.length && onVariantRequest?.(t, () => {
+      // The confirmation can outlive this view or create the first chat in the project.
+      if (stored(key, '') === text) keep(key, '');
+      write(cur => cur.text === text && (cur.key === key || !chatId) ? {...cur, text: ''} : cur);
+    })) return;
     const match = /^\/([\w-]+)(?:\s+([\s\S]*))?$/.exec(t);
     if (!direct && match && !match[2] && exec(match[1])) return;
     if (match?.[1] === 'plan' && running && directReady && !queue) {
@@ -388,15 +412,16 @@ export function ChatBody({
     const promptText = match && Object.hasOwn(prompts, match[1]) ? [prompts[match[1]], match[2]].filter(Boolean).join(' ') : t;
     lock.current = true;
     busy(true);
-    let id = chatId;
+    const existing = target?.chatId ?? chatId;
+    let id = existing;
     try {
       if (!id) {
         creating.current = true;
-        id = (await create.mutateAsync({slug, engine})).id;
+        id = (await create.mutateAsync({slug: owner, engine})).id;
       }
       const images: string[] = [];
       for (const f of (direct ? attachments ?? [] : files)) images.push(await uploadMedia(id, f));
-      const mode = running ? (queue || !directReady ? 'queue' : 'steer') : 'send';
+      const mode = target ? 'auto' : running ? (queue || !directReady ? 'queue' : 'steer') : 'send';
       await send.mutateAsync({
         id,
         requestId,noteIds,
@@ -404,11 +429,12 @@ export function ChatBody({
         account: acct.name,
         model: chosen?.value,
         effort: eff,
-        screen: pathname,
-        slug: scope,
+        screen: target ? '/p/' + target.slug : pathname,
+        slug: target?.slug ?? scope,
+        overview: !direct && overview,
         images,
         mode,
-        access: match?.[1] === 'plan' ? 'read' : access,
+        access: match?.[1] === 'plan' ? 'read' : direct ? access : composerAccess,
       });
       if (mode === 'steer') toast({title: engine === 'claude' ? 'Đã gửi vào phiên Claude' : 'Codex đã nhận bổ sung'});
       if (!direct) {
@@ -416,7 +442,7 @@ export function ChatBody({
         keep(key, '');
         write(cur => (cur.key === key ? {key, text: '', files: []} : cur));
       }
-      if (!chatId) {
+      if (!existing) {
         if (direct) {
           keep('chat-input-' + id, text);
           uploads.set('chat-input-' + id, files);
@@ -428,7 +454,7 @@ export function ChatBody({
       return id;
     } catch (err) {
       report(err);
-      if (!chatId && id) {
+      if (!existing && id) {
         keep('chat-input-' + id, text);
         uploads.set('chat-input-' + id, files);
         select(id);
@@ -442,8 +468,19 @@ export function ChatBody({
   }
   useLayoutEffect(() => {
     if (!sender || !slug) return;
-    sender.current = {slug, engine, ready, chatId, send:(message, images=[], requestId,noteIds) =>
-      ready && scope===slug ? submit(true, message, images, requestId,noteIds) : Promise.resolve(undefined)};
+    // A selection can create its first chat. Keep using that same chat for the rest of the batch.
+    let batchChatId = chatId;
+    sender.current = {
+      slug, engine, ready, chatId,
+      send:(message, images=[], requestId,noteIds) =>
+        ready ? submit(true, message, images, requestId,noteIds) : Promise.resolve(undefined),
+      async sendTo(targetSlug, message) {
+        if (!ready) return;
+        const id = await submit(true, message, [], undefined, undefined, {slug: targetSlug, chatId: batchChatId});
+        if (id) batchChatId = id;
+        return id;
+      },
+    };
     return () => { sender.current=null; };
   });
   useEffect(() => {
@@ -480,6 +517,9 @@ export function ChatBody({
           ? 'Đang làm việc…'
           : 'Đang kết nối…';
   const label = engineName(engine);
+  const activeName = overview ? 'Tổng quan' : scope && variantNames?.[scope];
+  const runName = run?.overview ? 'Tổng quan' : run?.slug && variantNames?.[run.slug];
+  const progress = runName ? runName + ' · ' + status : status;
   const savePrompt = () => {
     if (text.trim()) {
       save([...new Set([text.trim(), ...favorites])].slice(0, 40));
@@ -601,12 +641,14 @@ export function ChatBody({
             ) : (
               chatId && (
                 <Conversation key={chatId} chatId={chatId} engine={engine} events={events}
-                  running={running} verbose={verbose} blocked={!!other} fork={fork} jump={onPane} />
+                  activeSlug={slug ?? undefined} projectRoot={projectRoot} variantNames={variantNames} running={running} verbose={verbose}
+                  blocked={!!other} fork={fork} jump={overview || (running && !sameTarget) ? undefined : onPane} />
               )
             )}
             {!running && scope && events.length > 0 && (
               <div className={s.results}>
-                {onPane ? (
+                {variantNames && owner && <Link to={'/p/' + owner + '?overview=1'}>So sánh các bản</Link>}
+                {overview ? null : onPane ? (
                   <>
                     <button onClick={() => onPane('script')}>Kịch bản</button>
                     {!!data?.renderProps && <button onClick={() => onPane('video')}>Xem video</button>}
@@ -614,8 +656,8 @@ export function ChatBody({
                 ) : (
                   pathname !== '/p/' + scope && <Link to={'/p/' + scope}>Mở Editor</Link>
                 )}
-                <button onClick={() => open('results')}>Ảnh và báo cáo</button>
-                {!!data?.versions.length && <Link to={'/p/' + scope + '/renders'}>Bản render · {data.versions[0].name}</Link>}
+                {!overview && <button onClick={() => open('results')}>Ảnh và báo cáo</button>}
+                {!overview && !!data?.versions.length && <Link to={'/p/' + scope + '/renders'}>Bản render · {data.versions[0].name}</Link>}
               </div>
             )}
           </div>
@@ -628,10 +670,10 @@ export function ChatBody({
         {running && (
           <div className={s.progress} role="status">
             {waiting ? <Bell size={14} /> : <Spinner size={14} label="Đang chạy" />}
-            <span className={s.step} title={status}>
-              {status}
+            <span className={s.step} title={progress}>
+              {progress}
             </span>
-            {run.access !== access && <b>Đang dùng {accessLabels[run.access]}</b>}
+            {run.access !== composerAccess && <b>Đang dùng {accessLabels[run.access]}</b>}
             <Clock since={run.since} />
             <button onClick={halt} title="Ctrl + .">
               <Square size={11} fill="currentColor" />
@@ -651,7 +693,7 @@ export function ChatBody({
             {job.etaSeconds != null ? ' · còn ' + Math.ceil(job.etaSeconds) + 's' : ''}
           </div>
         )}
-        {!!chat?.queue?.length && <Queue items={chat.queue} running={running} id={chat.id} />}
+        {!!chat?.queue?.length && <Queue items={chat.queue} running={running} id={chat.id} variantNames={variantNames} />}
         {options.length > 0 && (
           <div ref={pickList} role="listbox" aria-label="Lệnh và tham chiếu" className={s.options}>
             {options.map((o, i) => (
@@ -691,7 +733,7 @@ export function ChatBody({
             readOnly={sending || create.isPending || chats.isPending || accounts.isPending || (!!chatId && detail.isLoading)}
             maxLength={20000}
             aria-label={'Tin nhắn cho ' + label}
-            placeholder={running ? 'Bổ sung ý hoặc xếp việc tiếp theo…' : 'Nhắn ' + label + ' về video…'}
+            placeholder={activeName ? 'Nhắn về ' + activeName + '…' : running ? 'Bổ sung ý hoặc xếp việc tiếp theo…' : 'Nhắn ' + label + ' về video…'}
             onChange={e => {
               if (!e.target.value.startsWith('/')) setSkillsOnly(false);
               setText(e.target.value);
@@ -790,16 +832,16 @@ export function ChatBody({
             </button>
           )}
           <span className={s.space} />
-          <button data-full={access === 'full'} onClick={() => open('settings')}>
+          <button data-full={composerAccess === 'full'} onClick={() => open('settings')}>
             <ShieldCheck size={14} />
-            {accessLabels[access]}
+            {accessLabels[composerAccess]}
           </button>
         </div>
         {acct && <ChatQuota key={acct.name} account={acct} active={active}/>}
         {!acct && accounts.isFetched && <span className={s.note}>Chưa có tài khoản {label}. Đăng nhập CLI hoặc chọn phiên khác.</span>}
       </div>
       {panel === 'results' && scope && <Results slug={scope} close={() => open(null)} />}
-      {panel === 'history' && <History slug={slug} pick={select} onClose={() => open(null)} fork={(id, e) => void fork(id, e)} />}
+      {panel === 'history' && <History slug={owner} pick={select} onClose={() => open(null)} fork={(id, e) => void fork(id, e)} />}
       {panel === 'compare' && <Compare versions={data?.versions ?? []} close={() => open(null)} />}
       {panel === 'favorites' && (
         <Dialog open title="Yêu cầu đã lưu" onOpenChange={() => open(null)}>
@@ -873,6 +915,7 @@ export function ChatBody({
             </label>
           </div>
           <p className={s.note}>
+            {overview && 'Chat ở Tổng quan chỉ tư vấn. Quyền đã chọn áp dụng khi giao việc cho từng video. '}
             {running ? 'Thay đổi áp dụng từ lượt tiếp theo. ' : ''}
             {access === 'workspace'
               ? 'Thư mục làm việc gồm cả mã ứng dụng và các dự án video. CLI có thể hỏi trước khi chạy lệnh.'

@@ -1,3 +1,4 @@
+import {variantRoutes} from './routes/variants.ts';
 import path from 'node:path';
 import {Hono} from 'hono';
 import {HTTPException} from 'hono/http-exception';
@@ -49,7 +50,7 @@ export function createApp(deps: Deps): Hono {
     {type: 'worker', status: deps.worker.status()},
     deps.chat.state(true),
   ]));
-  for (const r of [projectRoutes, scriptRoutes, libraryRoutes, uploadRoutes, voiceRoutes, settingsRoutes, jobRoutes, syncRoutes, chatRoutes, chatMediaRoutes, samplesRoutes]) api.route('/', r(deps));
+  for (const r of [variantRoutes, projectRoutes, scriptRoutes, libraryRoutes, uploadRoutes, voiceRoutes, settingsRoutes, jobRoutes, syncRoutes, chatRoutes, chatMediaRoutes, samplesRoutes]) api.route('/', r(deps));
   api.route('/', workspaceRoutes(deps));
   api.route('/', homeRoutes());
   app.route('/api', api);

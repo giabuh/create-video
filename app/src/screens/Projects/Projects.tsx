@@ -82,6 +82,7 @@ export function NewDialog({open, onOpenChange, idea = ''}: {open: boolean; onOpe
   const templates = useTemplates(), brands = useBrands(), voices = useVoices();
   const create = useCreateProject();
   const [name, setName] = useState(() => idea.replace(/\s+/g, ' ').trim().slice(0, 54));
+  const [pageIds,setPageIds]=useState<string[]>([]);
   const [tpl, setTpl] = useState<string | null>(null);
   const [brand, setBrand] = useState<string | null>(null);
   const [voice, setVoice] = useState<string | null>(null);
@@ -90,23 +91,24 @@ export function NewDialog({open, onOpenChange, idea = ''}: {open: boolean; onOpe
   // fall back to the server defaults (first entry marked default) until the user picks
   const tplV = tpl ?? templates.data?.[0] ?? null;
   const brandV = brand ?? brands.data?.find((b) => b.isDefault)?.id ?? brands.data?.[0]?.id ?? null;
+  const pages=brands.data?.find(b=>b.id===brandV)?.brand.pages??[];
   const voiceV = voice ?? voices.data?.find((v) => v.isDefault)?.name ?? voices.data?.[0]?.name ?? null;
   const longName = slugify(name).length > 64;
   const valid = /[\p{L}\p{N}]/u.test(name) && !longName;
   const submit = () => {
     if (!valid || create.isPending) return;
     setErr(undefined);
-    create.mutate({name: name.trim(), template: tplV ?? undefined, brand: brandV ?? undefined, voice: voiceV ?? undefined, ...(tplV === 'explainer' ? {format} : {})}, {
+    create.mutate({name: name.trim(), pageIds, template: tplV ?? undefined, brand: brandV ?? undefined, voice: voiceV ?? undefined, ...(tplV === 'explainer' ? {format} : {})}, {
       onSuccess: (p) => {
         if (idea) {
           try {
-            sessionStorage.setItem('studio-idea-' + p.slug, idea);
+            sessionStorage.setItem((pageIds.length>1?'studio-plan-':'studio-idea-') + p.slug, idea);
             sessionStorage.removeItem('studio-home-idea');
           } catch {
             toast({tone: 'error', title: 'Trình duyệt không cho lưu ý tưởng', description: 'Đã tạo dự án. Hãy nhập lại ý tưởng trong trình biên tập.'});
           }
         }
-        void nav(`/p/${encodeURIComponent(p.slug)}`);
+        void nav('/p/'+encodeURIComponent(p.slug)+(pageIds.length>1?'?overview=1':''));
       },
       onError: (e) => setErr(e.status === 409 ? 'Đã có dự án tên này' : e.message),
     });
@@ -120,7 +122,12 @@ export function NewDialog({open, onOpenChange, idea = ''}: {open: boolean; onOpe
         </Field>
         <Field label="Mẫu"><Select value={tplV} onChange={setTpl} options={(templates.data ?? []).map((t) => ({value: t, label: t}))} placeholder="Chọn mẫu" /></Field>
         {tplV === 'explainer' && <Field label="Khổ"><Segmented aria-label="Khổ video" value={format} onChange={(v) => setFormat(v === 'ngang' ? 'ngang' : 'doc')} options={[{value: 'doc' as const, label: 'Dọc 9:16'}, {value: 'ngang' as const, label: 'Ngang 16:9'}]} /></Field>}
-        <Field label="Thương hiệu"><Select value={brandV} onChange={setBrand} options={(brands.data ?? []).map((b) => ({value: b.id, label: b.brand.name || b.id}))} placeholder="Chọn thương hiệu" /></Field>
+        <Field label="Thương hiệu"><Select value={brandV} onChange={id=>{setBrand(id);setPageIds([])}} options={(brands.data ?? []).map((b) => ({value: b.id, label: b.brand.name || b.id}))} placeholder="Chọn thương hiệu" /></Field>
+        {!!pages.length&&<fieldset className={s.pageChoices}><legend>Page đăng video</legend>
+          <p>Mỗi Page đã chọn có một bản riêng. Bạn cũng có thể gán sau.</p>
+          {pages.map(p=><label key={p.id}><input type="checkbox" checked={pageIds.includes(p.id)}
+            onChange={e=>setPageIds(e.target.checked?[...pageIds,p.id]:pageIds.filter(id=>id!==p.id))}/>{p.name}</label>)}
+        </fieldset>}
         <Field label="Giọng"><Select value={voiceV} onChange={setVoice} options={(voices.data ?? []).map((v) => ({value: v.name, label: cap(v.name)}))} placeholder="Chọn giọng" /></Field>
         <button type="submit" hidden />
       </form>

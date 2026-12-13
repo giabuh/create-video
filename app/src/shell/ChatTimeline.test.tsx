@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {act, type ComponentProps} from 'react';
 import {createRoot, type Root} from 'react-dom/client';
+import {MemoryRouter} from 'react-router';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import type {ChatEvent} from '../../shared/types.ts';
 import {ChatTimeline} from './ChatTimeline.tsx';
@@ -24,6 +25,23 @@ function show(events: ChatEvent[], props: Partial<ComponentProps<typeof ChatTime
     onAnswer={async () => {}} onFork={() => {}} media={name => <img src={name} alt="Ảnh đính kèm" />}
     checkpoint={(id, files) => <a href={id}>{files.join(', ')}</a>} {...props} />));
 }
+
+it('links messages to the target variant and avoids jumping to a different video with a matching scene id', () => {
+  const jump = vi.fn();
+  const events: ChatEvent[] = [
+    {...user, slug: 'a', text: '[cảnh intro]'},
+    {...user, slug: 'b', text: '[cảnh intro]'},
+    {...user, slug: 'b', overview: true},
+    {...user, text: '[cảnh legacy]'},
+  ];
+  act(() => root.render(<MemoryRouter><ChatTimeline chatId="chat" engine="codex" events={events}
+    running={false} verbose={false} draft="" output={{}} onAnswer={async () => {}} onFork={() => {}}
+    media={() => null} checkpoint={() => null} jump={jump} activeSlug="b" projectRoot="a" variantNames={{a:'Gốc', b:'Khai giảng'}} />
+  </MemoryRouter>));
+  expect(log.querySelector('a[href="/p/b"]')?.textContent).toBe('Khai giảng');
+  expect(log.textContent?.match(/Mở cảnh/g)).toHaveLength(1);
+  expect(log.textContent).toContain('Tổng quan');
+});
 
 it('preserves legacy messages, renders attachments and forks at the original inclusive index', () => {
   const onFork = vi.fn();

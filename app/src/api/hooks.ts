@@ -29,7 +29,7 @@ export const useProjects = () => useGet<ProjectSummary[]>(qk.projects, '/project
 export const useWorkflow = (slug: string) => useGet<VideoWorkflow>(qk.workflow(slug), `/projects/${enc(slug)}/workflow`);
 export const useProject = (slug: string) => useGet<ProjectDetail>(qk.project(slug), `/projects/${enc(slug)}`);
 
-export function useCreateProject(): UseMutationResult<ProjectSummary, HttpError, {name: string; template?: string; brand?: string; voice?: string; targetSeconds?: number; format?: 'doc' | 'ngang'}> {
+export function useCreateProject(): UseMutationResult<ProjectSummary, HttpError, {name: string; template?: string; brand?: string; voice?: string; targetSeconds?: number; pageIds?:string[]; format?: 'doc' | 'ngang'}> {
   const qc = useQueryClient();
   return useMutation({mutationFn: (b) => api('/projects', {method: 'POST', body: b}), onSuccess: () => invalidate(qc, qk.projects)});
 }

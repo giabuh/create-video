@@ -353,3 +353,12 @@ def test_sfx_drag_and_detach_preserve_repeated_word_and_peak():
     scene["motion"] = [{"component": "Text", "at": "lớp", "sfx": "pop-b.mp3", "sfxMix": {"offset": .25}}]
     assert len(at(.5)["sfx"]) == 2
     assert at(.5)["scenes"][0]["motion"][0]["start"] == 0
+
+
+def test_page_logo_is_selected_for_one_variant_without_changing_the_brand():
+    page_brand = {**BRAND, "pages": [{"id": "north", "logo": "north.png"}]}
+    result = build_render_props({**SB, "pageLogo": "north.png"}, SETTINGS, page_brand, AUDIO)
+    assert result["brand"]["logo"] == "brands/demo/north.png"
+    assert build_render_props(SB, SETTINGS, page_brand, AUDIO)["brand"]["logo"] == "brands/demo/logo.png"
+    invalid = build_render_props({**SB, "pageLogo": "../bad.png"}, SETTINGS, page_brand, AUDIO)
+    assert invalid["brand"]["logo"] == "brands/demo/logo.png"

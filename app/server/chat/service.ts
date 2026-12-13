@@ -12,6 +12,7 @@ import {chatModels, listAccounts} from './accounts.ts';
 import {imageExists, imagePath, localImageDir} from './images.ts';
 import {repoRoot} from '../paths.ts';
 import {videoWorkflow} from './videoWorkflow.ts';
+import {variantInstructions, variantRoot} from '../variants.ts';
 import {addSuggestions, projectInstructions, studioResponse, updateWorkspace} from '../workspace.ts';
 import {codexPrompt, listSkills} from './skills.ts';
 import {appendEvent, readEvents, readIndex, updateIndex} from './store.ts';
@@ -41,7 +42,7 @@ const conflict = (message: string) => new HttpError(409, message);
 const missing = () => new HttpError(404, 'Không tìm thấy phiên');
 const recentContext = (events: ChatEvent[]) => {
   const rows = events.flatMap(e => {
-    if (e.kind === 'user') return ['User: ' + e.text + (e.images?.length ? ' [attachments: ' + e.images.join(', ') + ']' : '')];
+    if (e.kind === 'user') return ['User' + (e.overview ? ' [overview]' : e.slug ? ' [' + e.slug + ']' : '') + ': ' + e.text + (e.images?.length ? ' [attachments: ' + e.images.join(', ') + ']' : '')];
     if (e.kind === 'text') return ['Assistant: ' + e.text];
     if (e.kind === 'checkpoint') return ['Files: ' + e.files.join(', ')];
     if (e.kind === 'notice' && e.text.startsWith('Tệp đã sửa')) return [e.text];
@@ -79,9 +80,11 @@ export class ChatService {
     return this.#runs.keys().next().value ?? null;
   }
   state(snapshot = false) {
-    const runs = Array.from(this.#runs.values(), ({id, slug, since, interactive, access, account}) => ({
+    const runs = Array.from(this.#runs.values(), ({id, slug, projectRoot, overview, since, interactive, access, account}) => ({
       id,
       slug,
+      projectRoot,
+      overview,
       since,
       interactive,
       access,
@@ -142,7 +145,7 @@ export class ChatService {
       title: NEW_TITLE,
       engine,
       account: account.name,
-      slug,
+      slug: slug && await variantRoot(slug),
       started: false,
       threadId: null,
       createdAt: now,
@@ -194,9 +197,9 @@ export class ChatService {
     if (!UUID_RE.test(id)) return;
     try {
       const chat = await this.meta(id);
-      if (chat.slug !== slug || this.#runs.has(id)) return;
+      if (chat.slug !== await variantRoot(slug) || this.#runs.has(id)) return;
       const events = await readEvents(id);
-      const text = 'Bạn đã tự sửa phân cảnh. Trợ lý sẽ dùng bản đã lưu trong lượt tiếp theo.';
+      const text = (slug === chat.slug ? '' : slug + ' · ') + 'Bạn đã tự sửa phân cảnh. Trợ lý sẽ dùng bản đã lưu trong lượt tiếp theo.';
       const last=events.at(-1);
       if (last?.kind==='notice' && last.text===text) return;
       await appendEvent(id,{kind:'notice',text});
@@ -209,9 +212,17 @@ export class ChatService {
       (!!slug ? this.#restoring.has(slug) : this.#restoring.size > 0)
     );
   }
-  async restore(id: string, key: string, rewind: boolean) {
-    const {slug} = await this.meta(id);
-    if (!slug || this.projectBusy(slug)) throw conflict('Dự án đang bận hoặc chưa được chọn');
+  async checkpointSlug(id: string, key: string, backupSlug?: string | null) {
+    const {slug: root} = await this.meta(id);
+    if (!root) throw new HttpError(404, 'Chưa chọn dự án');
+    const event = (await readEvents(id)).find(e => e.kind === 'checkpoint' && e.id === key);
+    // Backups have no transcript event. The history store still checks their exact chat + project identity.
+    const slug = event?.kind === 'checkpoint' ? event.slug ?? root : backupSlug ?? root;
+    if (await variantRoot(slug) !== root) throw conflict('Mốc thuộc dự án khác.');
+    return slug;
+  }
+  async restore(id: string, key: string, rewind: boolean, slug: string) {
+    if (this.projectBusy(slug)) throw conflict('Dự án đang bận hoặc chưa được chọn');
     this.#restoring.add(slug);
     try {
       await needProject(slug);
@@ -247,19 +258,28 @@ export class ChatService {
       await this.#patch(id, {queue: q});
     });
   }
-  send(id: string, m: ChatMessage, mode: Mode = 'send', noteIds?:string[]) {
+  send(id: string, m: ChatMessage, requested: Mode | 'auto' = 'send', noteIds?:string[]) {
     const expected = this.#runs.get(id);
     return this.#serial(id, async () => {
       // A delayed follow-up must never start a new turn or enter the next turn.
       const chat = await this.meta(id);
-      if (m.requestId && (chat.queue?.some(q=>q.requestId===m.requestId) ||
-        (await readEvents(id)).some(e=>e.kind==='user'&&e.requestId===m.requestId))) return;
-      if (mode !== 'send' && (!expected || expected !== this.#runs.get(id) || expected.ac.signal.aborted))
+      // A batch dispatches independent requests, never adds instructions to an active turn.
+      const mode = requested === 'auto' ? (this.#runs.has(id) ? 'queue' : 'send') : requested;
+      if (m.requestId) {
+        const previous = chat.queue?.find(q => q.requestId === m.requestId) ??
+          (await readEvents(id)).find(e => e.kind === 'user' && e.requestId === m.requestId);
+        if (previous && 'requestId' in previous) {
+          if ((previous.slug ?? chat.slug) !== (m.slug ?? chat.slug) || !!previous.overview !== !!m.overview)
+            throw conflict('Yêu cầu này đã được gửi cho biến thể khác.');
+          return;
+        }
+      }
+      if (requested !== 'auto' && mode !== 'send' && (!expected || expected !== this.#runs.get(id) || expected.ac.signal.aborted))
         throw conflict('Lượt này đã kết thúc. Hãy gửi lại tin nhắn.');
       if (noteIds) {
-        if(!chat.slug || m.slug!==chat.slug) throw conflict('Phiên thuộc dự án khác.');
+        if(!m.slug || m.overview || await variantRoot(m.slug) !== chat.slug) throw conflict('Hãy chọn đúng video để gửi góp ý.');
         const ids = new Set(noteIds);
-        await updateWorkspace(chat.slug,async state=>{
+        await updateWorkspace(m.slug,async state=>{
           const notes=state.notes.filter(n=>ids.has(n.id));
           if (notes.length!==ids.size || notes.some(n=>n.sent)) throw conflict('Góp ý đã được giao hoặc đã xoá. Vui lòng xem lại.');
           await this.#start(chat,m,mode);
@@ -271,8 +291,9 @@ export class ChatService {
     });
   }
   async #start(chat: ChatMeta, m: ChatMessage, mode: Mode, remaining?: QueuedMessage[]) {
-    const {id, slug} = chat;
-    if (m.slug && slug !== m.slug) throw conflict('Phiên thuộc dự án khác');
+    const {id} = chat;
+    const slug = m.slug ?? chat.slug;
+    if (slug && await variantRoot(slug) !== chat.slug) throw conflict('Phiên thuộc dự án khác');
     const account = (await listAccounts()).find(a => a.name === m.account && a.engine === chat.engine);
     if (!account) throw new HttpError(400, 'Tài khoản không hợp lệ');
     for (const name of m.images) if (!(await imageExists(id, name))) throw new HttpError(400, 'Không tìm thấy tệp đính kèm');
@@ -288,6 +309,8 @@ export class ChatService {
     const user: ChatEvent = {
       kind: 'user',
       text: m.text,
+      ...(slug && {slug}),
+      ...(m.overview && {overview: true}),
       ...(m.requestId && {requestId:m.requestId}),
       account: m.account,
       at: Date.now(),
@@ -302,8 +325,11 @@ export class ChatService {
             (await listSkills(repoRoot())).map(k => k.name),
           )
         : m.text;
-    const access = m.access ?? 'workspace';
+    // There is no edit target in overview. Explicit variant actions submit an ordinary targeted turn.
+    const access = m.overview ? 'read' : m.access ?? 'workspace';
     if (mode === 'steer') {
+      if (current && (current.slug !== slug || !!current.overview !== !!m.overview))
+        throw conflict('Lượt đang chạy thuộc biến thể khác. Hãy xếp hàng.');
       if (current?.pending.size) throw conflict('Hãy trả lời câu hỏi đang chờ hoặc xếp hàng tin nhắn.');
       if (!current?.controls || current.ac.signal.aborted) throw conflict('Lượt đã kết thúc hoặc chưa sẵn sàng. Hãy gửi lại.');
       if (current.access !== access || current.account !== m.account)
@@ -315,16 +341,18 @@ export class ChatService {
     if (mode === 'queue') {
       if (!current || current.ac.signal.aborted) throw conflict('Lượt này đã kết thúc. Hãy gửi lại tin nhắn.');
       if ((chat.queue?.length ?? 0) >= 30) throw conflict('Hàng chờ đã đầy');
-      await this.#patch(id, {queue: [...(chat.queue ?? []), {...m, id: randomUUID()}]});
+      await this.#patch(id, {queue: [...(chat.queue ?? []), {...m, slug, access, id: randomUUID()}]});
       return;
     }
     if (chat.queue?.length && remaining === undefined)
       throw conflict('Hàng chờ đang tạm dừng. Hãy chạy hoặc bỏ các tin đang chờ trước khi gửi.');
-    if (this.projectBusy(slug)) throw conflict('Có phiên khác đang làm việc trên dự án này');
+    if (current || this.projectBusy(slug)) throw conflict('Có phiên khác đang làm việc trên dự án này');
     let release!: () => void;
     const run: Run = {
       id,
       slug,
+      projectRoot: chat.slug ?? undefined,
+      overview: m.overview,
       access,
       account: m.account,
       since: Date.now(),
@@ -361,7 +389,7 @@ export class ChatService {
       }
       if (e.kind === 'text') {
         run.draft = '';
-        const studio = slug && access!=='read' && studioResponse(e.text);
+        const studio = slug && !m.overview && access!=='read' && studioResponse(e.text);
         if (slug && studio) {
           const raw = e.text;
           writes = writes.then(async () => {
@@ -416,7 +444,7 @@ export class ChatService {
         account: m.account,
         model: m.model,
         effort: m.effort,
-        access,
+        ...(!m.overview && {access}),
         archived: false,
         updatedAt: Date.now(),
         title: chat.title === NEW_TITLE ? titleOf(m.text || (media.length ? 'Tệp đính kèm' : 'Ảnh')) : chat.title,
@@ -448,9 +476,10 @@ export class ChatService {
             access,
             signal: run.ac.signal,
             systemAppend:
-              systemAppend(m.screen, slug) +
-              (await videoWorkflow(slug, chat.engine, m.text, access)) +
-              (slug && access!=='read' ? await projectInstructions(slug) : '') +
+              systemAppend(m.overview ? '/overview' : slug ? '/p/' + slug : m.screen, m.overview ? null : slug) +
+              (!m.overview ? await videoWorkflow(slug, chat.engine, m.text, access) : '') +
+              (slug && !m.overview && access!=='read' ? await projectInstructions(slug) : '') +
+              (slug ? '\n' + await variantInstructions(slug, !!m.overview) + '\n' : '') +
               ' Use structured questions when a choice is needed.' +
               ' Stay within the selected project. Follow the script approval gate. Respect permission mode ' +
               access +
@@ -475,7 +504,7 @@ export class ChatService {
         if (slug && key)
           try {
             const files = await finishCheckpoint(id, slug, key, chat.engine);
-            persist({kind: 'checkpoint', id: key, files});
+            persist({kind: 'checkpoint', id: key, slug, files});
           } catch (err) {
             terminal = {kind: 'error', message: 'Lỗi lưu mốc dự án. ' + String(err)};
           }

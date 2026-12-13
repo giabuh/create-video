@@ -58,7 +58,7 @@ const AudioPicks = memo(function AudioPicks({voice, musicFile, voiceDisabled, mu
   return <>{voicePick}{musicPick}</>;
 });
 
-export const TopBar = memo(function TopBar({stage,chatVisible,onChat}:{stage:number;chatVisible:boolean;onChat():void}): React.JSX.Element {
+export const TopBar = memo(function TopBar({stage,chatVisible,onChat,project,overview}:{project?:string;overview?:boolean;stage:number;chatVisible:boolean;onChat():void}): React.JSX.Element {
   const {slug, detail, stale, save, storyboard, update} = useEditor();
   const nav = useNavigate();
   const jobs = useJobs();
@@ -108,13 +108,14 @@ export const TopBar = memo(function TopBar({stage,chatVisible,onChat}:{stage:num
   return (
     <header className={s.top}>
       <div className={s.identity}>
-        <nav className={s.crumb} aria-label="Đường dẫn"><Link to="/projects" viewTransition>Dự án</Link><span aria-hidden>/</span><b title={slug}>{slug}</b></nav>
+        <nav className={s.crumb} aria-label="Đường dẫn"><Link to="/projects" viewTransition>Dự án</Link><span aria-hidden>/</span><b title={project??slug}>{project??slug}</b></nav>
         {saveChip}
       </div>
       <div className={s.quick}>
-        <NoteButton/><ProjectHistory slug={slug} disabled={save.dirty||save.state==='saving'||busy}/>
+        {!overview&&<><NoteButton/><ProjectHistory slug={slug} disabled={save.dirty||save.state==='saving'||busy}/></>}
         <IconButton size="sm" label={chatVisible?'Ẩn chat':'Mở chat'} onClick={onChat} icon={chatVisible?<PanelRightClose size={18}/>:<PanelRightOpen size={18}/>}/>
       </div>
+      {!overview&&<>
       {stage===4&&<AudioPicks voice={storyboard.voice} musicFile={storyboard.music?.file} voiceDisabled={voiceBusy || rendering} musicDisabled={rendering} update={update} />}
       <div className={s.compactActions}>
         <DropdownMenu align="end" trigger={<Button variant="primary" icon={<Upload size={16} aria-hidden />}>Xuất video</Button>} items={[
@@ -133,6 +134,7 @@ export const TopBar = memo(function TopBar({stage,chatVisible,onChat}:{stage:num
         <DropdownMenu align="end" trigger={<IconButton label="Thêm" icon={<MoreVertical size={18} aria-hidden />} />}
           items={[{label: 'Xoá dự án', danger: true, onSelect: () => setAskDelete(true)}]} />
       </div>
+      </>}
       {progress}
       {deleting && <div className={s.banner} role="alert">Dự án đang được xoá</div>}
       {askDelete && <DeleteProjectDialog slug={slug} open={askDelete} onOpenChange={setAskDelete} />}

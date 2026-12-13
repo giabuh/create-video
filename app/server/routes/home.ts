@@ -1,3 +1,4 @@
+import {mainProjects} from '../variants.ts';
 import {stat} from 'node:fs/promises';
 import {Hono} from 'hono';
 import type {HomeStatus} from '../../shared/home.ts';
@@ -40,7 +41,7 @@ async function summary(slug: string): Promise<HomeStatus> {
 export function homeRoutes(): Hono {
   const app = new Hono();
   app.get('/home', async c => {
-    const slugs = await projectSlugs();
+    const slugs = await mainProjects(await projectSlugs());
     return c.json(await Promise.all(slugs.map(summary)));
   });
   return app;

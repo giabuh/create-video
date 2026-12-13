@@ -56,6 +56,7 @@ export function useSendChat() {
       effort?: string;
       screen: string;
       slug: string | null;
+      overview?: boolean;
       images?: string[];
       access?: AccessMode;
       mode?: string;

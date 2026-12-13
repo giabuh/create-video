@@ -83,7 +83,7 @@ export function getServeUrl(slug: string, onProgress?: (pct: number) => void): P
 /** Re-bundle the most recently used video after studio/src changes; nothing before the first render. */
 export const prewarmServeUrl = (): Promise<unknown> => lastSlug ? getServeUrl(lastSlug) : Promise.resolve();
 
-export async function renderVersion(slug: string, ctx: JobCtx, worker: VoiceWorker): Promise<Json> {
+export async function renderVersion(slug: string, ctx: JobCtx, worker: VoiceWorker, reviewedRevision?: string): Promise<Json> {
   const sbPath = safeJoin('projects', slug, 'storyboard.json');
   let snapshot: string | null = null, tmp: string | null = null;
   const startedAt = Date.now();
@@ -105,7 +105,9 @@ export async function renderVersion(slug: string, ctx: JobCtx, worker: VoiceWork
         if (!(await readFile(sbPath)).equals(sbBytes)) throw new Error('Storyboard thay đổi trong lúc tạo giọng — hãy bấm Render lại');
       }
       ctx.signal.throwIfAborted();
-      const {revision} = await checkExport(path.dirname(sbPath), true);
+      // A batch decision follows the specific checked draft even if the queue outlives it.
+      const {revision} = await checkExport(path.dirname(sbPath), !reviewedRevision);
+      if (reviewedRevision && revision !== reviewedRevision) throw new Error('Bản nháp đã thay đổi. Hãy xem lại trước khi xuất.');
       const props = (await readJson<RenderProps>(safeJoin('projects', slug, 'render-props.json'))).data;
       const {name} = await nextVersion(slug);
       snapshot = safeJoin('projects', slug, `${name}.storyboard.json`);

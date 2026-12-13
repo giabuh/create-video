@@ -1,5 +1,5 @@
 import {repoRoot} from '../paths.ts';
-import {readFile, readdir, writeFile} from 'node:fs/promises';
+import {mkdir, readFile, readdir, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {beforeEach, describe, expect, it} from 'vitest';
 import type {ChatDetail, ChatMeta, ServerEvent} from '../../shared/types.ts';
@@ -8,6 +8,7 @@ import {chatDir} from '../chat/store.ts';
 import {makeTestRoot} from '../testRoot.ts';
 import {makeClaudeHome} from '../chat/testHome.ts';
 import {setup} from './testApp.ts';
+import {readWorkspace} from '../workspace.ts';
 
 const FAKE = path.join(import.meta.dirname, '../chat/fake-claude.mjs');
 
@@ -270,6 +271,124 @@ describe('chat images', () => {
     expect((await sendRaw(req, c.id, {text: 'x', images: [ok]})).status).toBe(400);
     expect((await sendRaw(req, c.id, {text: 'x', images: ['../x.png']})).status).toBe(400);
     expect((await sendRaw(req, c.id, {text: '', images: []})).status).toBe(400);
+  });
+});
+
+describe('one conversation for several variants', () => {
+  beforeEach(async () => {
+    const projects = path.join(repoRoot(), 'projects');
+    await mkdir(path.join(projects, 'p2'));
+    await writeFile(path.join(projects, 'p2/storyboard.json'), '{"scenes":[]}');
+    await writeFile(path.join(projects, 'p2/variant.json'), JSON.stringify({root: 'p1'}));
+    await writeFile(path.join(projects, 'p1/variants.json'), JSON.stringify({
+      revision: 1, posts: [], variants: [
+        {slug: 'p1', name: 'Original', pageIds: []}, {slug: 'p2', name: 'B', pageIds: []},
+      ],
+    }));
+  });
+
+  it('pins queued edits to their original variant, including checkpoint undo and backup restore', async () => {
+    const {req, chat} = setup();
+    const c = await newChat(req);
+    const base = '/api/chats/' + c.id;
+    const post = (url: string, json: object) => req(base + url, {method: 'POST', json});
+    const original = path.join(repoRoot(), 'projects/p1/storyboard.json');
+    const before = await readFile(original, 'utf8');
+    const variant = path.join(repoRoot(), 'projects/p2/storyboard.json');
+    const updated = '{"scenes":[{"id":"new"}]}';
+    try {
+      expect((await send(req, c.id, 'PERMIT')).status).toBe(202);
+      await expect.poll(async () => (await chat.get(c.id))?.events.at(-1)?.kind).toBe('request');
+      expect((await sendRaw(req, c.id, {slug: 'p2', text: 'PERMIT', mode: 'queue'})).status).toBe(202);
+      expect((await chat.meta(c.id)).queue?.[0].slug).toBe('p2');
+      expect((await post('/answer', {id: '1', allow: false})).status).toBe(204);
+      await expect.poll(async () => (await chat.get(c.id))?.events.filter(e => e.kind === 'request').length).toBe(2);
+      expect(chat.state().runs[0]).toMatchObject({slug: 'p2', projectRoot: 'p1'});
+      expect((await send(req, c.id, 'new request')).status).toBe(409);
+      await writeFile(variant, updated);
+      expect((await post('/answer', {id: '1', allow: false})).status).toBe(204);
+      await chat.idle();
+      const events = (await chat.get(c.id))!.events;
+      expect(events.filter(e => e.kind === 'user')).toMatchObject([{slug: 'p1'}, {slug: 'p2'}]);
+      const key = events.filter(e => e.kind === 'checkpoint').at(-1)!.id;
+      const route = '/checkpoints/' + key;
+      expect(await (await req(base + route)).json()).toMatchObject({slug: 'p2', changes: [{after: updated}]});
+      const result = await (await post(route, {})).json();
+      expect(await readFile(variant, 'utf8')).toBe('{"scenes":[]}');
+      expect((await post('/checkpoints/' + result.backupId + '?slug=p2', {})).status).toBe(200);
+      expect(await readFile(variant, 'utf8')).toBe(updated);
+      expect(await readFile(original, 'utf8')).toBe(before);
+    } finally {
+      chat.stopAll();
+      await chat.idle();
+    }
+  });
+
+  it('uses the parent chat and the child feedback, and refuses unrelated targets or cross-variant steering', async () => {
+    const {req, chat} = setup();
+    const c = await (await req('/api/chats', {method: 'POST', json: {slug: 'p2'}})).json();
+    expect(c.slug).toBe('p1');
+    const post = (body: object) => sendRaw(req, c.id, {slug: 'p2', text: 'STUDIO_TEST', ...body});
+    expect((await post({slug: 'elsewhere'})).status).toBe(409);
+    const note = await (await req('/api/projects/p2/workspace', {method: 'POST', json: {
+      action: 'note', note: {label: 'Lệnh', text: 'Đề xuất'},
+    }})).json();
+    const noteIds = [note.notes[0].id];
+    expect((await post({slug: 'p1', noteIds})).status).toBe(409);
+    expect((await post({noteIds, requestId: noteIds[0]})).status).toBe(202);
+    await chat.idle();
+    expect((await post({slug: 'p1', requestId: noteIds[0]})).status).toBe(409);
+    expect((await readWorkspace('p2')).notes[0].sent?.chatId).toBe(c.id);
+    expect((await readWorkspace('p2')).decisions).toHaveLength(2);
+    expect((await readWorkspace('p1')).decisions).toHaveLength(0);
+    try {
+      expect((await post({text: 'SLOW'})).status).toBe(202);
+      await expect.poll(() => chat.state().runs[0]?.interactive).toBe(true);
+      expect((await post({mode: 'steer', slug: 'p1'})).status).toBe(409);
+      expect((await post({mode: 'steer', overview: true})).status).toBe(409);
+      expect((await post({mode: 'auto', slug: 'p1', overview: true})).status).toBe(202);
+      expect((await chat.meta(c.id)).queue?.[0]).toMatchObject({slug: 'p1', overview: true});
+    } finally {
+      chat.stopAll();
+      await chat.idle();
+    }
+  });
+
+  it('lets independent chats overlap but pauses an ordered queue if the target leaves its group', async () => {
+    const {req, chat} = setup();
+    const a = await newChat(req), b = await newChat(req), duplicate = await newChat(req);
+    const child = {slug: 'p2', text: 'SLOW'};
+    try {
+      expect((await send(req, a.id, 'PERMIT')).status).toBe(202);
+      await expect.poll(async () => (await chat.get(a.id))?.events.at(-1)?.kind).toBe('request');
+      expect((await sendRaw(req, b.id, child)).status).toBe(202);
+      expect((await sendRaw(req, duplicate.id, child)).status).toBe(409);
+      expect(chat.state().runs.map(run => run.slug)).toEqual(['p1', 'p2']);
+      expect((await sendRaw(req, a.id, {...child, text: 'STUDIO_TEST', mode: 'auto'})).status).toBe(202);
+      chat.stop(b.id);
+      await expect.poll(() => chat.projectBusy('p2')).toBe(false);
+      await writeFile(path.join(repoRoot(), 'projects/p2/variant.json'), 'null');
+      await chat.answer(a.id, '1', {allow: false});
+      await chat.idle();
+      expect((await chat.meta(a.id)).queue?.[0].slug).toBe('p2');
+      expect((await chat.get(a.id))?.events.at(-1)?.kind).toBe('error');
+      expect((await readWorkspace('p2')).decisions).toHaveLength(0);
+    } finally {
+      chat.stopAll();
+      await chat.idle();
+    }
+  });
+
+  it('does not attribute an overview conversation to the variant behind it', async () => {
+    const {req, chat} = setup();
+    const c = await newChat(req);
+    expect((await sendRaw(req, c.id, {slug: 'p2', overview: true, text: 'STUDIO_TEST'})).status).toBe(202);
+    await chat.idle();
+    const events = (await chat.get(c.id))!.events;
+    expect(events[0]).toMatchObject({kind: 'user', overview: true});
+    expect(events.some(e => e.kind === 'checkpoint')).toBe(false);
+    expect((await readWorkspace('p1')).decisions).toHaveLength(0);
+    expect((await readWorkspace('p2')).decisions).toHaveLength(0);
   });
 });
 

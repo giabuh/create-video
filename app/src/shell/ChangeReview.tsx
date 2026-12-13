@@ -7,7 +7,7 @@ import {qk} from '../api/hooks.ts';
 import {Button, Dialog, Segmented, Spinner} from '../ui/index.ts';
 import s from './ChangeReview.module.css';
 
-type Props = {chatId: string; id: string; files: string[]; busy: boolean};
+type Props = {chatId: string; id: string; files: string[]; busy: boolean; variantNames?: Record<string, string>};
 type Mode = 'text' | 'source';
 type Action = 'undo' | 'rewind' | 'backup';
 
@@ -109,7 +109,7 @@ export function ChangeReview(props: Props) {
   return <Review key={props.chatId + '/' + props.id} {...props} />;
 }
 
-function Review({chatId, id, files, busy}: Props) {
+function Review({chatId, id, files, busy, variantNames}: Props) {
   const [open, setOpen] = useState(false);
   const [action, setAction] = useState<Action | null>(null);
   // Only the opaque key lives in the browser. Source stays in the chat store.
@@ -128,7 +128,8 @@ function Review({chatId, id, files, busy}: Props) {
     queryFn: ({signal}) => api<Checkpoint>(url(id), {signal}),
   });
   const restore = useMutation({
-    mutationFn: (choice: Action) => api<RestoreResult>(url(choice === 'backup' ? backupId! : id), {body: {rewind: choice === 'rewind'}}),
+    mutationFn: (choice: Action) => api<RestoreResult>(choice === 'backup'
+      ? url(backupId!) + '?slug=' + encodeURIComponent(detail.data!.slug) : url(id), {body: {rewind: choice === 'rewind'}}),
     onSuccess: (result) => {
       setAction(null);
       setRestored(result.files.length);
@@ -155,6 +156,7 @@ function Review({chatId, id, files, busy}: Props) {
         <Button disabled={disabled} onClick={() => choose('rewind')}>Quay lại</Button>
         <Button disabled={disabled || !files.length} onClick={() => choose('undo')}>Hoàn tác</Button>
       </>}>
+      {variantNames && detail.data && <p>Video · <strong>{variantNames[detail.data.slug] ?? detail.data.slug}</strong></p>}
       {busy && <p className={s.note}>Chờ lượt hiện tại kết thúc để khôi phục.</p>}
       {action ? <>
         <p className={s.note}>{confirm[action][1]} Hệ thống sẽ lưu bản dự phòng trước khi khôi phục.</p>

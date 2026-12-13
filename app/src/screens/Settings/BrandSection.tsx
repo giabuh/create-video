@@ -11,6 +11,7 @@ import {toastSaveError} from '../../api/saveError.ts';
 import {useUploads} from '../../api/upload.ts';
 import type {HttpError} from '../../api/client.ts';
 import {Button, Chip, ConfirmDialog, Dialog, Slider, DropZone, EmptyState, Field, Input, ColorField, Skeleton, toast} from '../../ui/index.ts';
+import {BrandPages} from './BrandPages.tsx';
 import s from './Settings.module.css';
 
 const PLACEHOLDER_ADDRESS = '[ĐỊA CHỈ] — để trống nếu không hiện';
@@ -136,6 +137,7 @@ function BrandEditor({summary, draft, setDraft}: {summary: BrandSummary; draft: 
           <h2>{brand.name}</h2>
           <Button className={s.mobilePreview} onClick={() => setPreviewOpen(true)}>Xem CTA</Button>
         </div>
+        <BrandPages summary={summary} disabled={save.isPending || uploading || cutout.isPending} />
         <div className={s.grid2}>
           <Field label="Tên"><Input value={form.name} onChange={(e) => set({name: e.target.value})} /></Field>
           <div>
