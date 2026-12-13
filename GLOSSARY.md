@@ -4,8 +4,20 @@ Vietnamese creators work with assistants to produce and review a video, from the
 
 ## Language
 
+**Dự án (project)**\
+A collection of one or more **video variants** that share a campaign goal and confirmed information about the offer.
+
+**Biến thể video (video variant)**\
+An independently editable video within a **project**, with its own **video workflow**, approvals, **change history** and **renders**. The original video is the first variant.
+
+**Trang đăng (Facebook Page)**\
+A Facebook Page saved under a brand for use across **projects**. A Page can receive multiple **video variants**, and a variant can be intended for several Pages.
+
+**Lần đăng (publication)**\
+An occasion when the creator posts a specific **render** to a **Facebook Page**. It has its own posting date and can be identified by a post link.
+
 **Quy trình dựng video (video workflow)**\
-The sequence of stages for one video project. The creator and all assistants share its progress across conversations.
+The sequence of stages for one **video variant**. The creator and all assistants share its progress across conversations.
 
 **Bước (stage)**\
 A milestone in the **video workflow** with a recognizable outcome, such as an approved script or a reviewed draft.
@@ -44,13 +56,13 @@ A specific occurrence of a spoken word or phrase that determines when a visual o
 A creator's comment on a **script direction**, a line, a scene or a moment in the **draft**. One comment may lead to several **tasks**.
 
 **Yêu cầu chỉnh sửa (edit request)**\
-An instruction for an assistant to change a specific part of the project. The creator can send it alone or together with other requests.
+An instruction for an assistant to change a specific part of the **project**. A video edit applies to the **video variant** selected when the creator sends the request unless the creator explicitly targets other variants.
 
 **Đề xuất chỉnh sửa (proposed edit)**\
 An alternative to the current content that the creator can compare, accept or decline. The current content stays in place until the creator accepts an alternative.
 
 **Lịch sử thay đổi (change history)**\
-The record of edits made by the creator and assistants to one project. It identifies who changed what and when, across conversations.
+The record of edits made by the creator and assistants to a **video variant**. It identifies who changed what and when, across conversations.
 
 **Mốc khôi phục (restore point)**\
 A saved state in the **change history** that the creator can revisit to compare or restore earlier work.
@@ -65,4 +77,4 @@ A still composition based on the approved script that shows how imagery, type an
 The editable preview that the creator reviews before requesting an export.
 
 **Bản render (render)**\
-A numbered video file exported from a **draft**. Each version has its own acceptance and publication history.
+A numbered video file exported from the **draft** of a **video variant**. Each export has its own acceptance and publication history.
