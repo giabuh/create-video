@@ -1,15 +1,10 @@
-import {readdir} from 'node:fs/promises';
 import {Hono} from 'hono';
 import {historyDetail, listHistory, pinHistory, recordEdit, restoreHistory} from '../chat/checkpoint.ts';
 import {compact, historyUsage, readHistory} from '../chat/historyStore.ts';
-import {safeJoin, SLUG_RE} from '../paths.ts';
 import {withSlugLock} from '../slugLock.ts';
-import {bodyOf, HttpError, needEditable, needProject, plainName, type Deps} from './util.ts';
+import {bodyOf, HttpError, needEditable, needProject, plainName, projectSlugs, type Deps} from './util.ts';
 
-async function projects() {
-  const dirs = await readdir(safeJoin('projects'), {withFileTypes: true}).catch(() => []);
-  return dirs.filter(d => d.isDirectory() && SLUG_RE.test(d.name)).map(d => d.name);
-}
+const projects = () => projectSlugs().catch(() => []);
 
 export async function references(name: string) {
   const matches: string[] = [];

@@ -31,11 +31,12 @@ type BlobInfo = {bytes: number; media: string[]};
 type Index = {points: Saved[]; blobs: Record<string, BlobInfo>};
 export type Meta = Pick<HistoryPoint, 'label'> & Partial<Pick<Saved, 'id' | 'actor' | 'approved' | 'pinned' | 'chatId' | 'group' | 'at'>>;
 
+const mediaExtensions = new Set([...MEDIA_EXTS, ...MUSIC_EXTS]);
 export function mediaNames(raw: string) {
   const names = new Set<string>();
   function visit(v: unknown) {
     if (typeof v === 'string') {
-      if ([...MEDIA_EXTS, ...MUSIC_EXTS].includes(path.extname(v).toLowerCase())) names.add(path.basename(v));
+      if (mediaExtensions.has(path.extname(v).toLowerCase())) names.add(path.basename(v));
     } else if (v && typeof v === 'object') Object.values(v).forEach(visit);
   }
   visit(parseObject(raw));

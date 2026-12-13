@@ -1,4 +1,5 @@
 import {memo, useEffect, useRef, useState} from 'react';
+import {needsFrameReview} from '../../../shared/workspace.ts';
 import {Link, useNavigate} from 'react-router';
 import {AudioLines, PanelRightClose, PanelRightOpen, Clapperboard, Film, MoreVertical, Upload} from 'lucide-react';
 import {isLive, useJobs, useWorkerStatus} from '../../api/events.ts';
@@ -80,7 +81,7 @@ export const TopBar = memo(function TopBar({stage,chatVisible,onChat}:{stage:num
   const {state}=useFeedback();
   const script=useScript(slug).data;
   const gated=!!script?.script&&!script.check?.approved||!!script?.broken||state.paused||!!state.decisions.length||
-    (state.reviewFrames&&script?.check?.hash!==state.framesApproved);
+    needsFrameReview(state, script?.check?.hash);
   const noScenes = !storyboard.scenes.length||gated||busy||save.dirty;
   const voiceTitle = stale.length ? `${stale.length} cảnh chưa tạo giọng (${stale.join(', ')})` : undefined;
   const voiceBusy = voice.loading || deleting;

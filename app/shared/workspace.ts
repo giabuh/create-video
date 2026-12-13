@@ -37,6 +37,9 @@ export type Workspace = {
   recommended?: string;
   picks: Record<string, string>;
 };
+export const needsFrameReview = (state: Workspace, scriptHash: string | undefined) =>
+  state.reviewFrames && state.framesApproved !== scriptHash;
+
 export const emptyWorkspace = (): Workspace => ({
   reviewFrames: false,
   framesApproved: '',

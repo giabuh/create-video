@@ -2,7 +2,7 @@ import {useEffect, useRef, useState} from 'react';
 import {ArrowUpRight, MapPin, Square, Undo2} from 'lucide-react';
 import type {RenderProps} from '../../../shared/types.ts';
 import {loadFrame} from '../../shell/ChatMedia.tsx';
-import {MAX_CHAT_IMAGE_BYTES} from '../../shell/chatImages.ts';
+import {frameFile} from '../../shell/chatImages.ts';
 import {Button, Dialog, fmtClock, IconButton, Segmented} from '../../ui/index.ts';
 import {useFeedback} from './Feedback.tsx';
 import {describeMarks, locate, paintMarks, type Mark, type Point} from './annotations.ts';
@@ -67,7 +67,8 @@ export function FrameAnnotation({slug, snapshot, close}: {slug: string; snapshot
     setSaving(true);
     canvas.current.toBlob(blob => {
       if (!canvas.current) return;
-      if (!blob || blob.size > MAX_CHAT_IMAGE_BYTES) {
+      const image = frameFile(blob, frame);
+      if (!image) {
         setSaving(false);
         setError('Không thể lưu ảnh trong giới hạn 10 MB.');
         return;
@@ -76,7 +77,7 @@ export function FrameAnnotation({slug, snapshot, close}: {slug: string; snapshot
       open({
         label: `Cảnh ${scene} · ${fmtClock(at)}${until ? ' – ' + fmtClock(until) : ''}`, scene, at, until,
         context: momentTag(scene, frame, props.fps) + describeMarks(marks),
-        image: new File([blob], `khung-${frame}.png`, {type: 'image/png'}),
+        image,
       });
     });
   }

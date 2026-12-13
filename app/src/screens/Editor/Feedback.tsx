@@ -1,4 +1,4 @@
-import {createContext, useContext, useEffect, useRef, useState} from 'react';
+import {createContext, useContext, useEffect, useMemo, useRef, useState} from 'react';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {ListPlus, Send, X, MessageSquareText, Check, MessageCircleQuestion, ChevronDown} from 'lucide-react';
 import {
@@ -9,9 +9,12 @@ import {
   type WorkspaceCommand,
 } from '../../../shared/workspace.ts';
 import {api} from '../../api/client.ts';
-import {useLibrary, useVoices, useMusic, useSfx} from '../../api/hooks.ts';
+import {qk, useLibrary, useVoices, useMusic, useSfx} from '../../api/hooks.ts';
 import {useChat, useChatRuns} from '../../api/chat.ts';
 import type {ProjectSender} from '../../shell/ChatBody.tsx';
+import {MAX_CHAT_IMAGES} from '../../shell/chatImages.ts';
+import {currentTurn} from '../../shell/chatView.ts';
+import {scriptTag} from './scriptView.ts';
 import {ChatTimelinePrompt} from '../../shell/ChatTimelinePrompt.tsx';
 import {Button, IconButton, Dialog, Textarea, toast} from '../../ui/index.ts';
 import s from './Workspace.module.css';
@@ -21,6 +24,7 @@ type Feedback = {
   open(t: Target): void;
   send(text: string): Promise<boolean>;
   notes: ProjectNote[];
+  pendingCount: number;
   state: Workspace;
   save(cmd: WorkspaceCommand): Promise<Workspace>;
   show(): void;
@@ -43,10 +47,20 @@ async function jpeg(file: File) {
   return canvas.toDataURL('image/jpeg', 0.9);
 }
 async function attachments(slug: string, notes: ProjectNote[]) {
-  const frames = notes.filter((n) => n.imageName);
+  const frames = notes.flatMap((note, index) => note.imageName ? [{note, index}] : []);
+  async function load(note: ProjectNote) {
+    const res = await fetch(imageUrl(slug, note));
+    if (!res.ok) throw new Error('Không thể tải khung hình ' + note.label);
+    return res.blob();
+  }
+  if (frames.length <= MAX_CHAT_IMAGES) {
+    return Promise.all(frames.map(async ({note}) => new File([await load(note)], note.imageName!, {type: 'image/jpeg'})));
+  }
+
+  // Limit memory for long reviews by drawing one frame at a time.
   const files: File[] = [];
-  // Preserve one chat turn even for a long review. Each contact sheet is read in order.
-  for (let i = 0, size = Math.ceil(frames.length / 4); i < frames.length; i += size) {
+  const size = Math.ceil(frames.length / MAX_CHAT_IMAGES);
+  for (let i = 0; i < frames.length; i += size) {
     const group = frames.slice(i, i + size);
     const cols = Math.ceil(Math.sqrt(group.length)),
       rows = Math.ceil(group.length / cols);
@@ -55,15 +69,8 @@ async function attachments(slug: string, notes: ProjectNote[]) {
     canvas.width = cols * tile;
     canvas.height = rows * tile;
     const ctx = canvas.getContext('2d')!;
-    for (const [k, n] of group.entries()) {
-      const res = await fetch(imageUrl(slug, n));
-      if (!res.ok) throw new Error('Không thể tải khung hình ' + n.label);
-      const blob = await res.blob();
-      if (size === 1) {
-        files.push(new File([blob], n.imageName!, {type: 'image/jpeg'}));
-        break;
-      }
-      const pic = await createImageBitmap(blob);
+    for (const [k, {note, index}] of group.entries()) {
+      const pic = await createImageBitmap(await load(note));
       const x = (k % cols) * tile,
         y = Math.floor(k / cols) * tile;
       const sc = Math.min(tile / pic.width, (tile - 42) / pic.height);
@@ -71,14 +78,12 @@ async function attachments(slug: string, notes: ProjectNote[]) {
       pic.close();
       ctx.fillStyle = '#fff';
       ctx.font = '24px sans-serif';
-      ctx.fillText('Góp ý ' + (notes.indexOf(n) + 1), x + 10, y + tile - 10);
+      ctx.fillText('Góp ý ' + (index + 1), x + 10, y + tile - 10);
     }
-    if (size > 1) {
-      const blob = await new Promise<Blob>((resolve, reject) =>
-        canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Không thể ghép ảnh'))), 'image/jpeg', 0.9),
-      );
-      files.push(new File([blob], 'feedback-' + i + '.jpg', {type: 'image/jpeg'}));
-    }
+    const blob = await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Không thể ghép ảnh'))), 'image/jpeg', 0.9),
+    );
+    files.push(new File([blob], 'feedback-' + i + '.jpg', {type: 'image/jpeg'}));
   }
   return files;
 }
@@ -93,7 +98,7 @@ export function FeedbackProvider({
   children: React.ReactNode;
 }) {
   const qc = useQueryClient(),
-    key = ['workspace', slug];
+    key = qk.workspace(slug);
   const q = useQuery({queryKey: key, queryFn: ({signal}) => api<Workspace>(endpoint(slug), {signal})});
   const state = q.data ?? emptyWorkspace();
   const mutation = useMutation({
@@ -147,7 +152,7 @@ export function FeedbackProvider({
         .map((n, i) =>
           [
             notes.length > 1 ? i + 1 + '.' : '',
-            n.beat ? '[kịch bản · câu ' + n.beat + ']' : n.scene ? '[cảnh ' + n.scene + ']' : '',
+            n.beat ? scriptTag(n.beat).trimEnd() : n.scene ? '[cảnh ' + n.scene + ']' : '',
             n.label === 'Lệnh' ? '' : n.label,
             n.at == null ? '' : 'Từ giây ' + n.at + (n.until == null ? '' : ' đến giây ' + n.until) + '.',
             n.context,
@@ -199,13 +204,11 @@ export function FeedbackProvider({
     }
   }
   const send = (message: string) => add({label: 'Lệnh'}, message, true);
-  const first = useRef(false);
   useEffect(() => {
-    if (first.current || !q.isSuccess) return;
+    if (!q.isSuccess) return;
     const id = 'studio-idea-' + slug;
     const idea = sessionStorage.getItem(id);
     if (!idea) return;
-    first.current = true;
     let tries = 0;
     const handle = setInterval(() => {
       if (!sender.current?.ready && ++tries < 24) return;
@@ -213,13 +216,10 @@ export function FeedbackProvider({
       sessionStorage.removeItem(id);
       void send('/make-reel ' + idea);
     }, 250);
-    return () => {
-      clearInterval(handle);
-      first.current = false;
-    };
+    return () => clearInterval(handle);
   }, [slug, q.isSuccess]);
   return (
-    <Context.Provider value={{state, notes, open, send, save, show: () => setBasket(true)}}>
+    <Context.Provider value={{state, notes, pendingCount: pending.length, open, send, save, show: () => setBasket(true)}}>
       {children}
       <Dialog
         open={!!target}
@@ -307,8 +307,7 @@ export function FeedbackProvider({
 }
 
 export function NoteButton() {
-  const {notes, show} = useFeedback();
-  const pending = notes.filter((n) => !n.sent).length;
+  const {notes, pendingCount: pending, show} = useFeedback();
   return (
     <Button
       size="sm"
@@ -348,12 +347,8 @@ export function useDecisionStatus(slug: string) {
   const {state} = useFeedback();
   const run = useChatRuns().find((r) => r.slug === slug);
   const chat = useChat(run?.id ?? null).data;
-  const events = chat?.events ?? [];
-  const turn = events.slice(events.findLastIndex((e) => e.kind === 'user' && !e.followup));
-  const prompts = turn.filter(
-    (e) => e.kind === 'request' && e.questions?.length && !turn.some((v) => v.kind === 'resolved' && v.id === e.id),
-  );
-  const count = state.decisions.length + prompts.reduce((n, p) => n + (p.kind === 'request' ? (p.questions?.length ?? 0) : 0), 0);
+  const prompts = useMemo(() => currentTurn(chat?.events ?? []).requests.filter(p => p.questions?.length), [chat?.events]);
+  const count = state.decisions.length + prompts.reduce((n, p) => n + (p.questions?.length ?? 0), 0);
   return {count, prompts, run, engine: chat?.chat.engine};
 }
 
@@ -399,7 +394,7 @@ export function Decisions({slug}: {slug: string}) {
     }
   };
   return (
-    <details className={s.decisions} open key={prompts.map((p) => (p.kind === 'request' ? p.id : '')).join(',') || 'saved'}>
+    <details className={s.decisions} open key={prompts.map((p) => p.id).join(',') || 'saved'}>
       <summary>
         <MessageCircleQuestion size={18} aria-hidden />
         <span>Chờ bạn quyết định · {count}</span>
@@ -409,7 +404,6 @@ export function Decisions({slug}: {slug: string}) {
       <div className={s.decisionBody}>
         {prompts.map(
           (p) =>
-            p.kind === 'request' &&
             run && (
               <ChatTimelinePrompt
                 key={run.id + p.id}

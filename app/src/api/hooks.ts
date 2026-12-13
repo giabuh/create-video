@@ -1,7 +1,7 @@
 import {useMutation, useQuery, useQueryClient, type QueryClient, type UseMutationResult, type UseQueryResult} from '@tanstack/react-query';
 import type {
   BrandFile, BrandSummary, Config, DriveStatus, Job, Json, LibraryEntry, LibraryResponse, MusicFile, SamplesResponse, PreviewResult, ProjectDetail, ProjectMeta,
-  ProjectSummary, Tries, Versioned, VoiceInfo,
+  ProjectSummary, Tries, Versioned, VideoWorkflow, VoiceInfo,
 } from '../../shared/types.ts';
 import {toast} from '../ui/index.ts';
 import {api, type HttpError} from './client.ts';
@@ -12,6 +12,10 @@ export const qk = {
   previewEntry: ['previewEntry'],
   projects: ['projects'], project: (slug: string) => ['project', slug] as const, library: ['library'], samples: ['samples'], music: ['music'], sfx: ['sfx'], voices: ['voices'],
   tries: ['tries'], drive: (slug: string) => ['drive', slug] as const, config: ['config'], brands: ['brands'], templates: ['templates'], jobs: ['jobs'],
+  home: ['projects', 'home'],
+  workspace: (slug: string) => ['workspace', slug] as const,
+  history: (slug: string) => ['history', slug] as const,
+  historyUsage: ['history-usage'],
   workflow: (slug: string) => ['workflow', slug] as const,
   script: (slug: string) => ['script', slug] as const,
 } as const;
@@ -22,6 +26,7 @@ const post = <T, V = void>(path: (v: V) => string, body?: (v: V) => unknown) => 
 const invalidate = (qc: QueryClient, ...keys: readonly (readonly unknown[])[]) => Promise.all(keys.map((queryKey) => qc.invalidateQueries({queryKey})));
 
 export const useProjects = () => useGet<ProjectSummary[]>(qk.projects, '/projects');
+export const useWorkflow = (slug: string) => useGet<VideoWorkflow>(qk.workflow(slug), `/projects/${enc(slug)}/workflow`);
 export const useProject = (slug: string) => useGet<ProjectDetail>(qk.project(slug), `/projects/${enc(slug)}`);
 
 export function useCreateProject(): UseMutationResult<ProjectSummary, HttpError, {name: string; template?: string; brand?: string; voice?: string; targetSeconds?: number; format?: 'doc' | 'ngang'}> {

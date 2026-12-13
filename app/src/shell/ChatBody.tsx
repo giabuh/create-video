@@ -1,4 +1,4 @@
-import {memo, useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {useQueryClient} from '@tanstack/react-query';
 import {
   ArrowDown,
@@ -45,6 +45,7 @@ import {api} from '../api/client.ts';
 import {useJobs} from '../api/events.ts';
 import {useConfig} from '../api/hooks.ts';
 import {Thumb} from '../screens/Editor/SceneThumb.tsx';
+import {currentTurn} from './chatView.ts';
 import {ChatQuota} from './ChatQuota.tsx';
 import {ChatTimeline} from './ChatTimeline.tsx';
 import {ACCEPT, ChatMedia, PendingMedia, uploadMedia, validateMedia, useCapturedFrame, takeCapturedFrame} from './ChatMedia.tsx';
@@ -251,10 +252,8 @@ export function ChatBody({
   const usage = events.findLast(e => e.kind === 'usage'),
     done = events.findLast(e => e.kind === 'done');
   const percent = usage?.context !== undefined && usage.window ? Math.round((usage.context * 100) / usage.window) : null;
-  const turn = events.slice(events.findLastIndex(e => e.kind === 'user' && !e.followup));
-  const tools = turn.filter(e => e.kind === 'tool');
-  const lastTool = tools.at(-1);
-  const waiting = running && turn.some(e => e.kind === 'request' && !turn.some(t => t.kind === 'resolved' && t.id === e.id));
+  const {lastTool, requests} = useMemo(() => currentTurn(events), [events]);
+  const waiting = running && requests.length > 0;
   const directReady = !!run?.interactive && !waiting && run.access === access && run.account === acct?.name;
   const [skillsOnly, setSkillsOnly] = useState(false);
   const [hi, setHi] = useState(0),

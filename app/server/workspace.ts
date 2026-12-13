@@ -1,3 +1,4 @@
+import type {Stats} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {safeJoin} from './paths.ts';
 import {readJsonOr, writeJsonAtomic} from './store.ts';
@@ -6,9 +7,19 @@ import {isObj, needEditable, needProject} from './routes/util.ts';
 import {emptyWorkspace, type Workspace} from '../shared/workspace.ts';
 import type {Engine, ScriptFile, Storyboard} from '../shared/types.ts';
 
+export function frameVersion(frame: Stats | null, scriptTime: number, styleChangedAt = 0) {
+  if (!frame?.isFile() || !frame.size || frame.mtimeMs < Math.max(scriptTime, styleChangedAt)) return null;
+  return frame.mtimeMs;
+}
+
 const file = (slug: string) => safeJoin('projects', slug, 'workspace.json');
+export async function readWorkspaceVersion(slug: string) {
+  const {data, mtime} = await readJsonOr<Partial<Workspace>>(file(slug), {});
+  return {data: {...emptyWorkspace(), ...data}, mtime};
+}
+
 export async function readWorkspace(slug: string): Promise<Workspace> {
-  return {...emptyWorkspace(), ...(await readJsonOr<Workspace>(file(slug), emptyWorkspace())).data};
+  return (await readWorkspaceVersion(slug)).data;
 }
 export function updateWorkspace(slug: string, mutate: (state: Workspace) => void | Promise<void>) {
   return withSlugLock(slug, async () => {

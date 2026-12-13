@@ -9,7 +9,7 @@ import {Button, ErrorState, Skeleton} from '../../ui/index.ts';
 import {EditorProvider, useEditor} from './EditorContext.tsx';
 import {ChatBody, type ProjectSender} from '../../shell/ChatBody.tsx';
 import {ScriptPane} from './ScriptPane.tsx';
-import {hasScript, type Pane} from './scriptView.ts';
+import {defaultStage, hasScript, type Pane} from './scriptView.ts';
 import {StageBar, ReviewStage, ExportStage} from './StageBar.tsx';
 import {MediaStage} from './MediaStage.tsx';
 import {FeedbackProvider, Decisions, useFeedback} from './Feedback.tsx';
@@ -63,10 +63,7 @@ function EditorBody({sender}:{sender:React.MutableRefObject<ProjectSender|null>}
   const script = useScript(slug);
   const withScript = hasScript(script.data);
   const {state}=useFeedback();
-  const status=script.data?.script?.status;
-  const needsMedia=state.paused||state.reviewFrames&&state.framesApproved!==script.data?.check?.hash;
-  const suggested=!withScript?4:status==='brief'||status==='directions'?1:!script.data?.check?.approved?2:
-    !storyboard.scenes.length||needsMedia?3:4;
+  const suggested = defaultStage(script.data, storyboard.scenes.length, state);
   const [picked,setPicked]=useState<number|null>(null);
   const stage=picked??suggested;
   const pane:Pane=stage<=2?'script':'video';

@@ -3,7 +3,7 @@ import type {EventBus} from '../events.ts';
 import type {ChatService} from '../chat/service.ts';
 import type {JobQueue} from '../jobs.ts';
 import type {VoiceWorker} from '../voiceWorker.ts';
-import {stat} from 'node:fs/promises';
+import {readdir, stat} from 'node:fs/promises';
 import path from 'node:path';
 import {PathError, SLUG_RE, repoRoot, safeJoin} from '../paths.ts';
 import {readJson} from '../store.ts';
@@ -34,6 +34,14 @@ export function slugParam(s: string, what = 'slug'): string {
   if (!SLUG_RE.test(s)) throw new HttpError(400, `bad ${what}`);
   return s;
 }
+export async function projectSlugs(): Promise<string[]> {
+  const entries = await readdir(safeJoin('projects'), {withFileTypes: true}).catch(e => {
+    if (e.code === 'ENOENT') return [];
+    throw e;
+  });
+  return entries.filter(d => d.isDirectory() && SLUG_RE.test(d.name)).map(d => d.name);
+}
+
 export async function needProject(slug: string): Promise<void> {
   slugParam(slug, 'project');
   await stat(safeJoin('projects', slug, 'storyboard.json')).catch(() => { throw new HttpError(404, 'project not found'); });

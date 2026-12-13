@@ -48,8 +48,8 @@ export function keysForPath(path: string): (readonly unknown[])[] {
       if (NOISE.test(path)) return [];
       const progress = qk.workflow(p[1]);
       if (p[2] === 'workflow.json') return [progress];
-      if (p[2] === 'workspace.json') return [['workspace', p[1]], [...qk.projects,'home'], progress];
-      if (p[2] === 'script.json') return [qk.script(p[1]), [...qk.projects,'home'], progress];
+      if (p[2] === 'workspace.json') return [qk.workspace(p[1]), qk.home, progress];
+      if (p[2] === 'script.json') return [qk.script(p[1]), qk.home, progress];
       return [qk.project(p[1]), qk.projects, progress];
     }
     case 'app': return path === 'app/dist/assets/preview.json' ? [qk.previewEntry] : [];

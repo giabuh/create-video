@@ -1,10 +1,7 @@
 import {useRef, useState, useEffect} from 'react';
-import {useQuery} from '@tanstack/react-query';
 import {ArrowRight, Check, Clapperboard, ListChecks, MessageSquarePlus, Video} from 'lucide-react';
 import {Link} from 'react-router';
-import type {VideoWorkflow} from '../../../shared/types.ts';
-import {api} from '../../api/client.ts';
-import {qk} from '../../api/hooks.ts';
+import {useWorkflow} from '../../api/hooks.ts';
 import {Button, Dialog} from '../../ui/index.ts';
 import {Results} from '../../shell/ChatTools.tsx';
 import {useEditor} from './EditorContext.tsx';
@@ -15,12 +12,7 @@ import s from './Workspace.module.css';
 
 type Jump = (pane: Pane, id?: string) => void;
 const labels = ['Ý tưởng', 'Kịch bản', 'Hình ảnh & giọng', 'Dựng', 'Kiểm tra', 'Xuất'];
-export function useWorkflow(slug: string) {
-  return useQuery({
-    queryKey: qk.workflow(slug),
-    queryFn: ({signal}) => api<VideoWorkflow>('/projects/' + encodeURIComponent(slug) + '/workflow', {signal}),
-  });
-}
+
 export function StageBar({stage, navigate, jump}: {stage: number; navigate(n: number): void; jump: Jump}) {
   const {slug} = useEditor();
   const flow = useWorkflow(slug).data;
@@ -96,8 +88,7 @@ export function ReviewStage({jump, navigate}: {jump: Jump; navigate(n: number): 
   const q = useWorkflow(slug);
   const review = q.data?.stages[4];
   const [more, set] = useState(false);
-  const {notes, open, show, send} = useFeedback();
-  const pending = notes.filter((n) => !n.sent).length;
+  const {notes, pendingCount, open, show, send} = useFeedback();
   return (
     <div className={s.scroll}>
       <div className={s.head}>
@@ -161,7 +152,7 @@ export function ReviewStage({jump, navigate}: {jump: Jump; navigate(n: number): 
       <section className={s.panel}>
         <div className={s.spread}>
           <h3>Góp ý · {notes.length}</h3>
-          <Button onClick={show}>{pending ? pending + ' góp ý chưa gửi' : 'Xem tất cả'}</Button>
+          <Button onClick={show}>{pendingCount ? pendingCount + ' góp ý chưa gửi' : 'Xem tất cả'}</Button>
         </div>
         {notes
           .filter((n) => n.scene || n.beat)

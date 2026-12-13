@@ -27,7 +27,7 @@ function HistoryDialog({slug, disabled, close}: {slug: string; disabled?: boolea
   const [protectedOnly, setProtectedOnly] = useState(false);
   const qc = useQueryClient();
   const url = '/projects/' + encodeURIComponent(slug) + '/history';
-  const key = ['history', slug];
+  const key = qk.history(slug);
   const list = useQuery({queryKey: key, gcTime: 0, queryFn: ({signal}) => api<HistoryPoint[]>(url, {signal})});
   const detail = useQuery({
     queryKey: [...key, point?.id, side], enabled: !!point, gcTime: 0, retry: false, refetchOnWindowFocus: false,
@@ -38,14 +38,14 @@ function HistoryDialog({slug, disabled, close}: {slug: string; disabled?: boolea
       ? api(url + '/' + p.id + '/pin', {body: {pinned: !p.pinned}})
       : api(url, {method: 'POST'}),
     onSuccess: () => {
-      void qc.invalidateQueries({queryKey: ['history-usage']});
+      void qc.invalidateQueries({queryKey: qk.historyUsage});
       return qc.invalidateQueries({queryKey: key});
     },
   });
   const restore = useMutation({
     mutationFn: () => api(url + '/' + point!.id + '/restore', {body: {selected, side}}),
     onSuccess: () => {
-      for (const queryKey of [key, ['history-usage'], qk.project(slug), qk.projects, qk.script(slug), qk.workflow(slug), qk.library]) {
+      for (const queryKey of [key, qk.historyUsage, qk.project(slug), qk.projects, qk.script(slug), qk.workflow(slug), qk.library]) {
         void qc.invalidateQueries({queryKey});
       }
       toast({title: 'Đã khôi phục', description: 'Có thể quay lại bản trước trong Lịch sử thay đổi.', tone: 'success'});

@@ -3,7 +3,7 @@ import {lstat, mkdir, readFile, unlink, writeFile} from 'node:fs/promises';
 import {Hono} from 'hono';
 import type {ProjectNote} from '../../shared/workspace.ts';
 import {safeJoin} from '../paths.ts';
-import {readWorkspace, updateWorkspace} from '../workspace.ts';
+import {frameVersion, readWorkspace, updateWorkspace} from '../workspace.ts';
 import {runScript} from '../scriptTool.ts';
 import {bodyOf, HttpError, isObj, needProject, plainName, type Deps} from './util.ts';
 import {UUID_RE} from '../chat/service.ts';
@@ -27,20 +27,21 @@ function noteOf(v: unknown): ProjectNote {
     }
   return n;
 }
+async function styleFrameVersion(slug: string, styleChangedAt?: number) {
+  const [frame, script] = await Promise.all([
+    lstat(safeJoin('projects', slug, 'preview', 'style.png')).catch(() => null),
+    lstat(safeJoin('projects', slug, 'script.json')).catch(() => null),
+  ]);
+  return script ? frameVersion(frame, script.mtimeMs, styleChangedAt) : null;
+}
+
 export function workspaceRoutes(_deps: Deps) {
   const app = new Hono();
   app.get('/projects/:slug/style-frame', async (c) => {
     const slug = c.req.param('slug');
     await needProject(slug);
-    const frame = await lstat(safeJoin('projects', slug, 'preview', 'style.png')).catch(() => null);
     const state = await readWorkspace(slug);
-    const script = await lstat(safeJoin('projects', slug, 'script.json')).catch(() => null);
-    return c.json({
-      version:
-        frame?.isFile() && frame.size && script && frame.mtimeMs >= Math.max(script.mtimeMs, state.styleChangedAt ?? 0)
-          ? frame.mtimeMs
-          : null,
-    });
+    return c.json({version: await styleFrameVersion(slug, state.styleChangedAt)});
   });
   app.get('/projects/:slug/workspace', async (c) => {
     const slug = c.req.param('slug');
@@ -83,15 +84,8 @@ export function workspaceRoutes(_deps: Deps) {
         case 'approveFrames': {
           const {reply} = await runScript('show', slug);
           if (!reply.check?.approved || b.hash !== reply.check.hash || !w.reviewFrames) throw stale();
-          const frame = await lstat(safeJoin('projects', slug, 'preview', 'style.png')).catch(() => null);
-          if (
-            !frame?.isFile() ||
-            frame.size === 0 ||
-            frame.mtimeMs !== b.version ||
-            frame.mtimeMs < (w.styleChangedAt ?? 0) ||
-            frame.mtimeMs < (await lstat(safeJoin('projects', slug, 'script.json'))).mtimeMs
-          )
-            throw stale();
+          const version = await styleFrameVersion(slug, w.styleChangedAt);
+          if (version === null || version !== b.version) throw stale();
           w.framesApproved = reply.check.hash;
           w.paused = false;
           return;

@@ -1,6 +1,7 @@
 import {useState} from 'react';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import type {HistoryUsage} from '../../../shared/history.ts';
+import {qk} from '../../api/hooks.ts';
 import {api} from '../../api/client.ts';
 import {Button, ConfirmDialog, ErrorState, Spinner, fmtBytes, toast} from '../../ui/index.ts';
 import s from './Settings.module.css';
@@ -8,14 +9,14 @@ import s from './Settings.module.css';
 export function HistorySettings() {
   const qc = useQueryClient();
   const [choice, setChoice] = useState<{slug: string; keep: number}>();
-  const queryKey = ['history-usage'];
+  const queryKey = qk.historyUsage;
   const usage = useQuery({queryKey, queryFn: ({signal}) => api<HistoryUsage[]>('/history/usage', {signal})});
   const compact = useMutation({
     mutationFn: ({slug, keep}: {slug: string; keep: number}) =>
       api('/projects/' + encodeURIComponent(slug) + '/history/compact', {body: {keep}}),
     onSuccess: (_, {slug}) => {
       setChoice(undefined);
-      void qc.invalidateQueries({queryKey: ['history', slug]});
+      void qc.invalidateQueries({queryKey: qk.history(slug)});
       return qc.invalidateQueries({queryKey});
     },
     onError: error => { setChoice(undefined); toast({title: 'Chưa dọn được lịch sử', description: error.message, tone: 'error'}); },

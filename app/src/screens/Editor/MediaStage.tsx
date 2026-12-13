@@ -1,14 +1,14 @@
 import {useEffect, useRef, useState} from 'react';
+import {needsFrameReview} from '../../../shared/workspace.ts';
 import {useQuery} from '@tanstack/react-query';
 import {ArrowRight, Check, Pause, Mic, Play, Sparkles, Images, AudioLines, Palette} from 'lucide-react';
 import {useStopChat} from '../../api/chat.ts';
-import {useStartTry, useTries, useVoices, useConfig, useMusic} from '../../api/hooks.ts';
+import {useStartTry, useTries, useVoices, useConfig, useMusic, useWorkflow} from '../../api/hooks.ts';
 import {isLive, useJobs} from '../../api/events.ts';
 import {useScript} from '../../api/script.ts';
 import {api} from '../../api/client.ts';
 import {Button, Chip, Select, Switch, toast} from '../../ui/index.ts';
 import {useEditor} from './EditorContext.tsx';
-import {useWorkflow} from './StageBar.tsx';
 import {useDecisionStatus, useFeedback} from './Feedback.tsx';
 import {mediaSlots, SceneMediaButton} from './SceneMediaButton.tsx';
 import {Thumb} from './SceneThumb.tsx';
@@ -247,7 +247,7 @@ export function MediaStage({navigate}: {navigate(n: number): void}) {
   const scenes = sb.scenes.length
     ? sb.scenes
     : beats.map((b) => ({id: b.id, caption: b.text, media: state.picks[b.id] ? [{src: state.picks[b.id]}] : []}));
-  const needsFrame = state.reviewFrames && state.framesApproved !== script?.check?.hash;
+  const needsFrame = needsFrameReview(state, script?.check?.hash);
   const work = async (fn: () => Promise<unknown>) => {
     setWorking(true);
     try {

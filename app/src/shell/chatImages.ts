@@ -3,6 +3,11 @@ export const MAX_CHAT_IMAGES = 4;
 export const MAX_CHAT_IMAGE_BYTES = 10 * 1024 * 1024;
 const EXT: Record<string, string> = {'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif'};
 
+export function frameFile(blob: Blob | null, frame: number) {
+  if (!blob || blob.size > MAX_CHAT_IMAGE_BYTES) return null;
+  return new File([blob], `khung-${frame}.png`, {type: 'image/png'});
+}
+
 /** Which of `incoming` fit next to `have` already attached images, and the first reason any were refused. */
 export function acceptImages<F extends {type: string; size: number}>(have: number, incoming: F[]): {ok: F[]; error: string | null} {
   const ok: F[] = [];

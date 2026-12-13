@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {acceptImages, uploadName} from './chatImages.ts';
+import {acceptImages, frameFile, MAX_CHAT_IMAGE_BYTES, uploadName} from './chatImages.ts';
 
 const png = (size = 1024) => ({name: 'a.png', type: 'image/png', size});
 
@@ -20,6 +20,12 @@ describe('acceptImages', () => {
     expect(r.ok).toHaveLength(1);
     expect(r.error).toBe('Tối đa 4 ảnh mỗi tin');
   });
+});
+
+it('creates named PNG frames within the chat attachment limit', () => {
+  expect(frameFile(null, 7)).toBeNull();
+  expect(frameFile(new Blob([new Uint8Array(MAX_CHAT_IMAGE_BYTES + 1)]), 7)).toBeNull();
+  expect(frameFile(new Blob(['image']), 7)).toMatchObject({name: 'khung-7.png', type: 'image/png'});
 });
 
 describe('uploadName', () => {

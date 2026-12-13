@@ -31,30 +31,33 @@ export function ScriptEdits({target, item, label}: Props) {
   const original = get(fields[0][0]);
   type Draft = {field: Edit['field']; base: string; value: string};
   const key = 'studio-line-' + slug + '-' + target + '-' + item;
-  const [edit, setEdit] = useState<Draft>();
-  const [draft, keep] = useState<Draft | undefined>(() => {
+  const [editing, setEditing] = useState(false);
+  const [edit, setSelection] = useState<Draft | undefined>(() => {
     try {
       return JSON.parse(sessionStorage.getItem(key) ?? 'null') ?? undefined;
     } catch {
       return undefined;
     }
   });
-  function remember(value?: Draft) {
-    keep(value);
+  const draft = edit && edit.value !== edit.base ? edit : undefined;
+  function setEdit(next?: Draft) {
+    setSelection(next);
     try {
-      if (value) sessionStorage.setItem(key, JSON.stringify(value));
+      if (next && next.value !== next.base) sessionStorage.setItem(key, JSON.stringify(next));
       else sessionStorage.removeItem(key);
     } catch {
       /* Memory only. */
     }
   }
-  useEffect(() => {
-    if (edit) remember(edit.value === edit.base ? undefined : edit);
-  }, [edit]);
+  function discard() {
+    setEditing(false);
+    setEdit(undefined);
+  }
   const proposal = state.proposals.find((p) => p.target === target && p.item === item);
   const stale = proposal && proposal.original !== original;
   function select(field: Edit['field']) {
-    setEdit({field, base: get(field), value: get(field)});
+    const value = get(field);
+    setEdit({field, base: value, value});
   }
   function commit(field: Edit['field'], value: string) {
     if (!data?.rev || !row) return;
@@ -63,8 +66,7 @@ export function ScriptEdits({target, item, label}: Props) {
       {
         onError: (e) => toast({title: 'Chưa thể lưu', description: e.message, tone: 'error'}),
         onSuccess: () => {
-          setEdit(undefined);
-          remember();
+          discard();
           if (proposal && field === fields[0][0]) void save({action: 'dismiss', id: proposal.id}).catch(() => {});
           void send(
             'Đã tự sửa ' +
@@ -97,7 +99,10 @@ export function ScriptEdits({target, item, label}: Props) {
         <Button
           size="sm"
           variant="ghost"
-          onClick={() => (draft ? setEdit(draft) : select(fields[0][0]))}
+          onClick={() => {
+            if (!draft) select(fields[0][0]);
+            setEditing(true);
+          }}
           icon={<Pencil size={15} />}
         >
           {draft ? 'Tiếp tục sửa' : 'Tự sửa'}
@@ -135,10 +140,8 @@ export function ScriptEdits({target, item, label}: Props) {
         </div>
       )}
       <Dialog
-        open={!!edit}
-        onOpenChange={(v) => {
-          if (!v) setEdit(undefined);
-        }}
+        open={editing}
+        onOpenChange={setEditing}
         title={'Chỉnh sửa · ' + label}
         footer={
           <Button
@@ -158,7 +161,7 @@ export function ScriptEdits({target, item, label}: Props) {
                 <Button
                   key={f}
                   size="sm"
-                  disabled={edit.value !== edit.base && f !== edit.field}
+                  disabled={!!draft && f !== edit.field}
                   variant={f === edit.field ? 'primary' : 'secondary'}
                   onClick={() => select(f)}
                 >
@@ -182,16 +185,7 @@ export function ScriptEdits({target, item, label}: Props) {
                 <Button onClick={() => select(edit.field)}>Dùng bản mới</Button>
               </div>
             )}
-            {draft && (
-              <Button
-                onClick={() => {
-                  remember();
-                  setEdit(undefined);
-                }}
-              >
-                Bỏ bản sửa nháp
-              </Button>
-            )}
+            {draft && <Button onClick={discard}>Bỏ bản sửa nháp</Button>}
             {busy && <p>Giữ nội dung ở đây trong khi trợ lý đang làm việc. Bạn có thể lưu sau khi đối chiếu bản mới.</p>}
             {beat && <p>Sau khi lưu, trợ lý sẽ kiểm tra lại kịch bản để bạn duyệt.</p>}
           </>

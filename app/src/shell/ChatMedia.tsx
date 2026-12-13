@@ -2,7 +2,7 @@ import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {Camera, Eraser, ExternalLink, FileText, Film, Music, X} from 'lucide-react';
 import {chatImageUrl, insertChatText, uploadChatImage} from '../api/chat.ts';
 import {Button, Dialog, IconButton} from '../ui/index.ts';
-import {CHAT_IMAGE_ACCEPT, MAX_CHAT_IMAGE_BYTES, uploadName} from './chatImages.ts';
+import {CHAT_IMAGE_ACCEPT, frameFile, MAX_CHAT_IMAGE_BYTES, uploadName} from './chatImages.ts';
 import {MAX_MEDIA_BYTES, mediaTypes} from '../../shared/chatMedia.ts';
 import s from './ChatMedia.module.css';
 
@@ -162,12 +162,13 @@ function Drawing({slug, moment, close}: {slug: string; moment: Moment; close: ()
     setSaving(true);
     canvas.current?.toBlob(blob => {
       if (!canvas.current) return;
-      if (!blob || blob.size > MAX_CHAT_IMAGE_BYTES) {
+      const image = frameFile(blob, moment.frame);
+      if (!image) {
         setSaving(false);
         setError('Không thể lưu ảnh trong giới hạn 10 MB.');
         return;
       }
-      publish(new File([blob], `khung-${moment.frame}.png`, {type: 'image/png'}));
+      publish(image);
       if (moment.tag) insertChatText(moment.tag);
       close();
     });

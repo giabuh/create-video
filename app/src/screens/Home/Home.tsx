@@ -72,7 +72,7 @@ function Activity(): React.JSX.Element {
 export function HomeScreen(): React.JSX.Element {
   const projects = useProjects();
   const statuses = useQuery({
-    queryKey: [...qk.projects, 'home'], queryFn: ({signal}) => api<HomeStatus[]>('/home', {signal}),
+    queryKey: qk.home, queryFn: ({signal}) => api<HomeStatus[]>('/home', {signal}),
     refetchOnMount: 'always', refetchOnWindowFocus: true, refetchInterval: 20_000,
   });
   const all = homeProjects(projects.data ?? [], statuses.data ?? []);

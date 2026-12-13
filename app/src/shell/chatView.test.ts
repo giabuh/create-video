@@ -1,7 +1,19 @@
 import {describe, expect, it} from 'vitest';
-import {draftAfter, isInterrupted, limitText} from './chatView.ts';
+import {currentTurn, draftAfter, isInterrupted, limitText} from './chatView.ts';
 
 describe('chatView', () => {
+  it('keeps unresolved requests across follow-ups and isolates reused IDs', () => {
+    const user = {kind: 'user', text: 'x', account: 'a', at: 1} as const;
+    const question = {kind: 'request', id: 'a', title: 'Chọn'} as const;
+    const tool = {kind: 'tool', name: 'Agent', summary: 'Sửa'} as const;
+    const turn = currentTurn([
+      user, question, {kind: 'resolved', id: 'a', answer: {}},
+      user, question, tool, {...user, followup: true},
+      {...question, id: 'b'}, {kind: 'resolved', id: 'b', answer: {}},
+    ]);
+    expect(turn.requests).toEqual([question]);
+    expect(turn.lastTool).toEqual(tool);
+  });
   it('draftAfter', () => {
     expect(draftAfter('Xin ', {kind: 'delta', text: 'chào'})).toBe('Xin chào');
     expect(draftAfter('Xin chào', {kind: 'text', text: 'Xin chào'})).toBe('');

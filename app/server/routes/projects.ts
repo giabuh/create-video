@@ -1,4 +1,4 @@
-import {mkdir, readdir, stat, writeFile} from 'node:fs/promises';
+import {mkdir, stat, writeFile} from 'node:fs/promises';
 import {Hono} from 'hono';
 import {recordEdit} from '../chat/checkpoint.ts';
 import {driveName, driveSizes} from '../drive.ts';
@@ -12,7 +12,7 @@ import {withSlugLock} from '../slugLock.ts';
 import {readJsonOr, writeJsonAtomic} from '../store.ts';
 import {listVersions, projectStatus, readMeta, writeMeta} from '../versions.ts';
 import type {Config, DriveStatus, Json, ValidationResult, ProjectDetail, ProjectSummary, RenderProps, Storyboard, Timings} from '../../shared/types.ts';
-import {bodyOf, HttpError, isObj, mtimeField, needEditable, needProject, readConfig, readStoryboard, slugParam} from './util.ts';
+import {bodyOf, HttpError, isObj, mtimeField, needEditable, needProject, projectSlugs, readConfig, readStoryboard, slugParam} from './util.ts';
 import type {Deps, WorkerLike} from './util.ts';
 
 const isRendering = (jobs: JobQueue, slug: string) => jobs.hasLive(j => j.kind === 'render' && j.project === slug);
@@ -70,8 +70,8 @@ export function projectRoutes({jobs, worker, chat}: Deps): Hono {
   const app = new Hono();
   app.get('/projects', async c => {
     const config = await readConfig();
-    const dirs = (await readdir(safeJoin('projects'), {withFileTypes: true}).catch(() => [])).filter(d => d.isDirectory() && SLUG_RE.test(d.name));
-    const res = await Promise.all(dirs.map(d => summarize(jobs, d.name, config).catch((e: Error) => { console.warn(`skip project ${d.name}: ${e.message}`); return null; })));
+    const slugs = await projectSlugs().catch(() => []);
+    const res = await Promise.all(slugs.map(slug => summarize(jobs, slug, config).catch((e: Error) => { console.warn(`skip project ${slug}: ${e.message}`); return null; })));
     const out = res.filter((s): s is ProjectSummary => s !== null);
     return c.json(out.sort((a, b) => b.mtime - a.mtime));
   });

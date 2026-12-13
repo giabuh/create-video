@@ -171,8 +171,8 @@ function Plan({steps, active}: {steps: Extract<ChatEvent, {kind: 'plan'}>['steps
 
 const toolIcons: Record<string, typeof Terminal> = {Bash: Terminal, Read: FileText, Edit: FilePenLine, Write: FilePenLine, Search};
 
-function Activity({tool, live, active, verbose}: {tool: Tool; live?: string; active: boolean; verbose: boolean}) {
-  const [open, setOpen] = useState(verbose);
+function Activity({tool, live, active}: {tool: Tool; live?: string; active: boolean}) {
+  const [open, setOpen] = useState(true);
   const id = useId();
   const label = tool.name === 'Skill' ? tool.summary : [tool.name, tool.summary].filter(Boolean).join(': ');
   const failed = tool.status === 'error';
@@ -211,7 +211,6 @@ export function ChatTimeline({chatId, events, engine, running, verbose, output, 
   return (
     <div key={chatId} className={s.timeline}>
       {rows.map(({event: e, index: i, answer, retry}) => {
-
         const active = running && i >= start;
         switch (e.kind) {
           case 'user': {
@@ -280,14 +279,13 @@ export function ChatTimeline({chatId, events, engine, running, verbose, output, 
               </div>
             );
           case 'tool':
-            if (!verbose && !isAgent(e)) return null;
             if (isAgent(e)) return <AgentCard key={i} tool={e} chatId={chatId} active={active} engine={engine}/>;
+            if (!verbose) return null;
             return (
               <Activity
-                key={`${i}-${verbose}`}
+                key={i}
                 tool={e}
                 active={active}
-                verbose={verbose}
                 live={active && e.id && Object.hasOwn(output, e.id) ? output[e.id] : undefined}
               />
             );

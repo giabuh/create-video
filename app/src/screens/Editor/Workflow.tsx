@@ -1,10 +1,8 @@
 import {useRef, useState} from 'react';
-import {useQuery} from '@tanstack/react-query';
 import {Link} from 'react-router';
 import {ArrowUpRight, Check, ChevronDown, Circle, CircleCheck, Clock3, ListChecks, TriangleAlert} from 'lucide-react';
-import type {VideoWorkflow, WorkflowStage, WorkflowTask} from '../../../shared/types.ts';
-import {api} from '../../api/client.ts';
-import {qk} from '../../api/hooks.ts';
+import type {WorkflowStage, WorkflowTask} from '../../../shared/types.ts';
+import {useWorkflow} from '../../api/hooks.ts';
 import {isLive, useJobs} from '../../api/events.ts';
 import {useScript} from '../../api/script.ts';
 import {useEditor} from './EditorContext.tsx';
@@ -22,10 +20,7 @@ function Fold({open, children}: {open: boolean; children: React.ReactNode}) {
 export function Workflow({jump}: {jump: Jump}) {
   const {slug, storyboard} = useEditor();
   const script = useScript(slug).data?.script;
-  const {data, isError, refetch} = useQuery({
-    queryKey: qk.workflow(slug),
-    queryFn: ({signal}) => api<VideoWorkflow>(`/projects/${encodeURIComponent(slug)}/workflow`, {signal}),
-  });
+  const {data, isError, refetch} = useWorkflow(slug);
   const job = useJobs().find(j => j.project === slug && isLive(j) && (j.kind === 'render' || j.kind === 'voice'));
   const [open, setOpen] = useState(false);
   const [inspect, setInspect] = useState<number | null>(null);

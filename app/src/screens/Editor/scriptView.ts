@@ -1,4 +1,5 @@
 import type {ScriptCheck, ScriptDirection, ScriptFinding, ScriptPayload, ScriptStatus} from '../../../shared/types.ts';
+import {needsFrameReview, type Workspace} from '../../../shared/workspace.ts';
 
 export type Pane = 'script' | 'video';
 
@@ -13,10 +14,13 @@ export const APPROVE_MESSAGE = 'Tôi duyệt kịch bản.';
 
 export const hasScript = (p: ScriptPayload | undefined): boolean => !!p && (!!p.script || !!p.broken);
 
-/** The script view while the script still needs the owner or nothing is built yet; projects without script.json stay on the video. */
-export function defaultPane(p: ScriptPayload | undefined, sceneCount: number): Pane {
-  if (!hasScript(p)) return 'video';
-  return p?.check?.approved && sceneCount > 0 ? 'video' : 'script';
+export function defaultStage(p: ScriptPayload | undefined, sceneCount: number, state: Workspace) {
+  if (!hasScript(p)) return 4;
+  const status = p?.script?.status;
+  if (status === 'brief' || status === 'directions') return 1;
+  if (!p?.check?.approved) return 2;
+  if (!sceneCount || state.paused || needsFrameReview(state, p.check.hash)) return 3;
+  return 4;
 }
 
 export const canApprove = (p: ScriptPayload): boolean => p.script?.status === 'review' && !!p.check && p.check.errors.length === 0;

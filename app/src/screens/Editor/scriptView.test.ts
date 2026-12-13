@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import type {ScriptCheck, ScriptPayload} from '../../../shared/types.ts';
-import {APPROVE_MESSAGE, canApprove, chooseMessage, defaultPane, findingsFor, hasScript, scriptTag} from './scriptView.ts';
+import {emptyWorkspace} from '../../../shared/workspace.ts';
+import {APPROVE_MESSAGE, canApprove, chooseMessage, defaultStage, findingsFor, hasScript, scriptTag} from './scriptView.ts';
 
 const check = (over: Partial<ScriptCheck> = {}): ScriptCheck => ({errors: [], warnings: [], estimate: {beats: {}, total: 0}, hash: 'h', approved: false, ...over});
 const payload = (over: Partial<ScriptPayload> = {}): ScriptPayload => ({
@@ -14,13 +15,19 @@ describe('script view helpers', () => {
     expect(APPROVE_MESSAGE).toBe('Tôi duyệt kịch bản.');
   });
 
-  it('default pane: script until approved and built; video for projects without a script', () => {
-    expect(defaultPane(undefined, 3)).toBe('video');
-    expect(defaultPane(payload({script: null, check: null}), 3)).toBe('video');
-    expect(defaultPane(payload({script: null, check: null, broken: 'hỏng'}), 3)).toBe('script');
-    expect(defaultPane(payload(), 0)).toBe('script');
-    expect(defaultPane(payload({check: check({approved: true})}), 0)).toBe('script'); // approved, nothing built yet
-    expect(defaultPane(payload({check: check({approved: true})}), 4)).toBe('video');
+  it('suggests the first stage that needs the creator, including frame review', () => {
+    const state = emptyWorkspace();
+    const approved = payload({check: check({approved: true})});
+    expect(defaultStage(undefined, 3, state)).toBe(4);
+    expect(defaultStage(payload({script: null, check: null}), 3, state)).toBe(4);
+    expect(defaultStage(payload({script: null, check: null, broken: 'hỏng'}), 3, state)).toBe(2);
+    expect(defaultStage(payload({script: {version: 1, status: 'directions'}}), 0, state)).toBe(1);
+    expect(defaultStage(payload(), 0, state)).toBe(2);
+    expect(defaultStage(approved, 0, state)).toBe(3);
+    expect(defaultStage(approved, 4, state)).toBe(4);
+    expect(defaultStage(approved, 4, {...state, paused: true})).toBe(3);
+    expect(defaultStage(approved, 4, {...state, reviewFrames: true})).toBe(3);
+    expect(defaultStage(approved, 4, {...state, reviewFrames: true, framesApproved: 'h'})).toBe(4);
     expect(hasScript(payload())).toBe(true);
     expect(hasScript(payload({script: null, check: null}))).toBe(false);
   });
