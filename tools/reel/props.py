@@ -25,6 +25,7 @@ def _media(items: list[dict], scene_dur: float, sizes: dict | None = None) -> li
             "src": f"library/{m['src']}",
             "type": "image" if Path(m["src"]).suffix.lower() in IMAGE_EXTS else "video",
             "from": float(m.get("from", 0)),
+            **({"playbackRate": m["playbackRate"]} if "playbackRate" in m else {}),
             "start": round(t, 3),
             "duration": round(d, 3),
             "effect": m.get("effect", "none"),
@@ -168,41 +169,61 @@ def _held(duration: float, raw_layer: dict) -> float:
     return min(duration, secs) if isinstance(secs, (int, float)) and secs > 0 else duration
 
 
-def _sfx_events(storyboard: dict, scenes: list[dict], overlays: list[dict], cta_start: float, cta, sfx: dict,
-                files: list[str], peaks: dict[str, float]) -> list[dict]:
-    """Automatic + explicit sound effects (see spec "Sound effects"); explicit ones (own `sfx` key) always play."""
+def _sfx_events(storyboard, scenes, overlays, cta_start, cta, sfx, files, peaks, words, captions, problems, total):
+    """Keep the editor's hit and owner separate from the peak-compensated audio start."""
     motion = sfx.get("motion") or {}
-    hold = sfx.get("hold") or []
-    ev = []  # (hit time, value, explicit, lead when the file's peak is unknown, layer end for motion else None)
+    events = []
+
+    def add(base, owner, raw, default=None, lead=0.0, duration=None):
+        mix = raw.get("sfxMix") or {}
+        hit = mix.get("hit", base + mix.get("offset", 0))
+        if mix:
+            hit = min(max(0, hit), max(0, total - .001))
+        events.append((hit, raw.get("sfx", default), "sfx" in raw or bool(mix), lead, duration, owner, mix, base))
+
+    def layers(resolved, raw, start, scope):
+        for j, (m, rm) in enumerate(zip(resolved, raw)):
+            add(start + m["start"], {**scope, "kind": "motion", "index": j}, rm,
+                motion.get(m["component"], motion.get("default")), duration=_held(m["duration"], rm))
+
     for i, (sc, raw) in enumerate(zip(scenes, storyboard["scenes"])):
+        scope = {"scene": sc["id"]}
         if i and sc["transition"] != "cut":
-            ev.append((sc["start"], raw.get("sfx", sfx.get("scene")), "sfx" in raw, 0.15, None))
+            add(sc["start"], {**scope, "kind": "scene"}, raw, sfx.get("scene"), .15)
         if i and sc["transition"] == "cut":
-            ev.append((sc["start"], sfx.get("cut"), False, 0.0, None))
+            # Cuts historically ignore scene.sfx, which is reserved for transitions.
+            add(sc["start"], {**scope, "kind": "cut"}, raw.get("cutSound", {}), sfx.get("cut"))
         for k, m in enumerate(sc["media"]):
             if k:
-                ev.append((sc["start"] + m["start"], sfx.get("media"), False, 0.0, None))
-        for m, rm in zip(sc["motion"], raw.get("motion") or []):
-            ev.append((sc["start"] + m["start"], rm.get("sfx", motion.get(m["component"], motion.get("default"))), "sfx" in rm, 0.0,
-                       sc["start"] + m["start"] + _held(m["duration"], rm)))
-    for m, rm in zip(overlays, storyboard.get("motion") or []):
-        ev.append((m["start"], rm.get("sfx", motion.get(m["component"], motion.get("default"))), "sfx" in rm, 0.0,
-                   m["start"] + _held(m["duration"], rm)))
+                add(sc["start"] + m["start"], {**scope, "kind": "media", "index": k},
+                    raw["media"][k], sfx.get("media"))
+        layers(sc["motion"], raw.get("motion") or [], sc["start"], scope)
+        for k, sound in enumerate(raw.get("sounds") or []):
+            pos = sound.get("start", 0)
+            if sound.get("at"):
+                pos = _word_time(sound["at"], words.get(sc["id"]), captions[sc["id"]],
+                                 f'{sc["id"]}.sounds[{k}]', problems)
+                if pos is None:
+                    continue
+            add(sc["start"] + pos, {**scope, "kind": "sound", "index": k}, sound)
+    layers(overlays, storyboard.get("motion") or [], 0, {})
     if cta:
-        ev.append((cta_start, sfx.get("cta"), False, 0.0, None))
-    out, counter, last = [], {}, None
-    for start, value, explicit, lead, end in sorted(ev, key=lambda e: e[0]):
+        add(cta_start, {"kind": "cta"}, storyboard.get("cta") or {}, sfx.get("cta"))
+    audio, cues, counter, last = [], [], {}, None
+    for hit, value, explicit, lead, duration, owner, mix, base in sorted(events, key=lambda e: e[0]):
         picks = sfx_files_for(value, files)
-        if not picks or (not explicit and last is not None and start - last < sfx.get("minGap", 0)):
+        if not picks or (not explicit and last is not None and hit - last < sfx.get("minGap", 0)):
             continue
-        n = counter[value] = counter.get(value, -1) + 1
-        file = picks[n % len(picks)]
-        # start early by the file's loudest moment so the hit lands on the change, not after it
-        held = end is not None and value in hold  # a held sound starts with its layer and stops when it ends
-        out.append({"src": f"sfx/{file}", "start": round(max(0.0, start - (0.0 if held else peaks.get(file, lead))), 3), "volume": sfx.get("volume", 0.5),
-                    **({"until": round(end, 3)} if held else {})})
-        last = start
-    return out
+        counter[value] = (counter.get(value, -1) + 1) % len(picks)
+        file = picks[counter[value]]
+        held = duration is not None and value in (sfx.get("hold") or [])
+        start = hit if held else hit - peaks.get(file, lead)
+        audio.append({"src": f"sfx/{file}", "start": round(max(0.0, start), 3),
+                      "volume": mix.get("volume", sfx.get("volume", 0.5)),
+                      **({"until": round(hit + duration, 3)} if held else {})})
+        cues.append({"owner": owner, "hit": round(hit, 3), "base": round(base, 3)})
+        last = hit
+    return audio, cues
 
 
 MIX = ["push", "cube", "wipe", "flip", "clockWipe"]
@@ -284,6 +305,8 @@ def build_render_props(storyboard: dict, settings: dict, brand: dict, audio: dic
                 drops.append([round(a, 3), round(b, 3), float(d.get("to", 0))])
             else:
                 problems.append(f"musicDrop[{i}]: end ({b:.2f}s) is not after start ({a:.2f}s)")
+    audio_fx, cues = _sfx_events(storyboard, scenes, overlays, t, cta, settings["sfx"], sfx_files or [],
+                                  sfx_peaks or {}, words, captions, problems, total) if settings.get("sfx") else ([], [])
     if problems:
         raise AnchorError(problems)
     music = settings["music"]
@@ -308,5 +331,6 @@ def build_render_props(storyboard: dict, settings: dict, brand: dict, audio: dic
         "totalSeconds": total,
         "transitionSeconds": tr["duration"],
         "overlays": overlays,
-        "sfx": _sfx_events(storyboard, scenes, overlays, t, cta, settings["sfx"], sfx_files or [], sfx_peaks or {}) if settings.get("sfx") else [],
+        "sfx": audio_fx,
+        "sfxCues": cues,
     }

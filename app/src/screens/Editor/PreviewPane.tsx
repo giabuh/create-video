@@ -1,3 +1,4 @@
+import {SoundPanel} from './SoundPanel.tsx';
 import {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {Expand, Film, MapPin, MessageSquarePlus, Pause, Pencil, Play, SlidersHorizontal, Volume2, VolumeX} from 'lucide-react';
 import {canPreview, usePreviewRuntime} from './usePreviewRuntime.ts';
@@ -10,7 +11,7 @@ import {locate, type Point} from './annotations.ts';
 import {FrameAnnotation, type Snapshot} from './FrameAnnotation.tsx';
 import {SceneMediaButton} from './SceneMediaButton.tsx';
 import {Timeline, type TimelineHandle} from './Timeline.tsx';
-import {LayerPanel, MusicPanel, SceneProperties} from './TimelineProperties.tsx';
+import {ShotPanel, LayerPanel, MusicPanel, SceneProperties} from './TimelineProperties.tsx';
 import type {Selection} from './timeline.ts';
 import {sceneStart} from './editorState.ts';
 import {momentTag, sceneAtFrame} from './moment.ts';
@@ -229,6 +230,8 @@ export default memo(function PreviewPane({lastPosition, jump}: {lastPosition: Re
   }
 
   const panel = !editing ? null : focus?.kind === 'music' ? <MusicPanel />
+    : focus?.kind === 'sfx' ? <SoundPanel target={focus} />
+    : focus?.kind === 'shot' ? <ShotPanel target={focus} />
     : focus?.kind === 'layer' ? <LayerPanel target={focus} />
     : scene ? <ScenePanel key={scene.id} storyboard={storyboard} id={scene.id} update={update} onSelect={select} scripted={scripted}>
       {advanced && <SceneProperties scene={scene} focus={focus?.kind ?? 'media'} />}

@@ -32,3 +32,8 @@
 .head { position: absolute; inset-block: -3px; left: 0; width: 2px; background: #352455; box-shadow: 0 0 0 1px #fff9; }
 .head::before { content: ''; position: absolute; top: 0; left: -3px; width: 8px; height: 8px; background: inherit; border-radius: 0 0 6px 6px; }
 .hint { margin: 2px 0; font-size: var(--fs-xs); color: var(--muted); max-height: 3lh; overflow: auto; overflow-wrap: anywhere; }
+.clip[data-sound] { --clip: #9ce1cd; --ink: #082f2a; min-width: 7px; padding: 0 2px; }
+.beat { position:absolute; bottom:0; height:8px; width:1px; pointer-events:none; background:#362879; opacity:.8; }
+.beat[data-weak] { opacity:.4; height:5px; }
+.row[aria-label="Chuyển cảnh"] .clip { min-width: 12px; padding: 0; color: transparent; }
+.row[aria-label="Chuyển cảnh"] .clip::before { position: absolute; inset: 0; content: "⋈"; color: var(--ink); display: grid; place-items: center; }

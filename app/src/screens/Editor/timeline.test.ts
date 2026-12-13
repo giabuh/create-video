@@ -1,7 +1,8 @@
+import {moveHit, soundClips} from './soundTimeline.ts';
 import {describe, expect, it} from 'vitest';
 import type {Config, RenderProps, Storyboard} from '../../../shared/types.ts';
 import {createHistory} from './history.ts';
-import {dragSpan, feedbackRange, lanes, layerClip, patchLayer, retime, sceneClip, sceneVoice} from './timeline.ts';
+import {dragSpan, feedbackRange, footageClips, lanes, layerClip, patchLayer, retime, sceneClip, sceneVoice} from './timeline.ts';
 
 const storyboard: Storyboard = {
   scenes: [
@@ -64,4 +65,29 @@ describe('timeline', () => {
     expect(feedbackRange({text: 'ok', at: 1, until: 13}, props)).toEqual({start: 1, duration: 8});
     expect(feedbackRange({text: 'ok'}, props)).toBeNull();
   });
+});
+
+it('moves an internal cut without cutting the narration or losing a source trim', () => {
+  const sb = {scenes:[{id:'demo',say:'giữ nguyên',media:[{src:'a.mp4',from:1},{src:'b.mp4'},{src:'c.mp4'}]}]};
+  const items = sb.scenes[0].media.map((m,i)=>({...m,start:i*2,duration:2}));
+  const clips=footageClips({id:'demo',start:4,media:items} as RenderProps['scenes'][number]);
+  const moved=retime(sb,clips[0],'resize',.4);
+  expect(moved.scenes[0].media?.map(m=>m.duration)).toEqual([2.4,1.6,undefined]);
+  expect(moved.scenes[0].media?.[0].from).toBe(1);
+  expect(moved.scenes[0].say).toBe('giữ nguyên');
+  expect(retime(sb,clips[1],'resize',20).scenes[0].media?.[1].duration).toBe(3.95);
+  expect(clips[2].resize).toBeUndefined();
+});
+
+it('keeps the visual anchored while dragging sound and pins an explicitly detached hit', () => {
+  const owner = {kind:'motion' as const, scene:'s2',index:0};
+  const cue={owner,base:4,hit:4};
+  const props={totalSeconds:10,fps:30,sfxCues:[cue],sfx:[{src:'sfx/pop.mp3',start:3.92,volume:.5}]} as RenderProps;
+  const [clip]=soundClips(props);
+  expect(clip.start).toBe(4);
+  const moved=retime(storyboard,clip,'move',.3);
+  expect(moved.scenes[1].motion![0]).toMatchObject({at:'mở đầu',sfxMix:{offset:.3}});
+  const fixed=moveHit(moved,cue,4.3,true);
+  expect(fixed.scenes[1].motion![0].sfxMix).toEqual({hit:4.3});
+  expect(moveHit(fixed,cue,4.3,false).scenes[1].motion![0].sfxMix).toEqual({offset:.3});
 });

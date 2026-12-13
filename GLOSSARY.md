@@ -16,6 +16,30 @@ A specific piece of work within a **stage**. Its purpose and outcome can refer t
 **Hướng kịch bản (script direction)**\
 A proposed way to tell the story, including an opening line and an outline. Choosing a direction gives the assistant a basis for writing the script and leaves script approval to a later **stage**.
 
+**Mạch hình xuyên suốt (visual throughline)**\
+An object or idea that connects the **scenes** of a video as the story develops.
+
+**Nhịp kịch bản (beat)**\
+One spoken idea with its intended on-screen text and visual action.
+
+**Cảnh (scene)**\
+The part of the video that presents one **beat**. A scene may contain several shots, graphics and sound cues.
+
+**Thẻ (card)**\
+A visual group that presents a piece of information within a **scene**. A card can have a visible surface or sit directly over footage with a transparent background.
+
+**Mẫu tham khảo (visual reference)**\
+An existing image or moving example chosen to study a specific design choice, such as placement, typography or motion. A **style frame** shows how the current video interprets those choices.
+
+**Công thức dựng cảnh (scene recipe)**\
+A reusable way to communicate a particular idea through a sequence of visual actions. The same recipe can use different footage, colors, layouts and **cards** in different videos.
+
+**Khoảng giữ để đọc (reading hold)**\
+The interval after key information has settled during which the viewer can read it before attention shifts. Background footage may continue during a reading hold.
+
+**Mốc từ đọc (spoken word anchor)**\
+A specific occurrence of a spoken word or phrase that determines when a visual or sound cue happens. A cue can lead or follow the word by a chosen interval and stays linked when narration speed changes.
+
 **Góp ý (feedback)**\
 A creator's comment on a **script direction**, a line, a scene or a moment in the **draft**. One comment may lead to several **tasks**.
 

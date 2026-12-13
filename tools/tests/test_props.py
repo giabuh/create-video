@@ -328,3 +328,28 @@ def test_owns_exit_from_motion_meta(tmp_path, monkeypatch):
     assert props.owns_exit() == {"Own", "v1/Mine"}
     ex = lambda c: props._layer({"component": c, "position": "top"}, 0, 1, False)["exit"]["type"]  # noqa: E731
     assert (ex("Own"), ex("v1/Mine"), ex("Plain")) == ("none", "none", "fade")
+
+
+def test_video_playback_rate_keeps_scene_clock_and_source_offset():
+    scene = {"id": "s1", "say": "x", "media": [{"src": "a.mp4", "from": 1, "playbackRate": 1.5}]}
+    props = build_render_props({"scenes": [scene]}, SETTINGS, BRAND, AUDIO)
+    shot = props["scenes"][0]["media"][0]
+    assert (shot["from"], shot["playbackRate"], shot["duration"]) == (1, 1.5, 3.5)
+
+
+def test_sfx_drag_and_detach_preserve_repeated_word_and_peak():
+    cue = {"at": {"word": "lớp", "occurrence": 2}, "sfx": "pop-a.mp3", "sfxMix": {"offset": .08, "volume": .31}}
+    scene = {"id": "a", "say": "lớp lớp", "sounds": [cue], "media": [{"src": "a.jpg"}]}
+    def at(t):
+        words = {"a": [{"w": "lớp", "start": n, "end": n+.2} for n in [0, t]]}
+        return build_render_props({"scenes": [scene]}, {**SETTINGS, "sfx": SFX}, BRAND, VOICE,
+                                  words, FILES, {"pop-a.mp3": .12})
+    first = at(1)
+    assert first["sfxCues"][0]["hit"] == 1.08
+    assert first["sfx"][0]["start"] == .96 and first["sfx"][0]["volume"] == .31
+    assert at(.5)["sfx"][0]["start"] == .46
+    cue["sfxMix"] = {"hit": 1.08}
+    assert at(.5)["sfx"][0]["start"] == .96
+    scene["motion"] = [{"component": "Text", "at": "lớp", "sfx": "pop-b.mp3", "sfxMix": {"offset": .25}}]
+    assert len(at(.5)["sfx"]) == 2
+    assert at(.5)["scenes"][0]["motion"][0]["start"] == 0

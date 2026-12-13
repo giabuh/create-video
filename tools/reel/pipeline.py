@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 
+from . import music_beats
 from .align import align_spoken, estimate_words, scene_words, whisper_ready, whisper_words
 from .cache import cache_key, legacy_key, raw_key
 from .config import ROOT, apply_template, load_json, resolve_names, resolve_scene_voice, resolve_video, write_json
@@ -71,9 +72,11 @@ def _warn_sfx(sb: dict, sfx: dict | None, files: list[str]) -> None:
     """A sfx value (configured or explicit) that matches no file just plays nothing; say so."""
     if not sfx:
         return
-    layers = [m for sc in sb["scenes"] for m in sc.get("motion") or []] + list(sb.get("motion") or [])
-    values = [sfx.get("scene"), sfx.get("cta"), *(sfx.get("motion") or {}).values(),
-              *(x["sfx"] for x in [*sb["scenes"], *layers] if "sfx" in x)]
+    layers = [m for sc in sb["scenes"] for m in (sc.get("motion") or []) + (sc.get("sounds") or [])] + list(sb.get("motion") or [])
+    media = [m for sc in sb["scenes"] for m in (sc.get("media") or [])]
+    owners = [*sb["scenes"], *layers, *media, sb.get("cta") or {}, *(sc.get("cutSound", {}) for sc in sb["scenes"])]
+    values = [sfx.get("scene"), sfx.get("cta"), sfx.get("cut"), sfx.get("media"),
+              *(sfx.get("motion") or {}).values(), *(x["sfx"] for x in owners if "sfx" in x)]
     for v in dict.fromkeys(v for v in values if isinstance(v, str) and v != "none"):
         if not sfx_files_for(v, files):
             print(f"warning: sfx '{v}' matches no file in sfx/ (plays nothing)")
@@ -252,6 +255,10 @@ def prepare(proj: Path, get_model=None, synth: bool = True, on_progress=None) ->
     except AnchorError as e:
         return {"ok": False, "stage": "anchor", "errors": e.problems, "stale": stale, "totalSeconds": None,
                 "targetSeconds": sb.get("targetSeconds")}
+    music = settings.get("music")
+    if music and ("syncBeats" in music or "offset" in music):
+        grid = music_beats.measure(ROOT / "music" / music["file"])
+        music_beats.align(props, music, grid)
     write_json(proj / "render-props.json", props)
     if synth:
         write_json(proj / "timings.json", {"scenes": timings, "totalSeconds": props["totalSeconds"],
@@ -268,7 +275,7 @@ def _anchored_scenes(sb: dict) -> set:
         for sc in sb["scenes"]
         if any(
             m.get("at") not in (None, "") or m.get("until") not in (None, "") or bool((m.get("props") or {}).get("itemsAt"))
-            for m in sc.get("motion") or []
+            for m in (sc.get("motion") or []) + (sc.get("sounds") or [])
         )
     }
     for m in sb.get("motion") or []:

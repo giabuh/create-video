@@ -61,6 +61,8 @@ def validate(storyboard: dict, config: dict, root) -> list[str]:
                             errs.append(f"audit.allow[{i}].{k}: must be a non-empty string")
     music = storyboard.get("music")
     if music is not None:
+        if not isinstance(music.get("syncBeats", False), bool) or not _num(music.get("offset", 0), 0, 60):
+            errs.append("music: syncBeats must be boolean and offset within 0..60 seconds")
         if not music.get("file"):
             errs.append("music: missing 'file' (use null for no music)")
         elif not (root / "music" / music["file"]).is_file():
@@ -124,6 +126,10 @@ def validate(storyboard: dict, config: dict, root) -> list[str]:
                 errs.append(f"{sid}: library/{m.get('src')} not found")
             elif (media_index.get(src) or {}).get("source_url"):
                 errs.append(f"{sid}: web-sourced media must be placed with the kit Footage primitive (it draws the credit)")
+            if not _num(m.get("playbackRate", 1), 0.25, 4):
+                errs.append(f"{sid}: playbackRate must be within 0.25..4")
+            if not _num(m.get("from", 0), 0):
+                errs.append(f"{sid}: from must be nonnegative")
             if m.get("effect", "none") not in EFFECTS:
                 errs.append(f"{sid}: effect '{m.get('effect')}' not in {sorted(EFFECTS)}")
             if m.get("frame", "full") not in ("full", "card"):
@@ -140,8 +146,6 @@ def validate(storyboard: dict, config: dict, root) -> list[str]:
                     errs += _word_ref_errors(mo[k], f"{sid}: motion[{i}].{k}")
                     if say is None:
                         errs.append(f"{sid}: motion[{i}].{k} needs a spoken scene ('say')")
-        if "sfx" in sc and not _sfx_ok(sc["sfx"]):
-            errs.append(f"{sid}: sfx must be a group name, a file name or null")
         for k, ok in (("transition", TRANSITIONS | {"mix"}), ("mediaTransition", MEDIA_TRANSITIONS)):
             if sc.get(k, "cut") not in ok:
                 errs.append(f"{sid}: {k} '{sc.get(k)}' not in {sorted(ok)}")
@@ -159,6 +163,28 @@ def validate(storyboard: dict, config: dict, root) -> list[str]:
         overlay = sc.get("overlay")
         if overlay and overlay.get("position", "top") not in POSITIONS:
             errs.append(f"{sid}: overlay position '{overlay.get('position')}' not in {sorted(POSITIONS)}")
+        sounds = sc.get("sounds", [])
+        if not isinstance(sounds, list):
+            errs.append(f"{sid}: sounds must be a list")
+            sounds = []
+        for i, cue in enumerate(sounds):
+            where = f"{sid}: sounds[{i}]"
+            if not isinstance(cue, dict) or not isinstance(cue.get("sfx"), str) or not cue["sfx"]:
+                errs.append(f"{where}: missing sfx")
+                continue
+            if "at" in cue:
+                errs += _word_ref_errors(cue["at"], where)
+                if not say:
+                    errs.append(f"{where}: at requires speech")
+            if not _num(cue.get("start", 0), 0):
+                errs.append(f"{where}: invalid start")
+        if "cutSound" in sc and not isinstance(sc["cutSound"], dict):
+            errs.append(f"{sid}: invalid cutSound")
+        for owner in [sc, sc.get("cutSound", {}), *sounds, *(sc.get("media") or [])]:
+            if isinstance(owner, dict):
+                errs += _mix_errors(owner, sid)
+    if storyboard.get("cta"):
+        errs += _mix_errors(storyboard["cta"], "cta")
     ids = {sc.get("id") for sc in scenes}
     for i, mo in enumerate(storyboard.get("motion") or []):
         where = f"motion track[{i}]"
@@ -245,8 +271,15 @@ def _word_ref_errors(v, where: str) -> list[str]:
     return [f"{where}: a word/phrase, or {{\"word\", \"occurrence\"?, \"offset\"?}}"]
 
 
+def _mix_errors(owner, where):
+    mix = owner.get("sfxMix", {})
+    if not isinstance(mix, dict) or not _num(mix.get("volume", 1), 0, 1) or not _num(mix.get("offset", 0)) or not _num(mix.get("hit", 0), 0):
+        return [f"{where}: invalid sfxMix"]
+    return [] if _sfx_ok(owner.get("sfx")) else [f"{where}: invalid sfx"]
+
+
 def _layer_errors(mo: dict, where: str, root: Path, media_index: dict | None = None) -> list[str]:
-    errs = []
+    errs = _mix_errors(mo, where)
     comp = mo.get("component", "")
     if comp not in {motion_key(e) for e in load_motion_meta(root)}:
         errs.append(f"{where}: motion component '{comp}' not found (studio/src/motion-meta.json)")
@@ -280,8 +313,6 @@ def _layer_errors(mo: dict, where: str, root: Path, media_index: dict | None = N
     cols = mo.get("colors")
     if cols is not None and not (isinstance(cols, dict) and set(cols) <= COLOR_KEYS and all(isinstance(v, str) for v in cols.values())):
         errs.append(f"{where}: colors may override {sorted(COLOR_KEYS)} with color strings")
-    if "sfx" in mo and not _sfx_ok(mo["sfx"]):
-        errs.append(f"{where}: sfx must be a group name, a file name or null")
     if mo.get("props") is not None and not isinstance(mo.get("props"), dict):
         errs.append(f"{where}: props must be an object")
     elif isinstance(mo.get("props"), dict):

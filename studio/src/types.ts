@@ -2,7 +2,7 @@
 export type Effect = 'none' | 'zoom-in' | 'zoom-out' | 'pan-left' | 'pan-right' | 'glitch';
 export type Transition = 'cut' | 'fade' | 'slide' | 'push' | 'cube' | 'wipe' | 'flip' | 'clockWipe';
 export type CaptionChunk = {text: string; start: number; end: number; times?: number[]};
-export type MediaItem = {src: string; type: 'video' | 'image'; from: number; start: number; duration: number; effect: Effect;
+export type MediaItem = {src: string; playbackRate?: number; type: 'video' | 'image'; from: number; start: number; duration: number; effect: Effect;
   aspect?: number; frame?: MediaFrame; fit?: 'cover'; focus?: [number, number]}; // aspect = width/height from library/media-index.json; frame overrides look.mediaFrame
 export type MediaFrame = 'full' | 'card';
 // Placement: 'full' = the component lays itself out on the whole frame; top/center/bottom = preset bands;
@@ -38,9 +38,12 @@ export const BRAND_COLOR_DEFAULTS = {accent2: '#E11D2E', surface: '#FFFFFF'};
 export type SafeFractions = {top: number; bottom: number; left: number; right: number};
 export type MediaMeta = {type: 'video' | 'image'; width: number; height: number; author?: string; license?: string; sourceUrl?: string};
 export type CaptionStyle = {font: string; size: number; color: string; highlightColor: string; box?: boolean; hide?: boolean; safe?: boolean};
-export type Music = {src: string; volume: number; duckTo: number; fadeOut: number; drops?: [number, number, number][]};
+export type Music = {src: string; beats?:number[]; offsetFrames?:number; bpm?:number|null; beatConfidence?:number; beatUsable?:boolean; volume: number; duckTo: number; fadeOut: number; drops?: [number, number, number][]};
 export type Cta = {title: string; logoSize?: number; phone?: string; fanpage?: string; address?: string; duration: number};
+export type SoundOwner = {kind:'scene'|'cut'|'media'|'motion'|'sound'|'cta'; scene?:string; index?:number};
+export type SoundCue = {owner: SoundOwner; base: number; hit: number};
 export type RenderProps = {
+  sfxCues?: SoundCue[];
   template: string; fps: number; width: number; height: number;
   brand: Brand; captions: CaptionStyle; music: Music | null;
   scenes: Scene[]; cta: Cta | null; totalSeconds: number;

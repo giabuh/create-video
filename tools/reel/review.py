@@ -41,6 +41,16 @@ def review_plan(props: dict, step: int) -> list[dict]:
         if len(motion) > 1 or any(m.get("keyframes") or m.get("props", {}).get("itemTimes") for m in motion):
             pick(start, start + sc["duration"] / 2)
             pick(start + sc["duration"] / 2, end)
+        # Bespoke footage often lives in motion props. The next shot may cover
+        # the previous one before its nominal layer duration ends.
+        shots = sorted((m for m in motion if m.get("props", {}).get("src")), key=lambda m: m.get("start", 0))
+        for i, shot in enumerate(shots):
+            left = start + shot.get("start", 0)
+            right = min(end, left + shot.get("duration", sc["duration"]))
+            if i + 1 < len(shots):
+                right = min(right, start + shots[i + 1].get("start", 0))
+            if not any(left <= frame / fps < right for frame in picks):
+                pick(left, right)
         if picks:
             layers = [m for m in props.get("overlays", []) if m["start"] < end and m["start"] + m["duration"] > start]
             signature = json.dumps([sc, layers, props.get("look"), props.get("captions"), props.get("brand")], sort_keys=True)

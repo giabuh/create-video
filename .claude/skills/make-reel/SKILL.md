@@ -40,7 +40,12 @@ Use the actual results from script, draft and render tools. Never hand-edit work
 
 ## Production
 
-For a new look, apply rule 6 once. Use the real hook as the style frame and reuse it in the video.
+For a new video or visual redesign, apply rule 6 once. After approval, research by intent using
+`node tools/recipes.mjs "mục đích cảnh"` for each distinct visual problem. Start with Shotcraft.
+Inspect a relevant moving example and its action sequence. If it cannot answer the need, look for a
+better reference elsewhere. Record the source, what to learn and how the footage changes it in STYLE.md.
+Follow the creator's latest feedback. Earlier project approvals, including A+, are historical context.
+Design original layouts and motion. Use the real hook as the style frame and reuse it in the video.
 Check legibility, visual hierarchy and crop before scaling the design. Keep a consistent signature,
 vary scene rhythm and form, use real footage for proof and time reveals to spoken words.
 Read `docs/style/scene-kit.md`, `studio/src/kit/CATALOG.md` and the relevant brand preferences once.
@@ -48,7 +53,10 @@ Follow the template-specific rules for explainers. Use `docs/style/knowledge-vid
 
 When choosing media, ingest and describe new files per project rules. Check usage and visible text.
 Use `<Footage>` for web images and record missing proof shots in the brand wishlist. Choose fitting music
-unless the user asked for silence. Prefer less-used tracks and shots among equally suitable choices.
+unless the user asked for silence. For new music selections set `music.syncBeats: true` to align the
+music bed to narration gaps when reliable. Keep manual offsets and existing edit points. Use
+`scenes[].sounds` with entries like `{"sfx":"click","at":"chọn"}` for independent sounds. Keep
+visual layers for actual visuals. Prefer less-used tracks and shots among equally suitable choices.
 
 Build scenes as one batch under `studio/src/videos/<slug>/` with shared style tokens and reusable layouts.
 One scene per beat, same id, visual in notes. Keep `say` phonetic and `caption` normally spelled.
@@ -67,6 +75,9 @@ Inspect the indicated sheets once using `docs/style/expert-review.md`. Use the f
 first review or if the prior version was never inspected. For an edit focus on changed shots, their
 transitions and the exact requested frame if needed. For unchanged visuals verify only the affected
 audio, timing or metadata. Never infer audio quality from stills.
+Check the most challenging motion passage and adjacent cuts in continuous Editor playback at normal
+speed, including the settled reading interval. Use the existing draft, with no intermediate export.
+If playback is unavailable, report exactly what remains unverified. Keep creator style review optional.
 
 Group concrete fixes. Re-run the check once after the batch, verify the fixes and stop when clean.
 If a blocker remains, diagnose that specific issue. Never ship a failing draft. Avoid extra style

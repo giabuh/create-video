@@ -3,6 +3,17 @@ import pytest
 from reel.review import changed_scenes, publish, review_plan
 
 
+def test_motion_footage_includes_each_short_cut():
+    cuts = [0, 1.16, 3.3, 5.52, 7.62]
+    plan = review_plan({"fps": 30, "totalSeconds": cuts[-1], "scenes": [
+        {"id": "help", "start": 0, "duration": cuts[-1], "motion": [
+            {"start": t, "duration": cuts[-1] - t, "props": {"src": "class.mp4"}} for t in cuts[:-1]
+        ]},
+    ]}, 6)
+    for a, b in zip(cuts, cuts[1:]):
+        assert any(a <= f / 30 < b for f in plan[0]["picks"])
+
+
 def test_review_covers_short_scene_cover_cuts_motion_and_cta():
     plan = review_plan({"fps": 30, "totalSeconds": 5, "cta": {"duration": 1}, "scenes": [
         {"id": "short", "start": 0, "duration": .1},

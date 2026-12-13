@@ -264,3 +264,38 @@ def test_script_gate_without_script_json(proj, monkeypatch):
     (proj / "audio").mkdir(exist_ok=True)
     (proj / "audio" / "old-clip.wav").write_bytes(b"wav")  # voiced before the script gate existed
     assert pipeline.prepare(proj, get_model=lambda: "model", synth=True)["ok"]
+
+
+def test_music_sync_recomputes_after_voice_timing_changes_and_respects_manual_edits(proj, monkeypatch):
+    fake_raw(proj, monkeypatch, [])
+    music = proj.parents[1] / "music"
+    music.mkdir()
+    (music / "pulse.mp3").touch()
+    sb = json.loads((proj / "storyboard.json").read_text())
+    sb["music"] = {"file": "pulse.mp3"}
+    sb["scenes"][0]["pauseAfter"] = .3
+    grid = {"duration": 4, "beats": [.4 + i*.5 for i in range(8)], "bpm": 120, "usable": True, "confidence": .8}
+    monkeypatch.setattr(pipeline.music_beats, "measure", lambda path: grid)
+
+    def prepare(synth):
+        (proj / "storyboard.json").write_text(json.dumps(sb))
+        result = pipeline.prepare(proj, get_model=lambda: "model", synth=synth)
+        assert result["ok"], result
+        return json.loads((proj / "render-props.json").read_text())
+
+    old = prepare(True)
+    assert "offsetFrames" not in old["music"]
+    sb["music"]["syncBeats"] = True
+    current = prepare(False)
+    assert current["scenes"] == old["scenes"]
+    assert current["music"]["offsetFrames"] == 3
+    assert current["scenes"][1]["start"] in current["music"]["beats"]
+    sb["scenes"][0]["tts"] = {"speed": 1.1}
+    monkeypatch.setattr(pipeline, "probe_duration", lambda path: 1.3)
+    faster = prepare(True)
+    assert faster["scenes"][1]["start"] == 1.6
+    assert faster["music"]["offsetFrames"] == 9
+    sb["music"].update(syncBeats=False, offset=.5)
+    manual = prepare(False)
+    assert manual["music"]["offsetFrames"] == 15
+    assert manual["scenes"] == faster["scenes"]

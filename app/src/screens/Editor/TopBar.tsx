@@ -51,7 +51,7 @@ const AudioPicks = memo(function AudioPicks({voice, musicFile, voiceDisabled, mu
       options={[{value: NO_MUSIC, label: 'Nhạc: không'}, ...Array.from(new Set([...(music.data ?? []).map((f) => f.name), ...(curMusic !== NO_MUSIC ? [curMusic] : [])])).map((f) => ({value: f, label: `Nhạc: ${f.replace(/\.[^.]+$/, '')}`}))]}
       onChange={(v) => update((sb) => {
         const {music: old, ...rest} = sb;
-        return v === NO_MUSIC ? rest : {...rest, music: {...(old ?? {}), file: v}};
+        return v === NO_MUSIC ? rest : {...rest, music: {...(old ?? {}), file: v, syncBeats: true, offset: 0}};
       })} /></div>
   );
 

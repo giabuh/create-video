@@ -35,3 +35,5 @@ Mục đích: mỗi concept đã dùng (video, component, phản hồi của use
 | 2026-11-29-spike-kien-thuc | Huy hiệu phán quyết ở góc: vòng nét đứt, đóng dấu X đỏ khi nêu lỗi, lật thành tích xanh khi nêu cách sửa, cuối video thành điện thoại | per-video | "ok được, sau này cải thiện thêm" (2026-11-29) |
 | 2026-11-29-spike-kien-thuc | Mẫu quảng cáo giả: dòng vi phạm bị gạch rồi gõ lại dòng đúng | per-video | "ok được, sau này cải thiện thêm" |
 | khai-giang-lop-facebook-chatgpt | Bó hoa và ô viết bài, lấy câu khách hỏi để mở bài quảng cáo | per-video | User chê kịch bản, yêu cầu đổi đề xuất. |
+| 2026-11-29-facebook-thuc-chien-aplus v1 | Bản dựng lại theo ý tưởng A+, chữ poster và vòng vàng dẫn qua các cảnh | Open, Steps, Class, Cta | 2026-12-13, chủ video xem lại và nhận xét tổng thể “vẫn chưa tốt”. Chưa kết luận về từng thành phần. |
+| 2026-11-29-spike-aplus | Đánh giá lại cả bản thử đã chốt ngày 29/11 | Tổng thể | 2026-12-13, chủ video xác nhận A+ vẫn rất tệ. Đánh giá này thay cho kết luận cũ ở ba dòng A+ phía trên. Không lấy A+ làm mẫu chuẩn. |

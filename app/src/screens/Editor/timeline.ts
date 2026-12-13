@@ -1,11 +1,16 @@
+import {moveHit, type SoundTarget} from './soundTimeline.ts';
+import type {SoundCue} from '../../../../studio/src/types.ts';
 import type {Config, Json, MotionSpec, RenderProps, SceneSpec, Storyboard} from '../../../shared/types.ts';
 import {updateScene} from './editorState.ts';
 
 export type LayerTarget = {kind: 'layer'; scene?: string; index: number};
-export type Selection = {kind: 'media' | 'text' | 'voice'; scene: string} | {kind: 'music'} | LayerTarget;
+export type ShotTarget = {kind: 'shot'; scene: string; index: number};
+export type Selection = SoundTarget | ShotTarget | {kind: 'media' | 'text' | 'voice'; scene: string} | {kind: 'music'} | LayerTarget;
 export type Span = {start: number; duration: number};
 export type Clip = Span & {
   id: string; label: string; target: Selection;
+  cue?: SoundCue;
+  shotDurations?: number[];
   resize?: {min: number; max: number}; move?: {min: number; max: number};
 };
 export type Note = {scene?: string; at?: number; until?: number; text: string};
@@ -42,6 +47,19 @@ export function layerClip(target: LayerTarget, layer: MotionSpec, timing: Span, 
   };
 }
 
+/** Moving an internal cut borrows time from the adjacent shot. The last shot fills the remaining narration. */
+export function footageClips(scene: RenderProps['scenes'][number]): Clip[] {
+  if (scene.layout === 'collage') return [];
+  const durations = scene.media.map(m => seconds(m.duration));
+  return scene.media.map((m,index) => {
+    const next = scene.media[index+1];
+    return {id: 'shot-'+scene.id+'-'+index, label:m.src.replace(/^library\//,''),
+      target: {kind:'shot', scene:scene.id, index}, start:seconds(scene.start+m.start),
+      duration:m.duration, shotDurations:durations,
+      ...(next && m.duration + next.duration >= .1 ? {resize:{min:.05,max:seconds(m.duration+next.duration-.05)}} : {})};
+  });
+}
+
 export function dragSpan(clip: Clip, action: 'move' | 'resize', delta: number): Span {
   const {start, duration, move, resize} = clip;
   if (action === 'move' && move) return {start: clamp(start + delta, move.min, move.max), duration};
@@ -61,10 +79,20 @@ export function retime(sb: Storyboard, clip: Clip, action: 'move' | 'resize', de
   const next = dragSpan(clip, action, delta);
   if (next.start === clip.start && next.duration === clip.duration) return sb;
   const {target} = clip;
+  if (target.kind === 'sfx' && clip.cue) return moveHit(sb,clip.cue,next.start);
   if (target.kind === 'media' && clip.resize) {
     const scene = sb.scenes.find(s => s.id === target.scene);
     if (!scene) return sb;
     return updateScene(sb, scene.id, scene.say ? {pauseAfter: seconds(next.duration - clip.resize.min)} : {duration: next.duration});
+  }
+  if (target.kind === 'shot' && clip.shotDurations && action === 'resize') {
+    const scene = sb.scenes.find(s => s.id === target.scene);
+    const durations = [...clip.shotDurations];
+    if (!scene?.media || scene.media.length !== durations.length || !scene.media[target.index+1]) return sb;
+    durations[target.index+1] = seconds(durations[target.index+1]+clip.duration-next.duration);
+    durations[target.index] = next.duration;
+    const media = scene.media.map((m,i) => ({...m, duration:i === durations.length-1 ? undefined : durations[i]}));
+    return updateScene(sb,scene.id,{media});
   }
   if (target.kind === 'layer') return patchLayer(sb, target, action === 'resize' ? {duration: next.duration} : {
     start: seconds(next.start - clip.move!.min), duration: next.duration,

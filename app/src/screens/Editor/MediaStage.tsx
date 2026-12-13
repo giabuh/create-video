@@ -153,7 +153,7 @@ function Audition({lines}: {lines: string[]}) {
           aria-label="Chọn nhạc nền"
           value={file ?? 'none'}
           options={[{value: 'none', label: 'Không nhạc'}, ...(music.data ?? []).map((f) => ({value: f.name, label: f.name}))]}
-          onChange={(v) => update((x) => ({...x, music: v === 'none' ? null : {...x.music, file: v}}))}
+          onChange={(v) => update((x) => ({...x, music: v === 'none' ? null : {...x.music, file: v, syncBeats:true, offset:0}}))}
         />
         {file && (
           <>

@@ -58,7 +58,7 @@ export const MediaShot: React.FC<{item: MediaItem; card?: boolean; light?: boole
   const layer = (fit: 'contain' | 'cover', style: React.CSSProperties, onVideoFrame?: OnVideoFrame) =>
     item.type === 'image'
       ? <Img src={src} style={{...full, objectFit: fit, ...style}} />
-      : <ReelVideo src={src} trimBefore={Math.round(item.from * fps)} objectFit={fit} style={{...full, ...style}} onVideoFrame={onVideoFrame} />;
+      : <ReelVideo src={src} playbackRate={item.playbackRate} trimBefore={Math.round(item.from * fps)} objectFit={fit} style={{...full, ...style}} onVideoFrame={onVideoFrame} />;
   // Preview: a still thumbnail under the blur instead of a second <video> of the same file. Two decoders per
   // shot (four during a crossfade) made the in-app player stall at every cut.
   const bg = item.type !== 'video' ? layer('cover', {})

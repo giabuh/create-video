@@ -4,7 +4,9 @@ export type {RenderProps};
 export type Json = Record<string, unknown>;
 export type Effect = 'none' | 'zoom-in' | 'zoom-out' | 'pan-left' | 'pan-right' | 'glitch';
 export type TransitionName = 'cut' | 'fade' | 'slide' | 'push' | 'cube' | 'wipe' | 'flip' | 'clockWipe' | 'mix'; // mix is resolved per scene by props.py
-export type MediaSpec = {src: string; from?: number; duration?: number; effect?: Effect};
+export type SoundSettings = {sfx?: string | null; sfxMix?: {volume?: number; offset?: number; hit?: number}};
+export type SoundSpec = SoundSettings & {sfx:string; start?:number; at?: WordRef};
+export type MediaSpec = SoundSettings & {src: string; playbackRate?: number; from?: number; duration?: number; effect?: Effect};
 export type MotionPosition = 'full' | 'top' | 'center' | 'bottom' | 'free';
 export type MotionBackdrop = 'auto' | 'scrim' | 'none';
 export type AnimName = 'none' | 'fade' | 'slide-up' | 'slide-down' | 'slide-left' | 'slide-right' | 'pop' | 'zoom' | 'wipe' | 'blur';
@@ -14,24 +16,24 @@ export type KeyframeSpec = {t: number; x?: number; y?: number; scale?: number; r
 export type WordRef = string | {word: string; occurrence?: number; offset?: number};
 /** Video-track time: seconds, a scene (optionally a spoken word in it), or "video" (end only). */
 export type TrackTime = number | 'video' | {scene: string; at?: WordRef; offset?: number; edge?: 'start' | 'end'};
-export type MotionSpec = {
+export type MotionSpec = SoundSettings & {
   component: string; props?: Json;
   start?: number | TrackTime; duration?: number; end?: TrackTime;   // end: video track only
-  sfx?: string | null;
   at?: WordRef; until?: WordRef;                                     // scene layers: start/end on a spoken word
   position?: MotionPosition; box?: BoxSpec; backdrop?: MotionBackdrop; scale?: number; rotate?: number; opacity?: number;
   enter?: AnimSpec; exit?: AnimSpec; keyframes?: KeyframeSpec[]; colors?: Partial<Record<'primary' | 'accent' | 'text' | 'background' | 'accent2' | 'surface', string>>;
 };
-export type SceneSpec = {
+export type SceneSpec = SoundSettings & {
+  sounds?: SoundSpec[]; cutSound?: SoundSettings;
   id: string; say?: string; caption?: string; duration?: number; voice?: string; tts?: Json;
   highlight?: string[]; bg?: 'light' | 'dark'; overlay?: {text: string; position: 'top' | 'center' | 'bottom'} | null;
-  sfx?: string | null; media?: MediaSpec[]; motion?: MotionSpec[]; transition?: TransitionName; mediaTransition?: TransitionName; pauseAfter?: number;
+  media?: MediaSpec[]; motion?: MotionSpec[]; transition?: TransitionName; mediaTransition?: TransitionName; pauseAfter?: number;
 };
-export type CtaSpec = {title?: string; logoSize?: number; phone?: string; fanpage?: string; address?: string; duration?: number};
+export type CtaSpec = SoundSettings & {title?: string; logoSize?: number; phone?: string; fanpage?: string; address?: string; duration?: number};
 export type Storyboard = {
   schemaVersion?: number;   // missing = 1 (tools/reel/validate.py migrate)
   template?: string; brand?: string; voice?: string; tts?: Json;
-  music?: {file: string; volume?: number; duckTo?:number} | null; targetSeconds?: number;
+  music?: {file: string; syncBeats?:boolean; offset?:number; volume?: number; duckTo?:number} | null; targetSeconds?: number;
   captions?: Json; video?: Json; scenes: SceneSpec[]; cta?: CtaSpec | null;
   motion?: MotionSpec[];   // video-wide motion track
   musicDrop?: {start: Json; end: Json; to?: number}[];   // music level drops, anchored like the motion track

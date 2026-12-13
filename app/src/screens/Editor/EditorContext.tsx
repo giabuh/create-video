@@ -18,7 +18,7 @@ export type EditorCtx = {
   detail: ProjectDetail; renderProps: RenderProps | null; stale: string[]; errors: string[];
   playerRef: React.RefObject<PlayerRef | null>; seekToScene(id: string): void;
   save: SaveState & {flush(): Promise<void>; retry(): Promise<void>; dirty: boolean};
-  previewing: boolean; previewOk: boolean;
+  runPreview(): void; previewing: boolean; previewOk: boolean;
   undo(): void; redo(): void;
 };
 
@@ -143,8 +143,8 @@ export function EditorProvider({slug, detail, children, sender}: {sender?: React
 
   const value = useMemo<EditorCtx>(() => ({
     slug, storyboard, update, undo, redo, detail, renderProps: preview.renderProps, stale: preview.stale, errors: preview.errors,
-    playerRef, seekToScene, save, previewing: inflight > 0, previewOk: preview.ok,
-  }), [slug, storyboard, update, undo, redo, detail, preview, seekToScene, save, inflight]);
+    playerRef, seekToScene, save, runPreview, previewing: inflight > 0, previewOk: preview.ok,
+  }), [slug, storyboard, update, undo, redo, detail, preview, seekToScene, save, runPreview, inflight]);
   return <Ctx.Provider value={value}>{children}
     {collision && <Dialog open size="lg" title="Cùng sửa một nội dung" onOpenChange={()=>{}}
       footer={<>
