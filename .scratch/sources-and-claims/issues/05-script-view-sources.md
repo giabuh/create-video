@@ -34,3 +34,7 @@ Agent: worker-opus (creator's instruction: opus in place of sonnet)
 - Report: what you built, the test command and its last lines, anything from the ticket you did not do and why, and end with `TASK: <NN>`, `STATUS: DONE | BLOCKED`, `TESTS: <pass/fail counts>`.
 
 ## Comments
+
+## Answer
+
+Done in `1638cb4`, `0af75f1`. Approved after one fix round. Deferred items are listed in `../plan.md`.

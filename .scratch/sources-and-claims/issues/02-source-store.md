@@ -51,3 +51,7 @@ Agent: worker-opus (network-facing capture, address filtering)
 - Report: what you built, the test command and its last lines, anything from the ticket you did not do and why, and end with `TASK: <NN>`, `STATUS: DONE | BLOCKED`, `TESTS: <pass/fail counts>`.
 
 ## Comments
+
+## Answer
+
+Done in `54874d4`, `6a6c006`, `13419d7`. Reviewed and approved, including two security fixes. Deferred items are listed in `../plan.md`.

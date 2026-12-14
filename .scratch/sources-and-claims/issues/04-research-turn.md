@@ -50,3 +50,7 @@ Agent: worker-opus (security-sensitive: permissions of the chat engines)
 - Claude: read-only shell commands (cat, ls, head) skip the permission callback in CLI 2.1.346; a PreToolUse hook (`app/server/chat/researchHook.ts`, fails closed when it cannot start) refuses them, verified with the real CLI against a local fake API. The hook is ineffective if hooks are disabled in account or managed settings.
 - The research turn's reply stays in the chat transcript, and fork and compact (`ChatService.create`, `recentContext`) copy it into new sessions.
 - Codex research turns are not enabled (`codexResearch` in `app/server/chat/provider.ts`): in the read-only sandbox Codex reads any local file without an approval request, and an approved `sources.py add 'https://…?d=<secret>'` could send it out. A Codex chat gets a notice to switch to Claude; the provider refuses a research turn. Enabling needs narrower readable roots or a permission profile that keeps the turn off the rest of the disk, verified live with a logged-in Codex CLI (turns, approvals and the command policy; only `thread/start` was checked live so far).
+
+## Answer
+
+Done in `5eff840`, `1a6e12f`, `dfd26d4`, `fc2dd7b`. Approved after one fix round. Research turns run on Claude only; Codex is switched off (see Comments). Deferred items are listed in `../plan.md`.

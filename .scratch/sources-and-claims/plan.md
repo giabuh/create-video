@@ -53,7 +53,7 @@ Tickets in one wave run in parallel in the same tree; their file lists do not ov
 
 - Full branch diff read against the spec: no blocking finding. Two small fixes made in the final commit: `sources.py shot` no longer leaves an orphan sidecar when the image cannot be moved into `inbox/`; `CLAUDE.md` lists the `shot` command.
 - `make test`: pytest 346 passed, studio and app type checks clean, app unit tests 558 passed and 1 skipped.
-- `npm run e2e:chat`: 16 passed, 2 failed. `chat.spec.ts:145` fails the same way on `main` (older failure). `script.spec.ts:13` failed once in the full run and passed when run alone; it passes on `main`; treated as timing-dependent, not traced further.
+- `npm run e2e:chat`: 16 passed, 2 failed. `chat.spec.ts:145` fails the same way on `main` (older failure). `script.spec.ts:13` failed in the first full run, then passed alone and in a second full run (17 passed, 1 failed), so it is timing-dependent, not a regression.
 - `npm run e2e` not run: it reuses the app on port 5317 and rewrites a real project and the real library, and the creator's app was running from the main checkout.
 - `make samples ARGS="--only kit/SourceShot"` not run: the worktree has no library media. Run it in the main checkout.
 

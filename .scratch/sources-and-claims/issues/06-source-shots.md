@@ -42,3 +42,7 @@ Agent: worker-opus (spans tools, ingest, audit and the scene kit)
 - Report: what you built, the test command and its last lines, anything from the ticket you did not do and why, and end with `TASK: <NN>`, `STATUS: DONE | BLOCKED`, `TESTS: <pass/fail counts>`.
 
 ## Comments
+
+## Answer
+
+Done in `1879ba4`, `ae9bff3`, `39b830c`. Reviewed and approved. The gallery clip still needs `make samples ARGS="--only kit/SourceShot"` in a checkout that has library media. Deferred items are listed in `../plan.md`.
