@@ -26,12 +26,12 @@ const SUBCOMMANDS: Record<string, {args: Check[]; min: number; flags: Record<str
   claim: {args: [project], min: 1, flags: {'--source': id, '--quote': text, '--text': text, '--where': text}, required: ['--source', '--quote', '--text']},
   claims: {args: [project], min: 1, flags: {}},
 };
-const COMMAND = /^python3 tools\/sources\.py((?: +(?:[\w\-.,/:=@%+]|'[^'\r\n]*')+)*) *$/;
+const COMMAND = /^python3 tools\/sources\.py((?: +(?:[\w\-.,/:=@%+]|'[^'\x00-\x1f\x7f]*')+)*) *$/;
 export function researchCommand(command: unknown, scope: ResearchScope | undefined): command is string {
   if (!scope || typeof command !== 'string' || command.length > 8000) return false;
   const m = COMMAND.exec(command);
   if (!m) return false;
-  const raw = m[1].match(/(?:[\w\-.,/:=@%+]|'[^'\r\n]*')+/g) ?? [];
+  const raw = m[1].match(/(?:[\w\-.,/:=@%+]|'[^'\x00-\x1f\x7f]*')+/g) ?? [];
   // A token starting with a quote may still look like a flag to argparse, so flags are recognised on the decoded word.
   const [sub, ...words] = raw.map(t => t.replace(/'([^']*)'/g, '$1'));
   const spec = SUBCOMMANDS[sub];

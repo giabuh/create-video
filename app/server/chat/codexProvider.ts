@@ -118,7 +118,7 @@ function codexBinDir(env: NodeJS.ProcessEnv, cwd: string): string {
       dir = path.dirname(file);
     } catch { continue; /* try the next PATH entry */ }
     const covers = (p: string) => p === dir || p.startsWith(dir.endsWith(path.sep) ? dir : dir + path.sep);
-    if (covers(real(homedir())) || covers(real(cwd))) throw notFound;
+    if (covers(real(homedir())) || covers(real(cwd)) || (env.CODEX_HOME && covers(real(env.CODEX_HOME)))) throw notFound;
     return dir;
   }
   throw notFound;

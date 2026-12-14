@@ -123,6 +123,8 @@ it('accepts only the source tool with plain or single-quoted arguments within th
   expect(researchCommand("python3 tools/sources.py add 'https://news.example.org/bai-viet?id=1&x=2'", SCOPE)).toBe(true);
   expect(researchCommand('python3 tools/sources.py claims projects/p1', undefined)).toBe(false);
   expect(researchCommand('python3 tools/sources.py claims projects/p2', {slug: 'p2', files: []})).toBe(true);
+  // control characters never pass inside a quoted argument (a NUL cannot be an argv word, a tab is not a space)
+  for (const ch of ['\0', '\t', '\x1b', '\x7f']) expect(researchCommand(`python3 tools/sources.py find s1 'a${ch}b'`, SCOPE)).toBe(false);
   for (const bad of ['node tools/capture.mjs', 'python3 tools/sources.py', 'python3 tools/sources.pyx list', 'python3 tools/sources.py link projects/p1 c1 hook',
     "python3 tools/sources.py find s1 'a\nb'", 'python3 tools/sources.py find s1 ~/x', 'python3 tools/sources.py find s1 `id`', '  python3 tools/sources.py list', 42])
     expect(researchCommand(bad, SCOPE)).toBe(false);
