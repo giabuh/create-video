@@ -279,6 +279,23 @@ def test_cli_add_find_show_and_errors(root, monkeypatch, capsys):
     assert err.strip().count("\n") == 0 and "Không có nguồn" in err
 
 
+@pytest.mark.parametrize("cmd", [["claims"], ["list"], ["claim", "--source", "s1", "--quote", "a", "--text", "Nhận định đủ dài"],
+                                 ["link", "c1", "hook"], ["unlink", "c1", "hook"], ["label", "hook", "advice"]])
+def test_project_argument_must_be_a_direct_child_of_projects(root, monkeypatch, capsys, cmd):
+    cli = _cli(monkeypatch, root)
+    for d in ("projects/p1/sub", "other/x"):
+        (root / d).mkdir(parents=True)
+        (root / d / "script.json").write_text("{}")
+    (root / "projects" / "p1" / "script.json").write_text("{}")
+    (root / "projects" / "link").symlink_to(root / "other" / "x")
+    for bad in ["projects", "projects/p1/sub", "other/x", "projects/../other/x", str(root / "other" / "x"), "projects/link"]:
+        assert cli.main([cmd[0], bad, *cmd[1:]]) == 1, bad
+        err = capsys.readouterr().err
+        assert err.strip().count("\n") == 0 and "projects/" in err, err
+    assert cli.main(["claims", "projects/p1"]) == 0
+    assert cli.main(["claims", str(root / "projects" / "p1")]) == 0
+
+
 # --- shot: a cited screenshot of the quoted passage (spec section 5) ---
 
 def _chromium_missing() -> str | None:

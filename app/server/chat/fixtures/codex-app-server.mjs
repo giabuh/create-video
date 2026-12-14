@@ -130,12 +130,17 @@ if (prompt === 'research') {
     "python3 tools/sources.py find s1 'tỷ lệ'",
     "/bin/bash -lc 'python3 tools/sources.py claims projects/p1'",
     "/bin/bash -lc 'python3 tools/sources.py find s1 '\\''tỷ lệ'\\'''",
+    'python3 tools/sources.py add /chat/a.pdf --by creator', "python3 tools/sources.py add 'https://example.org/tim-thay?q=1'",
+    "python3 tools/sources.py claim projects/p1 --source s1 --quote 'a' --text 'b'",
   ];
   for (const [i, c] of accepted.entries()) assert.deepEqual((await command('a' + i, c)).result, {decision: 'accept'}, c);
   const declined = [
     'node tools/capture.mjs', "/bin/bash -lc 'node tools/capture.mjs'", 'cat library/sources/s1/text.txt',
     "/bin/bash -lc 'python3 tools/sources.py find '; touch x; echo ''", "/bin/bash -lc 'python3 tools/sources.py list; cat x'",
     'python3 tools/sources.py label projects/p1 hook advice', null,
+    "python3 tools/sources.py claim projects/p2 --source s1 --quote 'a' --text 'b'", "/bin/bash -lc 'python3 tools/sources.py claims projects/p2'",
+    "python3 tools/sources.py claim projects/p1 --source s1 --quote 'a' --text 'b' --unchecked",
+    'python3 tools/sources.py add /chat/b.pdf', "python3 tools/sources.py add 'file:///chat/a.pdf'", 'python3 tools/sources.py add ../../etc/passwd',
   ];
   for (const [i, c] of declined.entries()) assert.deepEqual((await command('d' + i, c)).result, {decision: 'decline'}, String(c));
   assert.deepEqual((await command('cwd', 'python3 tools/sources.py list', {cwd: '/tmp'})).result, {decision: 'decline'});

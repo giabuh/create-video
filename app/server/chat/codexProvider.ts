@@ -6,7 +6,7 @@ import {repoRoot} from '../paths.ts';
 import {background} from '../resources.ts';
 import {childEnv} from './accounts.ts';
 import {shellCommand} from './codexStream.ts';
-import {RESEARCH_RESUME, researchCommand, type ProviderTurn} from './provider.ts';
+import {RESEARCH_RESUME, RESEARCH_SCOPE, researchCommand, type ProviderTurn, type ResearchScope} from './provider.ts';
 import {codexAgents} from './agents.ts';
 import {codexBin} from './runner.ts';
 
@@ -60,18 +60,18 @@ function userRequest(method: string, p: Params, itemDetail?: string): Request | 
 
 // Codex shows a shell command as `/bin/bash -lc '<cmd>'`. Unwrap it only when re-quoting gives back the exact
 // string, so a quote that ends the wrapper early cannot hide a second command.
-function researchShellCommand(command: unknown) {
+function researchShellCommand(command: unknown, scope: ResearchScope | undefined) {
   if (typeof command !== 'string') return false;
   const m = /^(?:\/(?:usr\/)?bin\/)?(?:ba|z)?sh -lc '([\s\S]*)'$/.exec(command);
-  if (!m) return researchCommand(command);
+  if (!m) return researchCommand(command, scope);
   const inner = m[1].replaceAll("'\\''", "'");
-  return inner.replaceAll("'", "'\\''") === m[1] && researchCommand(inner);
+  return inner.replaceAll("'", "'\\''") === m[1] && researchCommand(inner, scope);
 }
 
 // A research turn never asks the user: commands follow the source-tool policy, everything else is refused.
-function researchAnswer(method: string, p: Params, cwd: string): Params | undefined {
+function researchAnswer(method: string, p: Params, cwd: string, scope: ResearchScope | undefined): Params | undefined {
   if (method === 'item/commandExecution/requestApproval') {
-    const ok = (p.kind ?? 'command') === 'command' && (p.cwd == null || p.cwd === cwd) && researchShellCommand(p.command);
+    const ok = (p.kind ?? 'command') === 'command' && (p.cwd == null || p.cwd === cwd) && researchShellCommand(p.command, scope);
     return {decision: ok ? 'accept' : 'decline'};
   }
   if (method === 'item/fileChange/requestApproval') return {decision: 'decline'};
@@ -158,6 +158,7 @@ export async function runCodex(o: ProviderTurn): Promise<void> {
 
 async function runServer(o: ProviderTurn): Promise<Terminal> {
   if (o.access === 'research' && o.resume) throw new Error(RESEARCH_RESUME);
+  if (o.access === 'research' && !o.research) throw new Error(RESEARCH_SCOPE);
   const started = Date.now(), cwd = repoRoot();
   const child = spawn(codexBin(), ['app-server'], {cwd, env: childEnv(o.account), stdio: 'pipe'});
   background(child.pid);
@@ -274,7 +275,7 @@ async function runServer(o: ProviderTurn): Promise<Terminal> {
       }
       if (id != null) {
         const current = !o.signal.aborted && threadId && p.threadId === threadId && p.turnId === turnId;
-        const policy = current && o.access === 'research' ? researchAnswer(method, p, cwd) : undefined;
+        const policy = current && o.access === 'research' ? researchAnswer(method, p, cwd, o.research) : undefined;
         if (policy) {
           send({id, result: policy});
           continue;

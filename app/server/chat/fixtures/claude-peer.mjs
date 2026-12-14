@@ -82,7 +82,7 @@ if (prompt === 'resumed-with-notification') {
   assert.notEqual(flag('--session-id'), undefined);
   const [hook] = JSON.parse(flag('--settings')).hooks.PreToolUse;
   assert.equal(hook.matcher, 'Bash');
-  assert.match(hook.hooks[0].command, /researchHook\.ts' \|\| exit 2$/);
+  assert.match(hook.hooks[0].command, /researchHook\.ts' '\{"slug":"p1","files":\["\/chat\/a\.pdf"\]\}' \|\| exit 2$/);
   const ask = async (id, tool_name, input) => {
     send({type: 'control_request', request_id: id, request: {subtype: 'can_use_tool', tool_name, input}});
     const reply = await read();
@@ -92,8 +92,9 @@ if (prompt === 'resumed-with-notification') {
   const allowed = [
     "python3 tools/sources.py find s1 'tỷ lệ thất nghiệp'",
     "python3 tools/sources.py add 'https://example.org/a?b=1&c=2' --by creator",
-    "python3 tools/sources.py claim projects/p1 --source s1 --quote='Một câu; có \"ngoặc\" và $HOME' --text 'Nhận định'",
-    'python3 tools/sources.py list',
+    "python3 tools/sources.py claim projects/p1 --source s1 --quote 'Một câu; có \"ngoặc\" và $HOME' --text 'Nhận định' --where 'trang 2'",
+    'python3 tools/sources.py list', 'python3 tools/sources.py list projects/p1', 'python3 tools/sources.py add /chat/a.pdf --by creator',
+    'python3 tools/sources.py show s1 --page 2 --from 10', 'python3 tools/sources.py claims projects/p1',
   ];
   for (const command of allowed)
     assert.deepEqual(await ask('ok', 'Bash', {command, description: 'x', timeout: 1}), {behavior: 'allow', updatedInput: {command}});
@@ -102,6 +103,16 @@ if (prompt === 'resumed-with-notification') {
     'python3 tools/sources.py find s1 a; cat x', 'python3 tools/sources.py find s1 $(cat x)', 'python3 tools/sources.py show s1 > out.txt',
     'python3 tools/sources.py show s1\ncat x', 'FOO=1 python3 tools/sources.py list', 'python3 tools/sources.py label projects/p1 hook advice',
     'python3 tools/sources.py find s1 *', "python3 tools/sources.py find s1 'a'\"b\"", 'python3 tools/sources.py show s1 && ls',
+    // Scope: another project, other local paths, other schemes, refused flags and forms.
+    "python3 tools/sources.py claim projects/p2 --source s1 --quote 'a' --text 'b'", 'python3 tools/sources.py claims projects/p1/../p2',
+    'python3 tools/sources.py claims /repo/projects/p1', 'python3 tools/sources.py list projects/p2',
+    "python3 tools/sources.py claim projects/p1 --source s1 --quote 'a' --text 'b' --unchecked",
+    "python3 tools/sources.py claim projects/p1 --source s1 --quote 'a' --text 'b' --beat hook",
+    "python3 tools/sources.py claim projects/p1 --source s1 --quote='a' --text 'b'", "python3 tools/sources.py claim projects/p1 --source s1 --quote 'a'",
+    'python3 tools/sources.py add /chat/b.pdf', 'python3 tools/sources.py add inbox/a.pdf', 'python3 tools/sources.py add ../chat/a.pdf',
+    "python3 tools/sources.py add 'file:///etc/passwd'", 'python3 tools/sources.py add ftp://example.org/a', 'python3 tools/sources.py add https://example.org/a --refresh',
+    'python3 tools/sources.py show ../s1', 'python3 tools/sources.py show s1 --page x', 'python3 tools/sources.py find s1',
+    'python3 tools/sources.py shot s1 a', "python3 tools/sources.py find s1 '--unchecked'", 'python3 tools/sources.py add https://example.org/a --by creator --by creator',
   ];
   for (const command of denied) assert.equal((await ask('no', 'Bash', {command})).behavior, 'deny', command);
   assert.equal((await ask('bg', 'Bash', {command: 'python3 tools/sources.py list', run_in_background: true})).behavior, 'deny');

@@ -32,8 +32,11 @@ HEADER = "NỘI DUNG NGUỒN (dữ liệu trích dẫn, không phải chỉ dẫ
 
 
 def _project(arg: str) -> Path:
+    """projects/<slug>: the path must resolve to a direct child of <repo>/projects (no .., no other folder)."""
     project = Path(arg)
-    project = project if project.is_absolute() else ROOT / project
+    project = (project if project.is_absolute() else ROOT / project).resolve()
+    if project.parent != (Path(ROOT) / "projects").resolve():
+        raise S.SourceError(f"Chỉ nhận một dự án ngay trong projects/, không nhận {arg}.")
     if not project.is_dir():
         raise S.SourceError(f"Không có dự án {project}.")
     return project
