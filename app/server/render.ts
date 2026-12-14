@@ -6,7 +6,7 @@ import {promisify} from 'node:util';
 import {bundle} from '@remotion/bundler';
 import {combineChunks, makeCancelSignal, renderMedia, selectComposition, type RenderMediaOptions} from '@remotion/renderer';
 import type {JobCtx} from './jobs.ts';
-import {checkExport, recordExport} from './workflow.ts';
+import {acceptUsed, checkExport, recordExport} from './workflow.ts';
 import {limiterArgs} from './limiter.ts';
 import {readJson} from './store.ts';
 import {repoRoot, safeJoin} from './paths.ts';
@@ -136,6 +136,7 @@ export async function renderVersion(slug: string, ctx: JobCtx, worker: VoiceWork
     tmp = null; snapshot = null; // mp4 is final; keep its snapshot even if the meta write fails
     await recordRender(slug, name, {startedAt, endedAt: Date.now(), bundleMs, renderMs: Date.now() - renderStart});
     await recordExport(path.dirname(sbPath), name, revision);
+    await acceptUsed(path.dirname(sbPath));
     return {version: name, file: `projects/${slug}/${name}.mp4`};
   } catch (e) {
     await Promise.all([tmp as string | null, snapshot as string | null].map(f => f && rm(f, {force: true})));

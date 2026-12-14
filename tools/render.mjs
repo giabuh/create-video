@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {existsSync, readdirSync, readFileSync, renameSync, rmSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {checkExport, recordExport} from '../app/server/workflow.ts';
+import {acceptUsed, checkExport, recordExport} from '../app/server/workflow.ts';
 import {limiterArgs} from '../app/server/limiter.ts';
 import {background, exportChunks, splitExport, tabsPerChunk} from '../app/server/resources.ts';
 
@@ -30,6 +30,8 @@ try {
   renameSync(tmp, path.join(dir, `${name}.mp4`));
   await recordExport(dir, name, revision);
   console.log(`-> ${path.join(arg, name)}.mp4`);
+  const accepted = await acceptUsed(dir);
+  if (accepted) console.log(accepted);
 } catch (e) {
   rmSync(tmp, {force: true}); rmSync(lim, {force: true});
   console.error('Render lỗi:', e.message);
