@@ -180,12 +180,13 @@ def _check_beats(s: dict, pb: dict, confirmed: list[str], research: str, est: di
     # source is a warning. Claim text never counts as a confirmed fact: it comes from outside material.
     research = "\n".join(x for x in (research, research_text(s)) if x)
     knowledge = s.get("kind") == "knowledge"
-    sources = confirmed + research.splitlines() if knowledge else confirmed
+    # same split as the audit: research and claims may state a percentage or date, never a phone, price or URL
+    sourced = research.splitlines() if knowledge else []
     for b in beats:
         texts = [(b["text"], b["id"], 0.0)]
         if isinstance(b.get("onScreen"), str):
             texts.append((b["onScreen"], b["id"], 0.0))
-        for f in fact_findings(texts, sources, research):
+        for f in fact_findings(texts, confirmed, research, sourced):
             if f["rule"] == "unconfirmed_fact" and not knowledge:
                 errors.append(_f("unconfirmed_fact", f'"{f["text"]}" chưa có trong facts.md đã xác nhận.', b["id"]))
             else:

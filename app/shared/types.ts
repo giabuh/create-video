@@ -192,7 +192,8 @@ export type ScriptFile = {
 export type ScriptClaim = {id: string; source: string; quote: string; text: string; where?: string | null; beats: string[]};
 export type ScriptSourcing = {sources?: string[]; claims?: ScriptClaim[]; labels?: Record<string, 'advice' | 'bridge'>};
 /** One entry of library/sources-index.json as the script view shows it. */
-export type SourceInfo = {title: string; url: string | null; publisher: string | null; kind: 'web' | 'pdf' | 'image' | 'text'; retrieved: string};
+/** Missing title, publisher or retrieved date arrive as ""; url is null for a file source. */
+export type SourceInfo = {title: string; url: string | null; publisher: string; kind: 'web' | 'pdf' | 'image' | 'text'; retrieved: string};
 export type ScriptFinding = {rule: string; beat: string | null; message: string};
 export type ScriptCheck = {errors: ScriptFinding[]; warnings: ScriptFinding[]; estimate: {beats: Record<string, number>; total: number}; hash: string; approved: boolean};
 /** GET /api/projects/:slug/script. script null + broken null = the project has no script.json. */

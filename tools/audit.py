@@ -185,6 +185,8 @@ def _audit(args, work: Path | None) -> int:
         script = {}  # a broken script.json is the script gate's finding, not the audit's
     claims_text = research_text(script) if isinstance(script, dict) else ""
     research = "\n".join(x for x in (research, claims_text) if x)
+    # a knowledge video may state a percentage or date its claims cite; ads and intros keep them strict
+    sourced = claims_text.splitlines() if isinstance(script, dict) and script.get("kind") == "knowledge" else []
 
     idx_path = root / "library" / "media-index.json"
     media_index = load_json(idx_path) if idx_path.is_file() else {}
@@ -206,7 +208,7 @@ def _audit(args, work: Path | None) -> int:
 
     uses = media_uses(storyboard)
     l_findings, decorative = layout_findings(measure, props["safe"], props)
-    f_findings = fact_findings(texts, confirmed, research)
+    f_findings = fact_findings(texts, confirmed, research, sourced)
     m_findings = media_findings(uses, media_index, measure, confirmed)
 
     kept, waived = apply_waivers(l_findings + f_findings + m_findings, allow)

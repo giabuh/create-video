@@ -17,7 +17,8 @@ Save sources and record claims before drafting the script. A **source** is one s
   not on this machine; such a claim shows `quote_unchecked` until a human compares the quote.
 - Tie to the script once beats exist: `python3 tools/sources.py link projects/<slug> <claim> <beat>...`, and
   `python3 tools/sources.py label projects/<slug> <beat> advice|bridge|none` for the writer's own advice and for
-  connecting lines. `python3 tools/sources.py claims projects/<slug>` lists the claims (JSON).
+  connecting lines. `unlink projects/<slug> <claim> <beat>...` and `label ... none` clear a stale link or label after a
+  rewrite, also for a beat that no longer exists. `python3 tools/sources.py claims projects/<slug>` lists the claims (JSON).
 
 Rules (checked by `python3 tools/script.py check projects/<slug>`):
 - Every beat except `cta` has a claim or a label, otherwise `no_source` (warning).

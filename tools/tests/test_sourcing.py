@@ -400,3 +400,81 @@ def test_audit_number_rule_reads_claims(tmp_path):
     assert warned()  # a broken script.json changes nothing for the audit
     write_json(proj / "script.json", {**knowledge(), "sourcing": {"claims": [claim(text="Trung tâm có 13 cơ sở.")]}})
     assert not warned()
+
+
+# --- fix round 1 ---------------------------------------------------------------------------------------------------
+
+def _audit_facts(tmp_path, text, script):
+    measure = {"fps": 30, "width": 1080, "height": 1920, "step": 6, "frames": [
+        {"frame": 0, "media": [], "blocks": [{"text": text, "x": 200, "y": 800, "w": 400, "h": 60,
+                                              "fontSize": 48, "opacity": 1.0, "clipped": False}]}]}
+    proj = _setup_project(tmp_path, props=_base_props(), measure=measure, media_index={})
+    if script is not None:
+        write_json(proj / "script.json", script)
+    _run(proj, tmp_path)
+    report = json.loads((proj / "audit.json").read_text(encoding="utf-8"))
+    return [f["rule"] for f in report["errors"] + report["warnings"] if f["rule"] in ("unconfirmed_fact", "unsourced_number")]
+
+
+PCT_CLAIM = {"claims": [claim(beats=(), quote="About 70% of buyers watch a product video first", text="70% người mua xem video trước.")]}
+PHONE_CLAIM = {"claims": [claim(beats=(), quote="Call the hotline 0900 111 222 for the report", text="Gọi 0900 111 222.")]}
+
+
+@pytest.mark.parametrize("text,script,expected", [
+    ("70% người mua", {**knowledge(), "sourcing": PCT_CLAIM}, []),
+    ("70% người mua", knowledge(), ["unconfirmed_fact"]),
+    ("70% người mua", None, ["unconfirmed_fact"]),
+    ("70% người mua", {**base(), "sourcing": PCT_CLAIM}, ["unconfirmed_fact"]),
+    ("Gọi 0900 111 222", {**knowledge(), "sourcing": PHONE_CLAIM}, ["unconfirmed_fact"]),
+])
+def test_audit_knowledge_percent_cited_by_a_claim_is_not_unconfirmed(tmp_path, text, script, expected):
+    assert _audit_facts(tmp_path, text, script) == expected
+
+
+def test_script_check_treats_strict_tokens_like_the_audit():
+    s = knowledge()
+    s["beats"][2]["text"] = "Có 70% người mua xem video trước."
+    s["sourcing"] = {"labels": labelled_all(s), **PCT_CLAIM}
+    found = {SRC: PCT_CLAIM["claims"][0]["quote"] + " " + PHONE_CLAIM["claims"][0]["quote"]}
+    assert run(s, texts=found)["errors"] == [] and run(s, texts=found)["warnings"] == []
+    s["beats"][2]["text"] = "Gọi 0900 111 222 để nhận báo cáo."
+    s["sourcing"] = {"labels": labelled_all(s), **PHONE_CLAIM}
+    assert rules(run(s, texts=found)["warnings"]) == ["unsourced_number"]  # a phone is never confirmed by a claim
+    a = base()
+    a["beats"][4]["text"] = "Có 70% học viên đi làm ngay."
+    a["sourcing"] = PCT_CLAIM
+    assert rules(run(a, texts={SRC: PCT_CLAIM["claims"][0]["quote"]})["errors"]) == ["unconfirmed_fact"]
+
+
+def test_unlink_and_label_none_clear_beats_that_no_longer_exist():
+    s = knowledge()
+    s["sourcing"] = {"claims": [claim(beats=("reason", "gone"))], "labels": {"old": "advice", "hook": "bridge"}}
+    SG.unlink(s, "c1", ["gone"])
+    SG.label(s, "old", "none")
+    assert s["sourcing"]["claims"][0]["beats"] == ["reason"] and s["sourcing"]["labels"] == {"hook": "bridge"}
+    for call, needle in ((lambda: SG.unlink(s, "c9", ["reason"]), "c9"), (lambda: SG.unlink(s, "c1", ["proof"]), "proof")):
+        with pytest.raises(SourceError, match=needle):
+            call()
+    bare = knowledge()
+    SG.label(bare, "old", "none")  # nothing to remove: no error
+    assert bare["sourcing"] == {}
+
+
+def test_cli_unlink_and_stale_label(root, monkeypatch, capsys):
+    cli = sources_cli(monkeypatch, root)
+    s = knowledge()
+    s["sourcing"] = {"claims": [claim(beats=("reason", "gone"))], "labels": {"old": "advice"}}
+    put_script(root, s)
+    proj = str(root / "projects" / "p1")
+    assert cli.main(["unlink", proj, "c1", "gone"]) == 0
+    assert cli.main(["label", proj, "old", "none"]) == 0
+    assert cli.main(["unlink", proj, "c1", "gone"]) == 1 and "gone" in capsys.readouterr().err
+    assert script_of(root)["sourcing"] == {"claims": [claim(beats=("reason",))], "labels": {}}
+
+
+def test_script_show_sources_fill_missing_strings(root, capsys):
+    write_json(root / INDEX, {"thin-33333333": {"id": "thin-33333333", "kind": "pdf"}})
+    put_script(root, {**knowledge(), "sourcing": {"sources": ["thin-33333333"]}})
+    assert script_cli.main(["script.py", "show", str(root / "projects" / "p1"), "--json"]) == 0
+    out = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert out["sources"] == {"thin-33333333": {"title": "", "publisher": "", "retrieved": "", "url": None, "kind": "pdf"}}

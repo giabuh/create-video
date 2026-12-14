@@ -10,6 +10,7 @@ Usage: python3 tools/sources.py <command> ...
                                                                     record a claim whose quote is in the saved text
   claims projects/<slug>                                            the project's claims (JSON)
   link projects/<slug> <claim> <beat>...                            attach a claim to beats
+  unlink projects/<slug> <claim> <beat>...                          detach beats from a claim (also beats since removed)
   label projects/<slug> <beat> advice|bridge|none                   mark a beat as advice or bridge (none removes)
 Errors: one line on stderr, exit 1.
 """
@@ -102,6 +103,10 @@ def main(argv=None) -> int:
     lk.add_argument("project")
     lk.add_argument("claim")
     lk.add_argument("beats", nargs="+")
+    ul = sub.add_parser("unlink")
+    ul.add_argument("project")
+    ul.add_argument("claim")
+    ul.add_argument("beats", nargs="+")
     lb = sub.add_parser("label")
     lb.add_argument("project")
     lb.add_argument("beat")
@@ -123,10 +128,12 @@ def main(argv=None) -> int:
         elif args.cmd == "claims":
             _, script = _script(_project(args.project))
             print(json.dumps(sourcing.claims(script), ensure_ascii=False, indent=2))
-        elif args.cmd in ("link", "label"):
+        elif args.cmd in ("link", "unlink", "label"):
             path, script = _script(_project(args.project))
             if args.cmd == "link":
                 sourcing.link(script, args.claim, args.beats)
+            elif args.cmd == "unlink":
+                sourcing.unlink(script, args.claim, args.beats)
             else:
                 sourcing.label(script, args.beat, args.value)
             write_json(path, script)

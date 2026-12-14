@@ -37,8 +37,11 @@ def _sources(s: dict | None, index: dict | None) -> dict:
     """Title, url, publisher, kind and retrieved date of every known source the script names."""
     if not s or not index:
         return {}
-    return {i: {k: index[i].get(k) for k in ("title", "url", "publisher", "kind", "retrieved")}
-            for i in cited(s) if isinstance(index.get(i), dict)}
+    def info(e: dict) -> dict:
+        text = {k: e[k] if isinstance(e.get(k), str) else "" for k in ("title", "publisher", "retrieved")}
+        return {**text, "url": e["url"] if isinstance(e.get("url"), str) else None, "kind": e.get("kind")}
+
+    return {i: info(index[i]) for i in cited(s) if isinstance(index.get(i), dict)}
 
 
 def _payload(proj: Path, s: dict | None, broken: str | None = None) -> dict:

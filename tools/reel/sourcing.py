@@ -207,14 +207,27 @@ def link(script: dict, claim_id: str, beats: list[str]) -> None:
     claim["beats"] = list(dict.fromkeys(current + beats))
 
 
+def unlink(script: dict, claim_id: str, beats: list[str]) -> None:
+    """Detaches beats from a claim; a beat that no longer exists in the script can still be detached."""
+    sourcing = _sourcing_for_write(script)
+    claim = next((c for c in sourcing.get("claims") or [] if isinstance(c, dict) and c.get("id") == claim_id), None)
+    if claim is None:
+        raise SourceError(f"Không có nhận định {claim_id}.")
+    current = claim["beats"] if isinstance(claim.get("beats"), list) else []
+    missing = [b for b in beats if b not in current]
+    if missing:
+        raise SourceError(f"Nhận định {claim_id} không gắn với câu {', '.join(missing)}.")
+    claim["beats"] = [b for b in current if b not in beats]
+
+
 def label(script: dict, beat: str, value: str) -> None:
-    """Marks a beat as advice or bridge; "none" removes the label."""
+    """Marks a beat as advice or bridge; "none" removes the label, also for a beat that no longer exists."""
     if value not in (*LABELS, "none"):
         raise SourceError('Nhãn chỉ nhận "advice", "bridge" hoặc "none".')
     sourcing = _sourcing_for_write(script)
-    _need_beats(script, [beat])
-    labels = sourcing.setdefault("labels", {})
     if value == "none":
-        labels.pop(beat, None)
-    else:
-        labels[beat] = value
+        if isinstance(sourcing.get("labels"), dict):
+            sourcing["labels"].pop(beat, None)
+        return
+    _need_beats(script, [beat])
+    sourcing.setdefault("labels", {})[beat] = value

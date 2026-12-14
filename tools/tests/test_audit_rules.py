@@ -135,6 +135,14 @@ def test_fact_findings_strict_and_loose():
     assert not any(f["rule"] == "unsourced_number" and f["text"] == "45" for f in findings)
 
 
+def test_fact_findings_sourced_lines_confirm_only_percent_and_date():
+    sourced = ["Khảo sát: 70% người mua xem video, công bố ngày 12/3/2024, hotline 0911 222 333."]
+    texts = [("70% người mua, ngày 12/3/2024", "s1", 1.0), ("Gọi 0911 222 333", "s2", 2.0)]
+    found = [(f["rule"], f["text"]) for f in fact_findings(texts, [], "", sourced)]
+    assert [r for r, _ in found] == ["unconfirmed_fact"] and "0911222333" in found[0][1]
+    assert sum(f["rule"] == "unconfirmed_fact" for f in fact_findings(texts, [], "")) == 3
+
+
 def test_media_findings_rules():
     confirmed = ["- Hotline: 0900 111 222 — `status: đã xác nhận`"]
     index = {

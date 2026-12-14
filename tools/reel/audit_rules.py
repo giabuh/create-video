@@ -194,14 +194,23 @@ def _number_in_sources(num: str, sources: list[str]) -> bool:
     return any(pat.search(s) for s in sources)
 
 
-def fact_findings(texts: list[tuple[str, str | None, float]], confirmed: list[str], research: str) -> list[dict]:
-    """Check strict facts against confirmed lines and loose numbers against confirmed + research."""
+SOURCED_KINDS = ("percent", "date")  # strict tokens a cited source may state in a knowledge video
+
+
+def fact_findings(texts: list[tuple[str, str | None, float]], confirmed: list[str], research: str,
+                  sourced: list[str] = ()) -> list[dict]:
+    """Check strict facts against confirmed lines and loose numbers against confirmed + research.
+
+    `sourced` holds cited lines (a knowledge video's claims): a percentage or date found there is not an unconfirmed
+    fact. Phones, prices and URLs stay strict."""
     raw: list[dict] = []
     sources = list(confirmed) + ([research] if research else [])
     for text, scene, t in texts:
         if not text:
             continue
         for kind, norm in strict_tokens(text):
+            if kind in SOURCED_KINDS and is_confirmed((kind, norm), list(sourced)):
+                continue
             if not is_confirmed((kind, norm), confirmed):
                 raw.append(_finding("unconfirmed_fact", "error", scene, t, norm, f"unconfirmed {kind} in: {text[:80]}"))
         for num in loose_numbers(text):
