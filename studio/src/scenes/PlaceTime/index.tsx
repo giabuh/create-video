@@ -1,5 +1,5 @@
 // Where and when, with footage. pin: a round marker drops onto the top of the frame for the time and for the place, and a light plate
-// swings open from behind each marker like a door on an upright hinge (rows stacked in both formats). sweep: a paper page; a long hand turns
+// is printed in halftone beside it: its dots grow and merge into the plate (rows stacked in both formats). sweep: a paper page; a long hand turns
 // round each marker like a clock's and uncovers the row as it passes; the rows stack in both formats; the footage fills the frame below.
 import React from 'react';
 import {AbsoluteFill} from 'remotion';
@@ -79,17 +79,18 @@ const Pin: React.FC<P> = (props) => {
           {rows.map((row, i) => {
             const land = pop(at(i));
             const ring = enterAt(t, at(i) + 0.2, K, 0.55);
-            // the plate swings open from behind the marker (with the style's spring) and shuts again first on the way out
-            const swing = pop(at(i) + 0.24) * clamp((out - 0.4) / 0.6);
+            // the plate is printed in halftone: a grid of dots grows until they merge; on the way out the dots shrink first
+            const ink = enterAt(t, at(i) + 0.24, K, K.enter * 1.4) * clamp((out - 0.4) / 0.6);
+            const cell = size * 0.2, dot = ink * cell * 0.75; // dot radius reaches past half the cell's diagonal, so the dots merge
+            const halftone = ink < 1 ? `radial-gradient(circle, black ${dot}px, transparent ${dot + 1}px)` : undefined;
             const disc: React.CSSProperties = {position: 'absolute', left: `${IN}em`, top: '50%', width: `${BADGE}em`, height: `${BADGE}em`, marginTop: `${-BADGE / 2}em`, borderRadius: '50%'};
             return (
               <div key={row.kind} style={{position: 'relative', maxWidth: colW}}>
                 <div {...auditRole('decorative')} style={{...disc, boxSizing: 'border-box', border: `${s.shape.stroke * 0.6}px solid ${s.color.accentOnMedia}`,
                   transform: `scale(${1 + 1.6 * ring})`, opacity: ring > 0 ? 1 - ring : 0}} />
-                {/* the plate is hinged on an upright axis through the marker's centre, so the marker hides the hinge */}
                 <div style={{padding: `0.2em ${END}em 0.2em ${IN + BADGE + GAP}em`, borderRadius: s.shape.radius * 0.5, background: s.color.surface, color: s.color.ink,
-                  whiteSpace: oneRow ? 'nowrap' : undefined, visibility: swing > 0.02 ? 'visible' : 'hidden', backfaceVisibility: 'hidden',
-                  transformOrigin: `${(IN + BADGE / 2) * size}px 50%`, transform: `perspective(${short * 1.6}px) rotateY(${(swing - 1) * 90}deg)`}}>
+                  whiteSpace: oneRow ? 'nowrap' : undefined, visibility: ink > 0 ? 'visible' : 'hidden',
+                  WebkitMaskImage: halftone, maskImage: halftone, WebkitMaskSize: `${cell}px ${cell}px`, maskSize: `${cell}px ${cell}px`}}>
                   <Marked text={shown[i]} mark={i === marked ? mark : undefined} drawn={enterAt(t, at(i) + 0.24 + K.enter, K, K.enter * 1.2)} />
                 </div>
                 <div style={{...disc, display: 'flex', alignItems: 'center', justifyContent: 'center', background: s.color.accent, color: s.color.accentInk,

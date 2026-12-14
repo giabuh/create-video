@@ -40,7 +40,7 @@ A test lints every `.tsx` under this folder for this. If a look needs a value th
    numeral filling like a gauge. SideBySide: a second picture sliding in and pushing the first along, tabs opening out of the seam; pictures rolling down like
    blinds with texts assembled from slats. SourceQuote: a card inflating out of its quote disc, wide then tall; words inked one by one.
    ConceptNote: a tag swung down on a hinge, brackets parting to open a panel; a pen loop drawn round a term, bars wiping across lines.
-   PlaceTime: markers dropped from above, plates swinging open from them like doors; a clock hand sweeping round a marker to uncover its
+   PlaceTime: markers dropped from above, plates printed beside them in halftone dots that grow and merge; a clock hand sweeping round a marker to uncover its
    row. OfferLine: a tag lowered on a string, swinging like a pendulum; a spinning seal that lines burst out of.
 7. One emphasised phrase per scene at most (`mark`), shown in the style's emphasis face.
 8. Both formats (1080x1920 and 1920x1080) unless `formats` says otherwise; branch on `area.width > area.height`.

@@ -27,12 +27,13 @@ const lightTint = (c: string): string => {
 };
 
 export const sang: StyleDef = ({colors}) => {
-  const accent = isLight(colors.accent) ? colors.accent : lightTint(colors.accent);
+  const light = isLight(colors.accent);
+  const accent = light ? colors.accent : lightTint(colors.accent);
   return {
     id: 'sang',
     color: {
       ground: PAPER, surface: SHEET, ink: INK, inkOnMedia: WHITE, muted: 'rgba(21, 23, 28, 0.62)',
-      accent, accentInk: INK, accentOnMedia: accent,
+      accent, accentInk: INK, accentOnMedia: light ? colors.accent : WHITE,
       scrim: 'rgba(9, 11, 16, 0.66)',
     },
     font: {

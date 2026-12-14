@@ -101,6 +101,7 @@ const Seam: React.FC<P> = ({before, after, mark, itemTimes, layerSeconds, area, 
 };
 
 const SLATS = 4; // paper: horizontal slices a text is assembled from
+const SLAT_GAP = 0.02, SLAT_FOR = 0.18; // seconds, the same in every style: the text is read while it is said, so it must line up within about 0.2 s
 
 const Paper: React.FC<P> = ({before, after, mark, itemTimes, layerSeconds, area, src, src2, from, from2, focusX, focusY, focus2X, focus2Y}) => {
   const s = useStyle();
@@ -120,7 +121,7 @@ const Paper: React.FC<P> = ({before, after, mark, itemTimes, layerSeconds, area,
   const textH = (oneRow ? 1 : 2) * size * LH;
   const struck = enterAt(t, times[1] - 0.1, K, K.enter * 1.1);
   const text = (i: number) => {
-    const settled = times[i] + (SLATS - 1) * K.stagger * 0.4 + K.enter * 0.5;
+    const settled = times[i] + (SLATS - 1) * SLAT_GAP + SLAT_FOR;
     const body = <Marked text={shown[i]} mark={i === marked ? mark : undefined} drawn={enterAt(t, settled, K, K.enter * 1.2)} />;
     // the first side is struck through when the second is said: the stroke is a background, so it follows a wrapped text
     const line = i === 0 ? <span style={{backgroundImage: 'linear-gradient(' + s.color.accent + ', ' + s.color.accent + ')', backgroundRepeat: 'no-repeat', backgroundPosition: '0 56%',
@@ -131,8 +132,7 @@ const Paper: React.FC<P> = ({before, after, mark, itemTimes, layerSeconds, area,
         <div style={{opacity: t >= settled ? 1 : 0}}>{line}</div>
         {/* until it has settled the text is shown as slats that slide in from alternate sides and line up; the end slats keep room for diacritics */}
         {moving ? Array.from({length: SLATS}, (_, n) => {
-          // quick and close: the text reads within about 0.2 s, while it is said
-          const q = enterAt(t, times[i] + n * K.stagger * 0.4, K, K.enter * 0.5);
+          const q = enterAt(t, times[i] + n * SLAT_GAP, K, SLAT_FOR);
           return (
             <div key={n} {...auditRole('decorative')} aria-hidden style={{position: 'absolute', left: 0, top: 0, width: '100%', opacity: Math.min(1, q * 2.5),
               clipPath: 'inset(' + (n ? (n / SLATS) * 100 + '%' : '-0.4em') + ' -0.4em ' + (n < SLATS - 1 ? (1 - (n + 1) / SLATS) * 100 + '%' : '-0.4em') + ' -0.4em)',
