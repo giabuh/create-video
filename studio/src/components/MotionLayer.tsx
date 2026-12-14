@@ -4,6 +4,8 @@ import React, {useMemo} from 'react';
 import {AbsoluteFill, Easing, interpolate, useCurrentFrame, useVideoConfig} from 'remotion';
 import {MOTION} from '../motion/registry';
 import {VIDEO_MOTION} from '../videos';
+import {SCENES} from '../scenes';
+import {StyleProvider} from '../styles';
 import {BANDS} from './bands';
 import {parseMotionProps} from '../motion/schema';
 import {BRAND_COLOR_DEFAULTS, type Anim, type Brand, type FullBrand, type Keyframe, type MotionItem} from '../types';
@@ -12,6 +14,7 @@ export {BANDS} from './bands';
 const SCRIM = 'rgba(0,0,0,0.62)';
 const SCRIM_IN = 0.4; // seconds
 const NONE: Anim = {type: 'none', duration: 0};
+const lookup = (component: string) => MOTION[component] ?? VIDEO_MOTION[component] ?? SCENES[component];
 const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
 
 /** Style for an enter/exit animation at visibility p (0 = hidden, 1 = fully shown). */
@@ -85,7 +88,7 @@ export const withDefaults = (item: MotionItem): MotionItem => {
   return {
     ...item, position, box: item.box ?? null, backdrop: item.backdrop ?? 'none', scale: item.scale ?? 1, rotate: item.rotate ?? 0,
     opacity: item.opacity ?? 1, enter: item.enter ?? NONE,
-    exit: item.exit ?? (position === 'full' || (MOTION[item.component] ?? VIDEO_MOTION[item.component])?.ownsExit ? NONE : {type: 'fade', duration: 0.25}), keyframes: item.keyframes ?? [], colors: item.colors ?? null,
+    exit: item.exit ?? (position === 'full' || lookup(item.component)?.ownsExit ? NONE : {type: 'fade', duration: 0.25}), keyframes: item.keyframes ?? [], colors: item.colors ?? null,
   };
 };
 
@@ -93,10 +96,10 @@ export const MotionLayer: React.FC<{item: MotionItem; brand: Brand}> = ({item: r
   const frame = useCurrentFrame();
   const {fps, width, height} = useVideoConfig();
   const it = useMemo(() => withDefaults(raw), [raw]);
-  const def = MOTION[it.component] ?? VIDEO_MOTION[it.component];
+  const def = lookup(it.component);
   // parsed once per props, not per frame; sorted keyframes: filter+stable sort in keyframeAt then keeps the order, same result
   const props = useMemo(() => {
-    if (!def) throw new Error(`Unknown motion component "${it.component}" — add it to studio/src/motion/registry.ts or studio/src/videos/<slug>/index.ts`);
+    if (!def) throw new Error(`Unknown motion component "${it.component}" — add it to studio/src/motion/registry.ts, studio/src/videos/<slug>/index.ts or studio/src/scenes/<Id>/`);
     return parseMotionProps(it.component, def.schema, it.props);
   }, [def, it.component, it.props]);
   const keys = useMemo(() => [...it.keyframes].sort((x, y) => x.t - y.t), [it.keyframes]);
@@ -124,11 +127,13 @@ export const MotionLayer: React.FC<{item: MotionItem; brand: Brand}> = ({item: r
     filter: [a.filter, b.filter].filter(Boolean).join(' ') || undefined,
     clipPath: b.clipPath && b.clipPath !== 'inset(0 0% 0 0)' ? b.clipPath : a.clipPath,
   };
+  const card = <C {...props} brand={layerBrand} layerSeconds={it.duration} area={areaOf(it, width, height)} />;
   return (
     <AbsoluteFill>
       {it.backdrop === 'scrim' && <Scrim it={it} opacity={Math.min(scrimIn, outP)} />}
       <div style={style}>
-        <C {...props} brand={layerBrand} layerSeconds={it.duration} area={areaOf(it, width, height)} />
+        {/* a scene template reads colours from the video style: per-layer colours rebuild that style for this layer */}
+        {it.colors && SCENES[it.component] ? <StyleProvider brand={layerBrand}>{card}</StyleProvider> : card}
       </div>
     </AbsoluteFill>
   );

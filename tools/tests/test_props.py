@@ -362,3 +362,8 @@ def test_page_logo_is_selected_for_one_variant_without_changing_the_brand():
     assert build_render_props(SB, SETTINGS, page_brand, AUDIO)["brand"]["logo"] == "brands/demo/logo.png"
     invalid = build_render_props({**SB, "pageLogo": "../bad.png"}, SETTINGS, page_brand, AUDIO)
     assert invalid["brand"]["logo"] == "brands/demo/logo.png"
+
+
+def test_video_style_passes_through():
+    assert "videoStyle" not in build_render_props(SB, SETTINGS, BRAND, AUDIO)
+    assert build_render_props({**SB, "videoStyle": "base"}, SETTINGS, BRAND, AUDIO)["videoStyle"] == "base"

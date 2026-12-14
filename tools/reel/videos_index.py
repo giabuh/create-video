@@ -31,6 +31,9 @@ def motion_meta(root: Path) -> list[dict]:
     out = [{"name": n, "ownsExit": o, "slug": None} for n, o in (_entries(reg) if reg.is_file() else [])]
     for idx in sorted((root / "studio/src/videos").glob("*/index.ts")):
         out += [{"name": n, "ownsExit": o, "slug": idx.parent.name} for n, o in _entries(idx)]
+    # scene templates (studio/src/scenes/<Id>/index.tsx) are addressed as scene/<Id>
+    out += [{"name": idx.parent.name, "ownsExit": bool(OWNS.search(idx.read_text())), "slug": "scene"}
+            for idx in sorted((root / "studio/src/scenes").glob("*/index.tsx"))]
     return out
 
 
@@ -55,17 +58,23 @@ def motion_key(e: dict) -> str:
     return f"{e['slug']}/{e['name']}" if e["slug"] else e["name"]
 
 
+def write_motion_meta(root: Path) -> bool:
+    """Refresh studio/src/motion-meta.json from the sources; True if it changed."""
+    meta = json.dumps(motion_meta(root), ensure_ascii=False, indent=1) + "\n"
+    mf = Path(root) / "studio/src/motion-meta.json"
+    if mf.exists() and mf.read_text() == meta:
+        return False
+    tmp = mf.with_name(mf.name + ".tmp")
+    tmp.write_text(meta)
+    tmp.replace(mf)  # atomic: a concurrent reader never sees a partial file
+    return True
+
+
 def write_videos_index(root: Path) -> bool:
     """Regenerate studio/src/videos/index.ts, its per-slug copies in videos/.by-slug/ and studio/src/motion-meta.json; True if any changed."""
     vids = Path(root) / "studio/src/videos"
     vids.mkdir(parents=True, exist_ok=True)
-    meta = json.dumps(motion_meta(root), ensure_ascii=False, indent=1) + "\n"
-    mf = Path(root) / "studio/src/motion-meta.json"
-    meta_changed = not mf.exists() or mf.read_text() != meta
-    if meta_changed:
-        tmp = mf.with_name(mf.name + ".tmp")
-        tmp.write_text(meta)
-        tmp.replace(mf)  # atomic: a concurrent reader never sees a partial file
+    meta_changed = write_motion_meta(root)
     keys = video_motion_keys(root)
     changed = _write_if_changed(vids / "index.ts", _index_text(keys, ".", ".."))
     # per-slug indexes (render bundle aliases videos/index to one of them): only that video's MOTION; .none.ts for

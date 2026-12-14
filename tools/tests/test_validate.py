@@ -253,3 +253,55 @@ def test_lint_exempts_brand_pronounce_table(root, cfg):
 def test_lint_say_nfc_normalizes():
     import unicodedata
     assert lint_say({"scenes": [{"id": "a", "say": unicodedata.normalize("NFD", "Xin chào các bạn")}]}) == []
+
+
+def _scene_root(root, state=None):
+    import shutil
+    from pathlib import Path
+    d = root / "studio/src/scenes/Alpha"
+    d.mkdir(parents=True)
+    shutil.copy(Path(__file__).resolve().parents[2] / "studio/src/scenes/idea-types.json", root / "studio/src/scenes/idea-types.json")
+    (d / "meta.json").write_text(json.dumps({
+        "id": "Alpha", "title": "T", "ideaTypes": ["opening"], "useWhen": "x", "avoidWhen": "y", "needs": ["none"],
+        "formats": ["doc"], "seconds": [3, 7], "layouts": [{"id": "low", "title": "L"}], "example": {"layout": "low"}}))
+    (d / "index.tsx").write_text("export default defineScene({});\n")
+    (root / "studio/src/motion-meta.json").write_text(json.dumps([{"name": "Alpha", "ownsExit": False, "slug": "scene"}]))
+    if state is not None:
+        (root / "scene-library.json").write_text(json.dumps({"templates": {"Alpha": state}, "likedRecipes": []}))
+    (root / "projects/p1").mkdir(parents=True)
+    (root / "projects/p1-b").mkdir(parents=True)
+    (root / "projects/p1-b/variant.json").write_text(json.dumps({"root": "p1"}))
+    return {"scenes": [{"id": "s1", "duration": 2, "motion": [{"component": "scene/Alpha", "props": {"layout": "low"}}]}]}
+
+
+def test_scene_template_pending_foreign_is_error(root, cfg):
+    sb = _scene_root(root, {"status": "pending", "origin": "other"})
+    errs = validate(sb, cfg, root, project=root / "projects/p1")
+    assert any("scene/Alpha" in e and "other" in e for e in errs)
+    assert not any("scene/Alpha" in e for e in validate(sb, cfg, root, project=root / "projects/other"))
+
+
+@pytest.mark.parametrize("state", [None, {"status": "accepted", "origin": "other"}, {"status": "pending", "origin": "seed"},
+                                    {"status": "pending", "origin": "p1"}])
+def test_scene_template_usable_is_ok(root, cfg, state):
+    sb = _scene_root(root, state)
+    assert validate(sb, cfg, root, project=root / "projects/p1") == []
+    assert validate(sb, cfg, root, project=root / "projects/p1-b") == []  # a variant resolves to its root
+
+
+def test_scene_template_rejected_is_warning(root, cfg):
+    sb = _scene_root(root, {"status": "rejected", "origin": "seed"})
+    assert validate(sb, cfg, root, project=root / "projects/p1") == []
+    r = check(sb, cfg, root, project=root / "projects/p1")
+    assert r["errors"] == [] and any("scene/Alpha" in w for w in r["warnings"])
+
+
+def test_video_style_unknown_is_error(root, cfg):
+    (root / "studio/src/styles").mkdir(parents=True)
+    (root / "studio/src/styles/styles.json").write_text(json.dumps([{"id": "base", "title": "Base", "description": "d", "defaultFor": []}]))
+    ok = {"scenes": GOOD, "videoStyle": "base"}
+    assert validate(ok, cfg, root) == []
+    errs = validate({**ok, "videoStyle": "ghost"}, cfg, root)
+    assert len(errs) == 1 and "videoStyle" in errs[0] and "ghost" in errs[0]
+    assert any("videoStyle" in e for e in validate({**ok, "videoStyle": 3}, cfg, root))
+    assert validate({"scenes": GOOD}, cfg, root) == []

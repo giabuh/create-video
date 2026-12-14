@@ -1,0 +1,11 @@
+[
+  {
+    "id": "base",
+    "title": "Cơ bản",
+    "description": "Kiểu trung tính: màu thương hiệu, chữ mặc định.",
+    "defaultFor": [
+      "ad",
+      "knowledge"
+    ]
+  }
+]

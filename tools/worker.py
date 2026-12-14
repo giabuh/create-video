@@ -73,7 +73,7 @@ class Worker:
                 sb = load_json(pipeline.ROOT / "projects" / slug / "storyboard.json")
             write_videos_index(pipeline.ROOT)  # new per-video components must be known
             cfg = apply_template(load_json(pipeline.ROOT / "config.json"), sb)
-            return {"id": rid, "ok": True, **check(sb, cfg, pipeline.ROOT)}
+            return {"id": rid, "ok": True, **check(sb, cfg, pipeline.ROOT, pipeline.ROOT / "projects" / slug)}
         if cmd == "try":
             for k in ("voice", "text"):
                 if k not in req:

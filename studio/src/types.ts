@@ -56,4 +56,5 @@ export type RenderProps = {
   captionBand?: number;
   mediaMeta?: Record<string, MediaMeta>;
   audit?: boolean;
+  videoStyle?: string; // id in studio/src/styles (storyboard.videoStyle); absent = DEFAULT_STYLE
 };

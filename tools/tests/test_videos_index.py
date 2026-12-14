@@ -69,3 +69,15 @@ def test_motion_meta_file(tmp_path):
     assert json.loads((tmp_path / "studio/src/motion-meta.json").read_text()) == [
         {"name": "A", "ownsExit": False, "slug": None}, {"name": "B", "ownsExit": True, "slug": None},
         {"name": "Map", "ownsExit": False, "slug": "x"}]
+
+
+def test_motion_meta_covers_scene_templates(tmp_path):
+    from reel.videos_index import load_motion_meta, motion_key
+    (tmp_path / "studio/src/scenes/Alpha").mkdir(parents=True)
+    (tmp_path / "studio/src/scenes/Alpha/index.tsx").write_text("export default defineScene({ownsExit: true});\n")
+    (tmp_path / "studio/src/scenes/Plain").mkdir()
+    (tmp_path / "studio/src/scenes/Plain/index.tsx").write_text("export default defineScene({});\n")
+    (tmp_path / "studio/src/scenes/NoIndex").mkdir()
+    write_videos_index(tmp_path)
+    meta = load_motion_meta(tmp_path)
+    assert {motion_key(e): e["ownsExit"] for e in meta} == {"scene/Alpha": True, "scene/Plain": False}

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// Effects gallery clips: node tools/samples.mjs [--force] [--only transition/cube]  (make samples)
+// Effects gallery clips: node tools/samples.mjs [--force] [--only transition/cube | --only scene/<Id>]  (make samples)
 // Renders studio composition "Sample" per item into samples/<group>/<name>.mp4 and writes samples/index.json.
+// Scene templates (studio/src/scenes/<Id>/meta.json): one clip per layout and video style, samples/scene/<Id>~<layout>~<style>.mp4.
 import {spawnSync} from 'node:child_process';
-import {existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -45,7 +46,21 @@ const motions = meta.map(({name}) => {
 
 const items = [['transition', transitions], ['anim', anims], ['motion', motions]]
   .flatMap(([group, list]) => list.map(([name, title, description]) => ({group, name, title, description, file: `${group}/${name}.mp4`})));
-const todo = items.filter(i => !only || only === `${i.group}/${i.name}`);
+// scene templates: every layout under every video style; the clip shows meta.example with that layout
+const readJson = (f) => JSON.parse(readFileSync(f, 'utf8'));
+const scenesDir = path.join(studio, 'src/scenes');
+const styles = readJson(path.join(studio, 'src/styles/styles.json')).map(s => s.id);
+for (const id of readdirSync(scenesDir).filter(d => existsSync(path.join(scenesDir, d, 'meta.json'))).sort()) {
+  const m = readJson(path.join(scenesDir, id, 'meta.json'));
+  const seconds = Math.min(8, Math.max(3, m.seconds[0] + 1));
+  const format = m.formats.includes('doc') ? 'doc' : 'ngang';
+  for (const layout of m.layouts) for (const style of styles) {
+    const name = `${id}~${layout.id}~${style}`;
+    items.push({group: 'scene', name, template: id, layout: layout.id, style, title: `${m.title} · ${layout.title}`, description: m.useWhen,
+      file: `scene/${name}.mp4`, props: {group: 'scene', name: id, style, seconds, format, props: {...m.example, layout: layout.id}}});
+  }
+}
+const todo = items.filter(i => !only || only === `${i.group}/${i.name}` || (i.group === 'scene' && only === `scene/${i.template}`));
 if (only && !todo.length) { console.error(`Không có mục ${only}`); process.exit(1); }
 
 const failed = [];
@@ -55,7 +70,7 @@ for (const it of todo) {
   mkdirSync(path.dirname(dest), {recursive: true});
   const tmp = dest.replace(/\.mp4$/, '.tmp.mp4');
   console.log(`render ${it.file}`);
-  const r = spawnSync('npx', ['remotion', 'render', 'Sample', tmp, `--props=${JSON.stringify({group: it.group, name: it.name})}`,
+  const r = spawnSync('npx', ['remotion', 'render', 'Sample', tmp, `--props=${JSON.stringify(it.props ?? {group: it.group, name: it.name})}`,
     '--scale=0.5', ...(existsSync('/dev/nvidiactl') ? ['--video-bitrate=1500K'] : ['--crf=28']), // studio/remotion.config.ts sets one or the other
     '--muted', '--concurrency=4', '--log=error'], {cwd: studio, stdio: 'inherit'});
   if (r.status === 0 && existsSync(tmp)) renameSync(tmp, dest);
@@ -63,5 +78,5 @@ for (const it of todo) {
 }
 
 mkdirSync(out, {recursive: true});
-writeFileSync(path.join(out, 'index.json'), JSON.stringify({generatedAt: new Date().toISOString(), items: items.filter(i => existsSync(path.join(out, i.file)))}, null, 2));
+writeFileSync(path.join(out, 'index.json'), JSON.stringify({generatedAt: new Date().toISOString(), items: items.filter(i => existsSync(path.join(out, i.file))).map(({props, ...i}) => i)}, null, 2));
 if (failed.length) { console.error(`Render lỗi: ${failed.join(', ')}`); process.exit(1); }

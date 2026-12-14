@@ -418,5 +418,10 @@
   "name": "Campaign",
   "ownsExit": true,
   "slug": "video-quang-cao-facebook"
+ },
+ {
+  "name": "Probe",
+  "ownsExit": false,
+  "slug": "scene"
  }
 ]

@@ -329,6 +329,7 @@ def build_render_props(storyboard: dict, settings: dict, brand: dict, audio: dic
         "captions": {**{k: cap[k] for k in ("font", "size", "color", "highlightColor")}, "box": bool(cap.get("box")),
                      **({"hide": True} if cap.get("hide") else {}), **({"safe": True} if cap.get("safe") else {})},
         "look": settings.get("look") or {"grain": 0, "scanlines": 0, "logo": False},
+        **({"videoStyle": storyboard["videoStyle"]} if storyboard.get("videoStyle") else {}),
         "music": None if music is None else {"src": f"music/{music['file']}", "volume": music["volume"],
                                              "duckTo": music["duckTo"], "fadeOut": music["fadeOut"], "drops": sorted(drops)},
         "scenes": scenes,

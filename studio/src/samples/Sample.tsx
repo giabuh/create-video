@@ -6,10 +6,25 @@ import type {Anim, MediaItem, MotionItem, RenderProps, Scene, Transition} from '
 import {EXAMPLES} from './examples';
 import '../fonts';
 
-export type SampleProps = {group: 'transition' | 'anim' | 'motion'; name: string};
+// group 'scene': name = scene template id, props = its meta.json example with the layout to show ("@A"/"@B" = the two sample files)
+export type SampleProps = {group: 'transition' | 'anim' | 'motion' | 'scene'; name: string;
+  style?: string; seconds?: number; format?: 'doc' | 'ngang'; props?: Record<string, unknown>};
 
 const FPS = 30, TOTAL = 2.5;
-const IMG_A = 'library/15-hoc-ve-autocad-tai-tphcm.jpg', IMG_B = 'library/18-hoc-cad-tai-tp-hcm.jpg';
+const FILE_A = '15-hoc-ve-autocad-tai-tphcm.jpg', FILE_B = '18-hoc-cad-tai-tp-hcm.jpg';
+const IMG_A = `library/${FILE_A}`, IMG_B = `library/${FILE_B}`;
+// safe zones as tools/reel/platform.py gives them for tiktok (vertical) and youtube (landscape): kit components need them
+const SAFE = {doc: {top: 0.1, bottom: 0.22, left: 0.05, right: 0.14}, ngang: {top: 0.05, bottom: 0.05, left: 0.05, right: 0.05}};
+const withFiles = (v: unknown): unknown =>
+  v === '@A' ? FILE_A : v === '@B' ? FILE_B : Array.isArray(v) ? v.map(withFiles)
+    : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, withFiles(x)])) : v;
+
+/** Composition size and length for a sample (Root.tsx calculateMetadata): old groups stay 1080x1920, 2.5 s. */
+export const sampleMeta = (p: SampleProps): {durationInFrames: number; width: number; height: number} => {
+  const scene = p.group === 'scene';
+  const wide = scene && p.format === 'ngang';
+  return {durationInFrames: Math.round((scene ? p.seconds ?? TOTAL : TOTAL) * FPS), width: wide ? 1920 : 1080, height: wide ? 1080 : 1920};
+};
 const media = (src: string, duration: number): MediaItem => ({src, type: 'image', from: 0, start: 0, duration, effect: 'none', aspect: 4 / 3, fit: 'cover'});
 const scene = (id: string, start: number, duration: number, src: string, over: Partial<Scene> = {}): Scene => ({
   id, start, duration, voice: null, captions: [], highlight: [], overlay: null, media: [media(src, duration)], motion: [], transition: 'cut', ...over,
@@ -19,9 +34,23 @@ const layer = (component: string, props: Record<string, unknown>, over: Partial<
   enter: {type: 'none', duration: 0}, exit: {type: 'none', duration: 0}, keyframes: [], colors: null, ...over,
 });
 
-const build = ({group, name}: SampleProps): RenderProps => {
+const BRAND: RenderProps['brand'] = {name: 'Demo Academy', logo: null, colors: {primary: '#1E3A8A', accent: '#FFD400', text: '#FFFFFF', background: '#0B1530'}};
+const CAPTIONS: RenderProps['captions'] = {font: 'Be Vietnam Pro', size: 64, color: '#FFFFFF', highlightColor: '#FFD400', hide: true};
+
+const build = (sample: SampleProps): RenderProps => {
+  const {group, name} = sample;
   let scenes: Scene[];
   let ts = 0.3;
+  if (group === 'scene') {
+    // the scene template alone on the stage, under the chosen video style
+    const {durationInFrames, width, height} = sampleMeta(sample);
+    const total = durationInFrames / FPS;
+    return {
+      template: 'free', fps: FPS, width, height, totalSeconds: total, cta: null, music: null, transitionSeconds: ts,
+      scenes: [scene('s1', 0, total, IMG_A, {media: [], motion: [layer(`scene/${name}`, withFiles(sample.props ?? {}) as Record<string, unknown>, {duration: total, backdrop: 'none'})]})],
+      brand: BRAND, captions: CAPTIONS, videoStyle: sample.style, safe: SAFE[sample.format ?? 'doc'],
+    };
+  }
   if (group === 'transition') {
     // the change lands near the middle (0.9s + 0.7s) so the loop reads well
     ts = 0.7;
@@ -40,8 +69,7 @@ const build = ({group, name}: SampleProps): RenderProps => {
   }
   return {
     template: 'free', fps: FPS, width: 1080, height: 1920, totalSeconds: TOTAL, scenes, cta: null, music: null, transitionSeconds: ts,
-    brand: {name: 'Demo Academy', logo: null, colors: {primary: '#1E3A8A', accent: '#FFD400', text: '#FFFFFF', background: '#0B1530'}},
-    captions: {font: 'Be Vietnam Pro', size: 64, color: '#FFFFFF', highlightColor: '#FFD400', hide: true},
+    brand: BRAND, captions: CAPTIONS,
   };
 };
 

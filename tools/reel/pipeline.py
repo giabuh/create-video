@@ -159,7 +159,7 @@ def prepare(proj: Path, get_model=None, synth: bool = True, on_progress=None) ->
     sb = load_json(proj / "storyboard.json")
     cfg = apply_template(load_json(ROOT / "config.json"), sb)
     write_videos_index(ROOT)
-    errs = validate(sb, cfg, ROOT)
+    errs = validate(sb, cfg, ROOT, proj)
     if errs:
         return {"ok": False, "stage": "validate", "errors": errs, "stale": [], "totalSeconds": None,
                 "targetSeconds": sb.get("targetSeconds")}

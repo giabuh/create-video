@@ -7,6 +7,7 @@ from .config import apply_template, load_json, pick, resolve_names, resolve_scen
 from .media_refs import prop_media
 from .platform import platform_for
 from .pronounce import load_pronounce
+from .scenes_index import load_state, root_slug, usable
 from .videos_index import load_motion_meta, motion_key
 
 SCHEMA_VERSION = 1
@@ -22,10 +23,12 @@ KEYFRAME_KEYS = {"t", "x", "y", "scale", "rotate", "opacity"}
 BACKDROPS = {"auto", "scrim", "none"}
 
 
-def validate(storyboard: dict, config: dict, root) -> list[str]:
+def validate(storyboard: dict, config: dict, root, project=None) -> list[str]:
+    """Errors for a storyboard. `project` (projects/<slug>) lets a pending scene template of another project be told apart."""
     root = Path(root)
     config = apply_template(config, storyboard)
     errs = []
+    errs += _video_style_errors(storyboard, root)
     template, brand = resolve_names(config, storyboard)
     if not (root / "studio/src/templates" / template).is_dir():
         errs.append(f"template: studio/src/templates/{template} not found")
@@ -185,6 +188,7 @@ def validate(storyboard: dict, config: dict, root) -> list[str]:
                 errs += _mix_errors(owner, sid)
     if storyboard.get("cta"):
         errs += _mix_errors(storyboard["cta"], "cta")
+    errs += _scene_template_issues(storyboard, root, project)[0]
     ids = {sc.get("id") for sc in scenes}
     for i, mo in enumerate(storyboard.get("motion") or []):
         where = f"motion track[{i}]"
@@ -238,15 +242,60 @@ def lint_say(storyboard: dict, known: frozenset = frozenset()) -> list[str]:
     return out
 
 
-def check(storyboard: dict, config: dict, root) -> dict:
+def check(storyboard: dict, config: dict, root, project=None) -> dict:
     """{errors, warnings} for the app's save-time validation."""
     sb = migrate(storyboard)
     # an empty storyboard is a valid draft while editing; prepare/render still reject it
-    errors = [e for e in validate(sb, config, root) if e != "scenes: storyboard has no scenes"]
+    errors = [e for e in validate(sb, config, root, project) if e != "scenes: storyboard has no scenes"]
     _, brand = resolve_names(apply_template(config, sb), sb)
     known = frozenset(w.lower() for written, _ in load_pronounce(Path(root) / "brands" / brand / "pronounce.md")
                       for w in re.findall(r"[^\W\d_]+", written))
-    return {"errors": errors, "warnings": lint_say(sb, known)}
+    return {"errors": errors, "warnings": lint_say(sb, known) + _scene_template_issues(sb, Path(root), project)[1]}
+
+
+def _video_style_errors(storyboard: dict, root: Path) -> list[str]:
+    style = storyboard.get("videoStyle")
+    if style is None:
+        return []
+    try:
+        known = [s["id"] for s in load_json(root / "studio/src/styles/styles.json")]
+    except (OSError, ValueError, KeyError, TypeError):
+        known = []
+    if not isinstance(style, str) or style not in known:
+        return [f"videoStyle: unknown style {style!r} (studio/src/styles/styles.json: {', '.join(known) or 'none'})"]
+    return []
+
+
+def _scene_layers(storyboard: dict):
+    """[(where, layer)] for every motion layer that uses a scene template (scene/<Id>)."""
+    out = []
+    for sc in storyboard.get("scenes") or []:
+        for i, mo in enumerate(sc.get("motion") or []):
+            out.append((f"{sc.get('id') or '?'}: motion[{i}]", mo))
+    out += [(f"motion track[{i}]", mo) for i, mo in enumerate(storyboard.get("motion") or [])]
+    return [(w, mo) for w, mo in out if isinstance(mo, dict) and str(mo.get("component", "")).startswith("scene/")]
+
+
+def _scene_template_issues(storyboard: dict, root: Path, project=None) -> tuple[list[str], list[str]]:
+    """(errors, warnings): a pending scene template of another project is an error, a rejected one a warning.
+    Without `project` the owner of a pending template is unknown, so only rejected ones are reported."""
+    layers = _scene_layers(storyboard)
+    if not layers:
+        return [], []
+    try:
+        state = load_state(root)
+    except ValueError as e:
+        return [f"scene library: {e}"], []
+    slug = root_slug(project) if project is not None else None
+    errs, warns = [], []
+    for where, mo in layers:
+        name = mo["component"].split("/", 1)[1]
+        e = state["templates"].get(name) or {}
+        if e.get("status") == "rejected":
+            warns.append(f"{where}: scene template '{mo['component']}' was rejected in scene-library.json")
+        elif slug is not None and not usable(name, state, slug):
+            errs.append(f"{where}: scene template '{mo['component']}' is pending and belongs to project '{e.get('origin')}'")
+    return errs, warns
 
 
 def _word_key(w: str) -> str:
