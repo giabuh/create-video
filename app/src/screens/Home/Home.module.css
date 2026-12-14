@@ -48,3 +48,5 @@
   .home h2 { font-size: var(--fs-lg); }
   .heading a { min-height: 40px; }
 }
+.scenes { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; min-height: 32px; color: var(--muted); font-size: var(--fs-sm); text-decoration: none; }
+.scenes:hover { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }

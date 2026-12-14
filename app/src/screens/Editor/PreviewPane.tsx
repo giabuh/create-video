@@ -17,6 +17,8 @@ import {sceneStart} from './editorState.ts';
 import {momentTag, sceneAtFrame} from './moment.ts';
 import {ScenePanel} from './ScenePanel.tsx';
 import {SceneStrip, type SceneStripHandle} from './SceneStrip.tsx';
+import {SceneTemplateLine} from './SceneTemplateLine.tsx';
+import {StyleControl} from './StyleControl.tsx';
 import s from './PreviewPane.module.css';
 
 const playbackEvents = ['play', 'pause', 'ended', 'fullscreenchange', 'mutechange', 'volumechange'] as const;
@@ -229,11 +231,15 @@ export default memo(function PreviewPane({lastPosition, jump}: {lastPosition: Re
     );
   }
 
+  // once on screen: in the scene panel while it is open, else under the scene row (the panel cannot be opened on a phone)
+  const templateLine = scene && <SceneTemplateLine key={scene.id} scene={scene} index={sceneIndex} />;
+  const inPanel = editing && !!scene && !(focus && ['music', 'sfx', 'shot', 'layer'].includes(focus.kind));
   const panel = !editing ? null : focus?.kind === 'music' ? <MusicPanel />
     : focus?.kind === 'sfx' ? <SoundPanel target={focus} />
     : focus?.kind === 'shot' ? <ShotPanel target={focus} />
     : focus?.kind === 'layer' ? <LayerPanel target={focus} />
     : scene ? <ScenePanel key={scene.id} storyboard={storyboard} id={scene.id} update={update} onSelect={select} scripted={scripted}>
+      {templateLine}
       {advanced && <SceneProperties scene={scene} focus={focus?.kind ?? 'media'} />}
     </ScenePanel> : null;
   return (
@@ -242,6 +248,7 @@ export default memo(function PreviewPane({lastPosition, jump}: {lastPosition: Re
       <div className={s.heading}>
         <h2>Dựng video</h2>
         <span>Bấm lên hình để ghim góp ý.</span>
+        <StyleControl className={s.style} />
         {renderProps && <Button size="sm" className={s.advanced} icon={<SlidersHorizontal size={16} />} aria-expanded={advanced}
           onClick={() => { setAdvanced(!advanced); setSelected(null); setEditing(false); }}>
           {advanced ? 'Thu gọn' : 'Timeline nâng cao'}
@@ -294,6 +301,7 @@ export default memo(function PreviewPane({lastPosition, jump}: {lastPosition: Re
           <Button size="sm" variant="primary" icon={<MessageSquarePlus size={16} aria-hidden />} disabled={!ready || waiting}
             onClick={feedback}>Góp ý cảnh này</Button>
         </div>}
+        {!inPanel && templateLine}
         {advanced ? <Timeline ref={timelineRef} props={renderProps} selected={focus}
           select={target => { setSelected(target); setEditing(true); }} /> : <SceneStrip ref={stripRef} />}
       </div>}

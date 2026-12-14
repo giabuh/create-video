@@ -10,7 +10,8 @@
 .heading h2 { margin: 0; font-size: var(--fs-xl); letter-spacing: -.04em; }
 .heading span, .scene span { font-size: var(--fs-sm); }
 .heading > span, .scene span { color: var(--muted); }
-.heading .advanced { margin-left: auto; }
+.heading .advanced, .heading .style { margin-left: auto; }
+.heading .style + .advanced { margin-left: 0; }
 .context { flex-wrap: wrap; margin-bottom: 6px; }
 .scene { flex: 1 1 150px; }
 .scene b { flex: none; font-size: var(--fs-sm); }
@@ -72,6 +73,7 @@
   .heading .advanced, .context .edit { display: none; }
   .heading h2 { font-size: var(--fs-lg); }
   .heading > span { display: block; margin-left: auto; font-size: var(--fs-xs); }
+  .heading > span:has(~ .style) { margin-left: 0; }
   .context { justify-content: space-between; gap: 4px; }
   .col { padding: 6px; }
 }

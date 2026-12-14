@@ -39,6 +39,14 @@ export function useCreateProject(): UseMutationResult<ProjectSummary, HttpError,
 export function usePreview(slug: string): UseMutationResult<PreviewResult, HttpError, void> {
   return useMutation({mutationFn: post(() => `/projects/${enc(slug)}/preview`)});
 }
+/** Writes the video style as its own point in the project history, then re-reads the project so the Editor adopts it. */
+export function useSetVideoStyle(slug: string): UseMutationResult<{mtime: number; videoStyle: string}, HttpError, string> {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (videoStyle) => api(`/projects/${enc(slug)}/video-style`, {method: 'PUT', body: {videoStyle}}),
+    onSuccess: () => invalidate(qc, qk.project(slug)),
+  });
+}
 export function useStartVoice(slug: string): UseMutationResult<Job, HttpError, void> {
   return useMutation({mutationFn: post(() => `/projects/${enc(slug)}/voice`)});
 }

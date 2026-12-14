@@ -18,5 +18,8 @@ export function summarizeChange(before: Storyboard, after: Storyboard): string {
   if (edits.length === 1) return `Đã sửa cảnh ${edits[0]}`;
   if (edits.length) return `Đã cập nhật ${edits.length} cảnh`;
   if (scenes.some((s, i) => prev[i].id !== s.id)) return 'Đã đổi thứ tự cảnh';
-  return JSON.stringify(settings) === JSON.stringify(oldSettings) ? '' : 'Đã cập nhật video';
+  if (JSON.stringify(settings) === JSON.stringify(oldSettings)) return '';
+  const {videoStyle: _old, ...oldRest} = oldSettings;
+  const {videoStyle: _new, ...rest} = settings;
+  return JSON.stringify(rest) === JSON.stringify(oldRest) ? 'Đã đổi phong cách video' : 'Đã cập nhật video';
 }

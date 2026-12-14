@@ -5,11 +5,13 @@ import {Clapperboard, Film, FolderPlus, MoreVertical, Plus} from 'lucide-react';
 import type {ProjectStatus, ProjectSummary} from '../../../shared/types.ts';
 import {slugify} from '../../../shared/slugify.ts';
 import {useJobs} from '../../api/events.ts';
-import {useBrands, useCancelDelete, useCreateProject, useDeleteProject, useProjects, useVoices} from '../../api/hooks.ts';
+import type {VideoStyleInfo} from '../../../shared/sceneTemplates.ts';
+import {useBrands, useCancelDelete, useCreateProject, useDeleteProject, useProjects, useSceneTemplates, useVoices} from '../../api/hooks.ts';
 import {Button, Chip, Dialog, DropdownMenu, EmptyState, ErrorState, Field, IconButton, Input, PageHeader, ProgressBar, Segmented, Select, Skeleton, VideoThumb, fmtRelTime, fmtSec, toast} from '../../ui/index.ts';
 import type {Tone} from '../../ui/index.ts';
 import {DeleteProjectDialog} from './DeleteProjectDialog.tsx';
 import {KINDS, loadPrefs, savePrefs} from './newVideoPrefs.ts';
+import {StyleChoices} from './StyleChoices.tsx';
 import type {VideoFormat, VideoKind} from './newVideoPrefs.ts';
 import s from './Projects.module.css';
 
@@ -80,6 +82,14 @@ function Card({p}: {p: ProjectSummary}): React.JSX.Element {
   );
 }
 
+/** The styles are read only once the creator asks to choose one; until then, and when they cannot be read, the assistant picks. */
+function StylePick({kind, value, onChange}: {kind: VideoKind; value: VideoStyleInfo | null; onChange(v: VideoStyleInfo | null): void}): React.JSX.Element {
+  const library = useSceneTemplates();
+  if (library.isPending) return <Skeleton height={76} radius={10} />;
+  if (!library.data?.styles.length) return <p className={s.sub} role="status">Chưa xem được các phong cách. AI sẽ tự chọn cho video này.</p>;
+  return <StyleChoices auto label="Phong cách video" styles={library.data.styles} templates={library.data.templates} kind={kind} value={value?.id ?? null} onChange={onChange} />;
+}
+
 export function NewDialog({open, onOpenChange, idea = ''}: {open: boolean; onOpenChange(o: boolean): void; idea?: string}): React.JSX.Element {
   const nav = useNavigate();
   const brands = useBrands(), voices = useVoices();
@@ -93,6 +103,8 @@ export function NewDialog({open, onOpenChange, idea = ''}: {open: boolean; onOpe
   const [voice, setVoice] = useState<string | null>(null);
   const [format, setFormat] = useState<VideoFormat>(prefs.format);
   const [err, setErr] = useState<string>();
+  const [style, setStyle] = useState<VideoStyleInfo | null>(null); // null = the assistant picks
+  const [styleOpen, setStyleOpen] = useState(false);
   // fall back to the server defaults (first entry marked default) until the user picks
   const brandV = brand ?? brands.data?.find((b) => b.isDefault)?.id ?? brands.data?.[0]?.id ?? null;
   const pages=brands.data?.find(b=>b.id===brandV)?.brand.pages??[];
@@ -102,7 +114,7 @@ export function NewDialog({open, onOpenChange, idea = ''}: {open: boolean; onOpe
   const submit = () => {
     if (!valid || create.isPending) return;
     setErr(undefined);
-    create.mutate({name: name.trim(), pageIds, kind, format, brand: brandV ?? undefined, voice: voiceV ?? undefined}, {
+    create.mutate({name: name.trim(), pageIds, kind, format, videoStyle: style?.id, brand: brandV ?? undefined, voice: voiceV ?? undefined}, {
       onSuccess: (p) => {
         savePrefs(kind, format);
         if (idea) {
@@ -145,6 +157,11 @@ export function NewDialog({open, onOpenChange, idea = ''}: {open: boolean; onOpe
             onChange={e=>setPageIds(e.target.checked?[...pageIds,p.id]:pageIds.filter(id=>id!==p.id))}/>{p.name}</label>)}
         </fieldset>}
         <Field label="Giọng"><Select value={voiceV} onChange={setVoice} options={(voices.data ?? []).map((v) => ({value: v.name, label: cap(v.name)}))} placeholder="Chọn giọng" /></Field>
+        <div className={s.styleRow}>
+          <span>Phong cách: <b>{style?.title ?? 'AI tự chọn'}</b></span>
+          <Button size="sm" variant="ghost" aria-expanded={styleOpen} onClick={() => setStyleOpen(!styleOpen)}>{styleOpen ? 'Xong' : 'Đổi'}</Button>
+        </div>
+        {styleOpen && <StylePick kind={kind} value={style} onChange={setStyle} />}
         <button type="submit" hidden />
       </form>
     </Dialog>

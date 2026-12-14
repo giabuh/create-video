@@ -20,4 +20,8 @@ describe('summarizeChange', () => {
   });
   it('reordered', () => expect(summarizeChange(a, {scenes: [...a.scenes].reverse()})).toBe('Đã đổi thứ tự cảnh'));
   it('settings only', () => expect(summarizeChange(a, {...a, voice: 'new'})).toBe('Đã cập nhật video'));
+  it('names a video style change, alone', () => {
+    expect(summarizeChange(a, {...a, videoStyle: 'sang'})).toBe('Đã đổi phong cách video');
+    expect(summarizeChange({...a, videoStyle: 'sang'}, {...a, videoStyle: 'dem', voice: 'new'})).toBe('Đã cập nhật video');
+  });
 });

@@ -1,12 +1,13 @@
 import {mainProjects, readGroup, variantRoot, pagesOf, planPages, pageSelection} from '../variants.ts';
-import {mkdir, stat, writeFile, rm} from 'node:fs/promises';
+import {mkdir, readFile, stat, writeFile, rm} from 'node:fs/promises';
+import path from 'node:path';
 import {Hono} from 'hono';
 import {recordEdit} from '../chat/checkpoint.ts';
 import {driveName, driveSizes} from '../drive.ts';
 import {runDeleteProject} from '../deleteProject.ts';
 import {approveCommit} from '../git.ts';
 import type {JobCtx, JobQueue} from '../jobs.ts';
-import {SLUG_RE, safeJoin, slugify} from '../paths.ts';
+import {SLUG_RE, repoRoot, safeJoin, slugify} from '../paths.ts';
 import {runPreview} from '../procs.ts';
 import {deleteRender, PUBLISHED_MSG, runDriveDelete, UPLOADING_MSG, uploadVersion} from '../publish.ts';
 import {withSlugLock} from '../slugLock.ts';
@@ -86,12 +87,14 @@ export function projectRoutes({jobs, worker, chat}: Deps): Hono {
     const sb: Storyboard = {scenes: []};
     if (b.kind !== undefined && b.kind !== 'ad' && b.kind !== 'knowledge') throw new HttpError(400, 'Loại video không hợp lệ (ad hoặc knowledge)');
     const kind = b.kind as 'ad' | 'knowledge' | undefined;
+    // one or the other: with both, the template would keep its own frame while the kind lifts the landscape guard below
+    if (kind && b.template !== undefined) throw new HttpError(400, 'Chỉ gửi loại video hoặc mẫu, không gửi cả hai');
     // a kind always starts on the internal "free" frame; legacy bodies (tests, variants) still send a template
     const template = optStr(b.template, 'template') ?? (kind ? 'free' : undefined), videoStyle = optStr(b.videoStyle, 'videoStyle'), brand = optStr(b.brand, 'brand'), voice = optStr(b.voice, 'voice');
     if (template) sb.template = template;
     if (brand) sb.brand = brand;
     if (voice) sb.voice = voice;
-    if (videoStyle) (sb as Storyboard & {videoStyle?: string}).videoStyle = videoStyle;
+    if (videoStyle) sb.videoStyle = videoStyle;
     if (b.format !== undefined) {
       if (typeof b.format !== 'string' || !Object.hasOwn(FORMATS, b.format)) throw new HttpError(400, 'Khổ video không hợp lệ (doc hoặc ngang)');
       const size = FORMATS[b.format];
@@ -171,6 +174,29 @@ export function projectRoutes({jobs, worker, chat}: Deps): Hono {
       return mtime;
     });
     return c.json({mtime, warnings});
+  });
+
+  // Video style of this video. Its own edit point in the project history; the Editor adopts the new file as one undo step.
+  app.put('/projects/:slug/video-style', async c => {
+    const slug = c.req.param('slug');
+    await needProject(slug);
+    await needEditable(slug);
+    const {videoStyle} = await bodyOf(c);
+    const known: unknown = await readFile(path.join(repoRoot(), 'studio/src/styles/styles.json'), 'utf8').then(JSON.parse).catch((e: Error) => {
+      console.error('video-style: styles.json:', e.message);
+      throw new HttpError(500, 'Chưa đọc được danh sách phong cách.');
+    });
+    if (typeof videoStyle !== 'string' || !Array.isArray(known) || !known.some(s => isObj(s) && s.id === videoStyle)) throw new HttpError(400, 'Phong cách này không có trong danh sách.');
+    const mtime = await withSlugLock(slug, async () => {
+      await needProject(slug);
+      await needEditable(slug);
+      if (chat.projectBusy(slug)) throw new HttpError(423, 'Đợi trợ lý hoàn tất để lưu thay đổi.');
+      const cur = await readStoryboard(slug);
+      if (cur.data.videoStyle === videoStyle) return cur.mtime;
+      return recordEdit(slug, {label: 'Đổi phong cách video'},
+        () => writeJsonAtomic(safeJoin('projects', slug, 'storyboard.json'), {...cur.data, videoStyle}, cur.mtime));
+    });
+    return c.json({mtime, videoStyle});
   });
 
   // the file on disk (used after an external/AI change)

@@ -61,3 +61,7 @@
 .kind[data-state="checked"] .kindMark { border-color: var(--accent-text); box-shadow: inset 0 0 0 4px var(--panel), inset 0 0 0 9px var(--accent-text); }
 .kind[data-state="checked"] .kindText span { color: var(--text-2); }
 .kind:focus-visible { border-color: var(--accent); box-shadow: var(--focus); }
+
+.styleRow { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-width: 0; font-size: var(--fs-sm); color: var(--text-2); }
+.styleRow > span { min-width: 0; overflow-wrap: anywhere; }
+.styleRow b { font-weight: 600; color: var(--text); }

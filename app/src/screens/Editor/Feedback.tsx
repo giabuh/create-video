@@ -23,6 +23,8 @@ type Target = NoteTarget & {image?: File; initial?: string};
 type Feedback = {
   open(t: Target): void;
   send(text: string): Promise<boolean>;
+  /** Files a request on a scene or beat and sends it at once; false = it stays in the project's notes. */
+  request(t: NoteTarget, text: string): Promise<boolean>;
   notes: ProjectNote[];
   pendingCount: number;
   state: Workspace;
@@ -219,7 +221,7 @@ export function FeedbackProvider({
     return () => clearInterval(handle);
   }, [slug, q.isSuccess]);
   return (
-    <Context.Provider value={{state, notes, pendingCount: pending.length, open, send, save, show: () => setBasket(true)}}>
+    <Context.Provider value={{state, notes, pendingCount: pending.length, open, send, request: (t, message) => add(t, message, true), save, show: () => setBasket(true)}}>
       {children}
       <Dialog
         open={!!target}

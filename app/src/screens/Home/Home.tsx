@@ -6,7 +6,7 @@ import type {HomeStatus} from '../../../shared/home.ts';
 import type {ScriptStatus} from '../../../shared/types.ts';
 import {api} from '../../api/client.ts';
 import {setChatOpen, useChatRuns} from '../../api/chat.ts';
-import {qk, useProjects} from '../../api/hooks.ts';
+import {qk, useProjects, useSceneTemplates} from '../../api/hooks.ts';
 import {isLive, useJobs} from '../../api/events.ts';
 import {Button, ErrorState, fmtRelTime, fmtTime, Skeleton, VideoThumb} from '../../ui/index.ts';
 import {JobsPanel} from '../../shell/JobsPanel.tsx';
@@ -77,6 +77,8 @@ export function HomeScreen(): React.JSX.Element {
   });
   const all = homeProjects(projects.data ?? [], statuses.data ?? []);
   const pending = all.filter(p => p.pending.length);
+  // quiet and optional: no line while the library is loading, unreadable or has nothing waiting
+  const newScenes = useSceneTemplates().data?.templates.filter(t => t.status === 'pending').length ?? 0;
   return (
     <div className={s.home}>
       <Idea />
@@ -115,6 +117,7 @@ export function HomeScreen(): React.JSX.Element {
               ))}
           </section>
           <Activity />
+          {newScenes > 0 && <Link className={s.scenes} to="/library?tab=scenes&status=pending">{newScenes} mẫu cảnh chờ duyệt <ArrowRight size={15} aria-hidden /></Link>}
         </div>
       </div>
     </div>

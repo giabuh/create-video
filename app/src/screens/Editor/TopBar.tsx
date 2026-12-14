@@ -1,15 +1,17 @@
-import {memo, useEffect, useRef, useState} from 'react';
+import {memo, useEffect, useMemo, useRef, useState} from 'react';
+import {useQueryClient} from '@tanstack/react-query';
 import {needsFrameReview} from '../../../shared/workspace.ts';
 import {Link, useNavigate} from 'react-router';
 import {AudioLines, PanelRightClose, PanelRightOpen, Clapperboard, Film, MoreVertical, Upload} from 'lucide-react';
-import {isLive, useJobs, useWorkerStatus} from '../../api/events.ts';
-import {useMusic, useStartRender, useStartVoice, useVoices} from '../../api/hooks.ts';
-import {Button, ConfirmDialog, DropdownMenu, IconButton, ProgressBar, Select, fmtPct, toast} from '../../ui/index.ts';
+import {isLive, useDoneJobIds, useJobs, useWorkerStatus} from '../../api/events.ts';
+import {qk, useMusic, useSceneTemplates, useStartRender, useStartVoice, useVoices} from '../../api/hooks.ts';
+import {Button, Dialog, DropdownMenu, IconButton, ProgressBar, Select, fmtPct, toast} from '../../ui/index.ts';
 import {ProjectHistory} from './ProjectHistory.tsx';
 import {NoteButton, useFeedback} from './Feedback.tsx';
 import {useChatBusy} from '../../api/chat.ts';
 import {useScript} from '../../api/script.ts';
 import {useEditor, type EditorCtx} from './EditorContext.tsx';
+import {pendingUsed} from './sceneTemplateUse.ts';
 import {DeleteProjectDialog} from '../Projects/DeleteProjectDialog.tsx';
 import s from './TopBar.module.css';
 
@@ -91,7 +93,19 @@ export const TopBar = memo(function TopBar({stage,chatVisible,onChat,project,ove
     setConfirm(false);
     void save.flush().then(() => startRender.mutateAsync()).catch((e: unknown) => toast({title: 'Không bắt đầu được render', description: e instanceof Error ? e.message : String(e), tone: 'error'}));
   };
-  const ask = () => (stale.length ? setConfirm(true) : doRender());
+  // export accepts the pending scene templates the video uses: the creator sees which ones first
+  const library = useSceneTemplates().data;
+  const fresh = useMemo(() => pendingUsed(storyboard, library?.templates ?? []), [storyboard, library]);
+  const ask = () => (stale.length || fresh.length ? setConfirm(true) : doRender());
+  // a finished render may have accepted them: re-read the library so "Mẫu mới" does not linger
+  const qc = useQueryClient();
+  const done = useDoneJobIds(slug);
+  const seenDone = useRef(done);
+  useEffect(() => {
+    if (seenDone.current === done) return;
+    seenDone.current = done;
+    void qc.invalidateQueries({queryKey: qk.sceneTemplates});
+  }, [done, qc]);
   const openVersions = () => void nav(`/p/${encodeURIComponent(slug)}/renders`, {viewTransition: true});
   const saveChip = save.state === 'error'
     ? <span className={s.save} role="status">Lỗi lưu — <Button size="sm" onClick={() => void save.retry()}>Thử lại</Button></span>
@@ -138,9 +152,21 @@ export const TopBar = memo(function TopBar({stage,chatVisible,onChat,project,ove
       {progress}
       {deleting && <div className={s.banner} role="alert">Dự án đang được xoá</div>}
       {askDelete && <DeleteProjectDialog slug={slug} open={askDelete} onOpenChange={setAskDelete} />}
-      <ConfirmDialog open={confirm} onOpenChange={(o) => { if (!o) setConfirm(false); }}
-        title="Tạo giọng trước khi render?" description={`Hệ thống sẽ tạo giọng cho ${stale.length} cảnh rồi xuất một bản video mới. Mở Bản render để xem video sau khi hoàn tất.`}
-        confirmLabel="Tạo giọng và render" onConfirm={doRender} />
+      <Dialog open={confirm} onOpenChange={(o) => { if (!o) setConfirm(false); }} size="sm"
+        title={stale.length ? 'Tạo giọng trước khi render?' : 'Render với mẫu cảnh mới?'}
+        description={stale.length ? `Hệ thống sẽ tạo giọng cho ${stale.length} cảnh rồi xuất một bản video mới. Mở Bản render để xem video sau khi hoàn tất.` : `Video này dùng ${fresh.length} mẫu cảnh mới.`}
+        footer={<>
+          <Button variant="ghost" onClick={() => setConfirm(false)}>Huỷ</Button>
+          <Button variant="primary" onClick={doRender}>{stale.length ? 'Tạo giọng và render' : 'Render'}</Button>
+        </>}>
+        {fresh.length > 0 && (
+          <div className={s.fresh}>
+            <p>{stale.length ? `Video này dùng ${fresh.length} mẫu cảnh mới. ` : ''}Khi render xong, các mẫu này được duyệt vào thư viện để dùng cho những video sau:</p>
+            <ul>{fresh.map((t) => <li key={t.id}>{t.title}</li>)}</ul>
+            <p className={s.freshHint}>Chưa ưng mẫu nào? Bấm Huỷ, mở cảnh dùng mẫu đó rồi bấm “Loại mẫu này”.</p>
+          </div>
+        )}
+      </Dialog>
     </header>
   );
 });

@@ -35,6 +35,7 @@ export type Storyboard = {
   pageLogo?: string;
   schemaVersion?: number;   // missing = 1 (tools/reel/validate.py migrate)
   template?: string; brand?: string; voice?: string; tts?: Json;
+  videoStyle?: string;   // id from studio/src/styles/styles.json; missing = the studio's default style
   music?: {file: string; syncBeats?:boolean; offset?:number; volume?: number; duckTo?:number} | null; targetSeconds?: number;
   captions?: Json; video?: Json; scenes: SceneSpec[]; cta?: CtaSpec | null;
   motion?: MotionSpec[];   // video-wide motion track

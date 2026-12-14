@@ -1,8 +1,10 @@
 import {memo, useEffect, useImperativeHandle, useMemo, useRef} from 'react';
 import {Megaphone} from 'lucide-react';
+import {useSceneTemplates} from '../../api/hooks.ts';
 import {fmtClock, fmtSec} from '../../ui/index.ts';
 import {useEditor} from './EditorContext.tsx';
 import {sceneLabel, sceneRange} from './editorState.ts';
+import {sceneTemplateOf} from './sceneTemplateUse.ts';
 import {Thumb} from './SceneThumb.tsx';
 import s from './SceneStrip.module.css';
 
@@ -31,6 +33,9 @@ function follow(chip: HTMLButtonElement, progress: number, cache: React.RefObjec
 
 export const SceneStrip = memo(function SceneStrip({ref}: {ref: React.Ref<SceneStripHandle>}): React.JSX.Element | null {
   const {storyboard, renderProps, seekToScene} = useEditor();
+  // scene templates still waiting for a decision; nothing is marked while the library is unknown
+  const library = useSceneTemplates().data;
+  const fresh = useMemo(() => new Set(library?.templates.filter((t) => t.status === 'pending').map((t) => t.id)), [library]);
   const stripRef = useRef<HTMLDivElement>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const current = useRef<HTMLButtonElement | null>(null);
@@ -84,7 +89,7 @@ export const SceneStrip = memo(function SceneStrip({ref}: {ref: React.Ref<SceneS
 
   if (!renderProps) return null;
   const bg = renderProps.brand.colors.background;
-  const chip = (id: string, label: string, aria: string, thumb: React.ReactNode) => {
+  const chip = (id: string, label: string, aria: string, thumb: React.ReactNode, isNew = false) => {
     const range = ranges.get(id);
     const duration = range ? range[1] - range[0] : null;
     return (
@@ -95,6 +100,7 @@ export const SceneStrip = memo(function SceneStrip({ref}: {ref: React.Ref<SceneS
         <span className={s.start}>{range ? fmtClock(range[0]) : '—'}</span>
         <span className={s.thumbnail}>
           {thumb}
+          {isNew && <span className={s.fresh}>Mẫu mới</span>}
           {duration !== null && <span className={s.dur}>{fmtSec(duration)}</span>}
           {duration !== null && duration > 0 && <span className={s.playhead} data-testid="timeline-playhead" aria-hidden />}
         </span>
@@ -107,7 +113,10 @@ export const SceneStrip = memo(function SceneStrip({ref}: {ref: React.Ref<SceneS
     <div ref={stripRef} onScroll={e => {
       if (metrics.current) metrics.current.scroll = e.currentTarget.scrollLeft;
     }} className={s.strip} role="group" aria-label="Các cảnh">
-      {storyboard.scenes.map((sc) => chip(sc.id, sceneLabel(sc), `Tới cảnh ${sc.id}`, <Thumb scene={sc} bg={bg} />))}
+      {storyboard.scenes.map((sc) => {
+        const isNew = fresh.has(sceneTemplateOf(sc)?.id ?? '');
+        return chip(sc.id, sceneLabel(sc), `Tới cảnh ${sc.id}${isNew ? ', dùng mẫu cảnh mới' : ''}`, <Thumb scene={sc} bg={bg} />, isNew);
+      })}
       {renderProps.cta && chip('cta', 'CTA', 'Tới CTA', <Megaphone size={20} aria-hidden />)}
     </div>
   );

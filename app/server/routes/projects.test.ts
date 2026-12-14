@@ -1,4 +1,4 @@
-import {readFile, writeFile} from 'node:fs/promises';
+import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import * as drive from '../drive.ts';
@@ -114,6 +114,55 @@ describe('projects routes', () => {
     expect((await post({name: 'Bad kind 2', kind: 'toString'})).status).toBe(400);
     expect((await post({name: 'Bad style', kind: 'ad', videoStyle: '../x'})).status).toBe(400);
     await expect(readFile(path.join(root, 'projects', 'bad-kind', 'script.json'), 'utf8')).rejects.toThrow();
+  });
+
+  it('kind and template together are refused: the template must not skip the landscape guard', async () => {
+    const root = await makeTestRoot();
+    const {req} = setup();
+    const r = await req('/api/projects', {method: 'POST', json: {name: 'Ca hai', kind: 'ad', template: 'fast-cut', format: 'ngang'}});
+    expect(r.status).toBe(400);
+    await expect(readFile(path.join(root, 'projects', 'ca-hai', 'storyboard.json'), 'utf8')).rejects.toThrow();
+  });
+
+  it('video style PUT: known id is written with its own history point, unknown id leaves the file alone', async () => {
+    const root = await makeTestRoot();
+    const {req, chat} = setup();
+    await mkdir(path.join(root, 'studio/src/styles'), {recursive: true});
+    await writeFile(path.join(root, 'studio/src/styles/styles.json'), JSON.stringify([{id: 'giay', title: 'Giấy', description: '', defaultFor: ['ad']}, {id: 'dem', title: 'Đêm', description: '', defaultFor: []}]));
+    const file = path.join(root, 'projects/p1/storyboard.json');
+    const put = (json: unknown) => req('/api/projects/p1/video-style', {method: 'PUT', json});
+
+    const ok = await put({videoStyle: 'dem'});
+    expect(ok.status).toBe(200);
+    const body = await ok.json();
+    expect(body.videoStyle).toBe('dem');
+    expect(JSON.parse(await readFile(file, 'utf8'))).toEqual({scenes: [{id: 's1', duration: 2}], videoStyle: 'dem'});
+    const detail = await (await req('/api/projects/p1')).json();
+    expect(detail.storyboard.mtime).toBe(body.mtime);
+    const history = await (await req('/api/projects/p1/history')).json();
+    expect(history[0].label).toBe('Đổi phong cách video');
+
+    // the same style again: no new history point
+    expect((await put({videoStyle: 'dem'})).status).toBe(200);
+    expect(await (await req('/api/projects/p1/history')).json()).toHaveLength(history.length);
+
+    const before = await readFile(file, 'utf8');
+    for (const bad of [{videoStyle: 'sang'}, {videoStyle: '../x'}, {videoStyle: 7}, {}]) expect((await put(bad)).status).toBe(400);
+    vi.spyOn(chat, 'projectBusy').mockReturnValue(true);
+    expect((await put({videoStyle: 'giay'})).status).toBe(423);
+    expect(await readFile(file, 'utf8')).toBe(before);
+    expect((await req('/api/projects/nope/video-style', {method: 'PUT', json: {videoStyle: 'giay'}})).status).toBe(404);
+  });
+
+  it('video style PUT without a readable style list answers a fixed line and logs the cause', async () => {
+    await makeTestRoot();
+    const {req} = setup();
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const r = await req('/api/projects/p1/video-style', {method: 'PUT', json: {videoStyle: 'giay'}});
+    expect(r.status).toBe(500);
+    expect((await r.json()).error).toBe('Chưa đọc được danh sách phong cách.');
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
   });
 
   it('legacy body with template still works and its script.json has no kind', async () => {
