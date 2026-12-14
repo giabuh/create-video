@@ -21,6 +21,7 @@ from reel.audit_rules import (  # noqa: E402
     fact_findings,
     layout_findings,
     media_findings,
+    quotation_findings,
     scene_at,
 )
 from reel.config import ROOT as DEFAULT_ROOT, load_json, write_json  # noqa: E402
@@ -210,8 +211,9 @@ def _audit(args, work: Path | None) -> int:
     l_findings, decorative = layout_findings(measure, props["safe"], props)
     f_findings = fact_findings(texts, confirmed, research, sourced)
     m_findings = media_findings(uses, media_index, measure, confirmed)
+    q_findings = quotation_findings(uses, media_index, script if script_path.is_file() else None)
 
-    kept, waived = apply_waivers(l_findings + f_findings + m_findings, allow)
+    kept, waived = apply_waivers(l_findings + f_findings + m_findings + q_findings, allow)
     errors = [f for f in kept if f["level"] == "error"]
     warnings = [f for f in kept if f["level"] == "warning"]
     elapsed = round(time.monotonic() - t0, 2)

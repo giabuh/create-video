@@ -317,6 +317,14 @@ def test_props_media_meta():
     assert "unused.jpg" not in p["mediaMeta"]
 
 
+def test_props_media_meta_source_shot():
+    sb = {"scenes": [{"id": "s1", "duration": 2, "media": [], "motion": [{"component": "Shot", "props": {"src": "bai-1.jpg"}}]}]}
+    idx = {"bai-1.jpg": {"type": "image", "width": 1800, "height": 600, "author": "Báo Thử", "license": "Quotation",
+                         "source_url": "https://bao.example/bai", "source_id": "bai-bao-11111111", "quoteRects": [[0.1, 0.2, 0.5, 0.1]]}}
+    meta = build_render_props(sb, SETTINGS, BRAND, {}, media_index=idx)["mediaMeta"]["bai-1.jpg"]
+    assert meta["license"] == "Quotation" and meta["sourceId"] == "bai-bao-11111111" and meta["quoteRects"] == [[0.1, 0.2, 0.5, 0.1]]
+
+
 def test_owns_exit_from_motion_meta(tmp_path, monkeypatch):
     import json
     from reel import props

@@ -38,7 +38,15 @@ Structure, hook and length rules are in `docs/style/playbooks/knowledge.md` and 
 
 ## 3. Web Media & Licences
 - **Allowed sources only:** Wikimedia Commons (`CC0`, `Public domain`, `CC BY x.y`, `CC BY-SA x.y`), Openverse filtered for commercial use + modification, Pexels (`Pexels License`), Pixabay (`Pixabay Content License`) when reachable.
-- **Never use:** general web/Google image search, screenshots of websites or app UIs, third-party logo files, or any `NC`, `ND`, or unknown-licence media.
+- **Never use:** general web/Google image search, hand-made screenshots of websites, screenshots of app interfaces, third-party logo files, or any `NC`, `ND`, or unknown-licence media.
+- **Screenshots of a cited source** are allowed through this command only:
+  `python3 tools/sources.py shot <id> --quote "<verbatim quote>" [--page N] [--rect x,y,w,h]`. It writes
+  `inbox/<id>-<n>.png` with a `Quotation` sidecar (`source_id`, `quoteRects`), then `python3 tools/ingest.py` takes it
+  into the library (only when the source is saved). Web pages are shot from the saved snapshot, PDFs from the quoted
+  words on their page; image sources give the whole image or the `--rect` region (pixels of the original). A quote that
+  cannot be located is an error. Show it with `<SourceShot src={...} />` (highlight over the quote, credit
+  `Nguồn: <publisher>`), and only in a video whose script has a claim on that source: otherwise `audit` reports
+  `quotation_unlinked` (error).
 - Look at a contact sheet of candidates before picking.
 - Never present an identifiable stranger as the centre's student or teacher. Avoid photos showing children (crop cleanly out of frame or draw the scene instead).
 - Closing scenes about the centre use the centre's own classroom footage (check `visibleText` so no unconfirmed wall-banner hotline/URL appears).

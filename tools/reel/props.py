@@ -253,6 +253,9 @@ def _media_meta(storyboard: dict, media_index: dict | None) -> dict:
             meta["license"] = ent["license"]
         if ent.get("source_url"):
             meta["sourceUrl"] = ent["source_url"]
+        if ent.get("source_id"):  # a source shot: its source and the quote's boxes, for <SourceShot>
+            meta["sourceId"] = ent["source_id"]
+            meta["quoteRects"] = ent.get("quoteRects") or []
         out[src] = meta
     return out
 

@@ -43,7 +43,11 @@ Import everything from `'../../kit'`. Rule: media always arrives through props, 
   ```tsx
   <Footage src={photo} focus={[0.5, 0.3]} style={{height: 640, borderRadius: 24}} />
   ```
-- `<Credit src style?>` — draws `Ảnh: <author> · <license>` at floor px tagged `credit` + `data-credit-for`; renders nothing for local footage.
+- `<Credit src style?>` — draws `Ảnh: <author> · <license>` (or `Nguồn: <publisher>` for a `Quotation` source shot) at floor px tagged `credit` + `data-credit-for`; renders nothing for local footage.
   ```tsx
   <Credit src={photo} style={{position: 'absolute', left: 16, bottom: 16}} />
+  ```
+- `<SourceShot src delay? style?>` — a source shot (`tools/sources.py shot`, licence `Quotation`) at its own aspect: set the width only, height follows the image. A highlighter draws across `mediaMeta[src].quoteRects` in reading order from `delay` (s, default 0.3), and `Nguồn: <publisher>` sits just below the image, so leave about 2 x `floor` px under it. Use only where the script has a claim on that source (`quotation_unlinked`).
+  ```tsx
+  <SourceShot src={shot} delay={0.4} style={{width: content.w}} />
   ```

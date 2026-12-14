@@ -372,3 +372,212 @@ def show(root: Path, source_id: str, *, page: int | None = None, start: int = 0)
             raise SourceError(f"Nguồn {source_id} có {len(pages)} trang.")
         text = pages[page - 1]
     return text[start:start + SHOW_MAX]
+
+
+# --- shot: a cited screenshot of the quoted passage (spec section 5) ---
+
+SHOT_DPI = 144  # pdftoppm resolution: 2 pixels per PDF point, like the web shot's device scale 2
+SHOT_PAD = 12  # points (PDF) of margin around the passage; CSS pixels for web are set in capture.mjs
+SHOT_MAX_SPAN = 240  # points of context kept above and below the quote when its block is taller
+BBOX_LIMIT = 20 * 1024 * 1024  # bytes of pdftotext -bbox-layout output read for one page
+_XHTML = "{http://www.w3.org/1999/xhtml}"
+NOT_FOUND = "Không tìm thấy đoạn trích trong nguồn {id}{where}. Dùng \"sources.py find {id} ...\" để lấy đúng nguyên văn."
+
+
+def _not_found(source_id: str, page: int | None = None) -> SourceError:
+    return SourceError(NOT_FOUND.format(id=source_id, where=f" (trang {page})" if page else ""), "quote_not_found")
+
+
+def _norm_rect(x: float, y: float, w: float, h: float, cw: float, ch: float) -> list[float]:
+    """[x, y, w, h] of a box inside a cw x ch image, as fractions clamped to 0..1."""
+    x0, y0 = min(max(x / cw, 0.0), 1.0), min(max(y / ch, 0.0), 1.0)
+    x1, y1 = min(max((x + w) / cw, 0.0), 1.0), min(max((y + h) / ch, 0.0), 1.0)
+    return [round(x0, 4), round(y0, 4), round(x1 - x0, 4), round(y1 - y0, 4)]
+
+
+def _pdf_words(pdf: Path, page: int) -> tuple[float, float, list[dict]]:
+    """Page size in points and the page's words in reading order: {text, box, line, block}."""
+    import xml.etree.ElementTree as ET  # the XML is pdftotext output made on this machine
+    raw = _read_bounded(["pdftotext", "-enc", "UTF-8", "-f", str(page), "-l", str(page), "-bbox-layout", str(pdf), "-"], BBOX_LIMIT)
+    root = ET.fromstring(raw)
+    node = root.find(f".//{_XHTML}page")
+    if node is None:
+        return 0.0, 0.0, []
+    words: list[dict] = []
+    line_no = 0
+    for block_no, block in enumerate(node.iter(f"{_XHTML}block")):
+        bbox = tuple(float(block.get(k)) for k in ("xMin", "yMin", "xMax", "yMax"))
+        for line in block.iter(f"{_XHTML}line"):
+            line_no += 1
+            for word in line.iter(f"{_XHTML}word"):
+                words.append({"text": unicodedata.normalize("NFC", word.text or ""), "line": line_no, "block": bbox,
+                              "box": tuple(float(word.get(k)) for k in ("xMin", "yMin", "xMax", "yMax"))})
+    return float(node.get("width")), float(node.get("height")), words
+
+
+def _locate_words(words: list[dict], quote: str) -> list[dict] | None:
+    """The words that hold the normalised quote, folding the page text the same way as has_quote()."""
+    parts: list[str] = []
+    owner: list[int] = []
+    for i, w in enumerate(words):
+        if i:
+            sep = "\n" if w["line"] != words[i - 1]["line"] else " "
+            parts.append(sep)
+            owner.append(i)
+        parts.append(w["text"])
+        owner.extend([i] * len(w["text"]))
+    text = "".join(parts)
+    folded, where = _fold(text)
+    needle = normalize(quote)
+    k = folded.find(needle) if needle else -1
+    if k == -1:
+        return None
+    first, last = owner[where[k]], owner[where[k + len(needle) - 1]]
+    return words[first:last + 1]
+
+
+def _shot_pdf(entry: dict, pdf: Path, quote: str, page: int | None, root: Path, out: Path) -> list[list[float]]:
+    source_id = entry["id"]
+    if entry.get("textLayer") is False:
+        raise SourceError(f"Nguồn {source_id} không có lớp chữ nên không tìm được đoạn trích; chụp lại trang làm ảnh rồi dùng --rect.")
+    _, text = _text_of(root, source_id)
+    pages = _pages(entry, text)
+    total = entry.get("pages") or len(pages)
+    if page is not None and not 1 <= page <= total:
+        raise SourceError(f"Nguồn {source_id} có {total} trang.")
+    candidates = [page] if page is not None else [n for n, t in enumerate(pages, 1) if has_quote(t, quote)]
+    for number in candidates:
+        width, height, words = _pdf_words(pdf, number)
+        hit = _locate_words(words, quote)
+        if not hit:
+            continue
+        x0 = min(w["block"][0] for w in hit)
+        x1 = max(w["block"][2] for w in hit)
+        qy0, qy1 = min(w["box"][1] for w in hit), max(w["box"][3] for w in hit)
+        y0 = max(min(w["block"][1] for w in hit), qy0 - SHOT_MAX_SPAN)
+        y1 = min(max(w["block"][3] for w in hit), qy1 + SHOT_MAX_SPAN)
+        x0, y0 = max(0.0, min(x0, min(w["box"][0] for w in hit)) - SHOT_PAD), max(0.0, y0 - SHOT_PAD)
+        x1, y1 = min(width, max(x1, max(w["box"][2] for w in hit)) + SHOT_PAD), min(height, y1 + SHOT_PAD)
+        scale = SHOT_DPI / 72
+        px, py = int(x0 * scale), int(y0 * scale)
+        pw, ph = int(-(-x1 * scale // 1)) - px, int(-(-y1 * scale // 1)) - py
+        _run(["pdftoppm", "-f", str(number), "-l", str(number), "-r", str(SHOT_DPI), "-x", str(px), "-y", str(py),
+              "-W", str(pw), "-H", str(ph), "-png", "-singlefile", str(pdf), str(out.with_suffix(""))])
+        lines: dict[int, list[float]] = {}
+        for w in hit:  # one box per line, in reading order
+            b = lines.setdefault(w["line"], list(w["box"]))
+            b[0], b[1], b[2], b[3] = min(b[0], w["box"][0]), min(b[1], w["box"][1]), max(b[2], w["box"][2]), max(b[3], w["box"][3])
+        return [_norm_rect(b[0] * scale - px, b[1] * scale - py, (b[2] - b[0]) * scale, (b[3] - b[1]) * scale, pw, ph)
+                for b in lines.values()]
+    raise _not_found(source_id, page)
+
+
+def _image_size(path: Path) -> tuple[int, int]:
+    ext = path.suffix.lower()
+    info = _run(["ffprobe", "-v", "error", "-protocol_whitelist", "file", "-f", _DEMUXER[ext], "-select_streams", "v:0",
+                 "-show_entries", "stream=width,height", "-of", "json", str(path)], text=True).stdout
+    stream = json.loads(info)["streams"][0]
+    return int(stream["width"]), int(stream["height"])
+
+
+def _shot_image(original: Path, rect: tuple[int, int, int, int] | None, out: Path) -> list[list[float]]:
+    width, height = _image_size(original)
+    if rect is None:
+        x, y, w, h, rects = 0, 0, width, height, []
+    else:
+        rx, ry, rw, rh = rect
+        if rw <= 0 or rh <= 0 or rx < 0 or ry < 0 or rx + rw > width or ry + rh > height:
+            raise SourceError(f"--rect nằm ngoài ảnh ({width}x{height} điểm ảnh) hoặc có cạnh bằng 0.")
+        pad = max(8, round(0.1 * max(rw, rh)))
+        x, y = max(0, rx - pad), max(0, ry - pad)
+        w, h = min(width, rx + rw + pad) - x, min(height, ry + rh + pad) - y
+        rects = [_norm_rect(rx - x, ry - y, rw, rh, w, h)]
+    _run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-protocol_whitelist", "file", "-f", _DEMUXER[original.suffix.lower()],
+          "-i", str(original), "-vf", f"crop={w}:{h}:{x}:{y}", "-frames:v", "1", str(out)])
+    return rects
+
+
+def _shot_web(source_id: str, mhtml: Path, quote: str, out: Path) -> list[list[float]]:
+    try:
+        proc = subprocess.run(["node", str(CAPTURE), "shot", str(mhtml), quote, str(out)], input="{}", capture_output=True,
+                              text=True, timeout=SUBPROCESS_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        raise SourceError("Chụp trang đã lưu quá lâu, đã dừng.") from None
+    except OSError:
+        raise SourceError("Không chạy được node để chụp trang đã lưu.") from None
+    try:
+        result = json.loads(proc.stdout.strip().splitlines()[-1])
+    except (IndexError, ValueError):
+        result = {}
+    if proc.returncode == 0 and isinstance(result, dict) and isinstance(result.get("rects"), list) and out.is_file():
+        return [_norm_rect(*r, 1, 1) for r in result["rects"] if isinstance(r, list) and len(r) == 4
+                and all(isinstance(v, (int, float)) for v in r)]
+    if isinstance(result, dict) and result.get("error") == "quote_not_found":
+        raise _not_found(source_id)
+    raise SourceError(f"Không mở được bản lưu của trang {source_id}.")
+
+
+def _next_name(root: Path, source_id: str) -> str:
+    """inbox/<id>-<n>.png with n not used by an earlier shot (waiting in inbox, ingested, or in library)."""
+    n = 1
+    while any(p.exists() for p in (root / "inbox" / f"{source_id}-{n}.png", root / "inbox" / "_done" / f"{source_id}-{n}.png",
+                                   root / "library" / f"{source_id}-{n}.jpg")):
+        n += 1
+    return f"{source_id}-{n}.png"
+
+
+def shot(root: Path, source_id: str, quote: str, *, page: int | None = None,
+         rect: tuple[int, int, int, int] | None = None) -> str:
+    """Writes inbox/<id>-<n>.png of the quoted passage and its Quotation sidecar; returns the file name.
+
+    Web: the block that holds the quote, from the offline snapshot. PDF: the region of the quote's words on the page.
+    Image: the whole image, or the --rect region (pixels of the original) with a margin. Nothing is written on failure."""
+    root = Path(root)
+    entry = _entry(root, source_id)
+    kind = entry.get("kind")
+    if rect is not None and kind != "image":
+        raise SourceError("--rect chỉ dùng cho nguồn ảnh.")
+    if page is not None and kind != "pdf":
+        raise SourceError("--page chỉ dùng cho nguồn PDF.")
+    if kind not in ("web", "pdf", "image"):
+        raise SourceError(f"Nguồn {source_id} là văn bản thuần, không có hình để chụp.")
+    if kind != "image" and not normalize(quote or ""):
+        raise SourceError("Đoạn trích đang trống.")
+    folder = root / STORE / source_id
+    originals = sorted(folder.glob("original.*")) if folder.is_dir() else []
+    if not originals:
+        raise SourceError(f"Tệp của nguồn {source_id} không có trên máy này (chạy tools/sync.sh pull).")
+    original = originals[0]
+    tmp = Path(tempfile.mkdtemp(prefix=".shot-", dir=root / STORE))
+    try:
+        out = tmp / "shot.png"
+        try:
+            if kind == "web":
+                rects = _shot_web(source_id, original, quote, out)
+            elif kind == "pdf":
+                rects = _shot_pdf(entry, original, quote, page, root, out)
+            else:
+                if original.suffix.lower() not in _DEMUXER:
+                    raise SourceError(f"Không đọc được ảnh của nguồn {source_id}.")
+                rects = _shot_image(original, rect, out)
+        except subprocess.TimeoutExpired:
+            raise SourceError(f"Chụp nguồn {source_id} quá lâu, đã dừng.") from None
+        except (OSError, ValueError, KeyError, IndexError, SyntaxError, subprocess.CalledProcessError):
+            # SyntaxError covers xml.etree's ParseError on unreadable pdftotext output
+            raise SourceError(f"Không chụp được nguồn {source_id}.") from None
+        if not out.is_file():
+            raise SourceError(f"Không chụp được nguồn {source_id}.")
+        sidecar = {"source_url": entry.get("url") or f"{STORE}/{source_id}",
+                   "author": (entry.get("publisher") or "").strip() or entry.get("title") or source_id,
+                   "license": "Quotation", "retrieved": entry.get("retrieved") or date.today().isoformat(),
+                   "source_id": source_id, "quoteRects": rects}
+        inbox = root / "inbox"
+        inbox.mkdir(parents=True, exist_ok=True)
+        with _locked(root):
+            name = _next_name(root, source_id)
+            # the sidecar goes first, so an ingest running now never sees the image without its licence
+            (inbox / f"{name}.license.json").write_text(json.dumps(sidecar, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            out.rename(inbox / name)
+        return name
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)

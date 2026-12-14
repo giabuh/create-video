@@ -277,3 +277,177 @@ def test_cli_add_find_show_and_errors(root, monkeypatch, capsys):
     assert cli.main(["show", "khong-co-12345678"]) == 1
     err = capsys.readouterr().err
     assert err.strip().count("\n") == 0 and "Không có nguồn" in err
+
+
+# --- shot: a cited screenshot of the quoted passage (spec section 5) ---
+
+def _chromium_missing() -> str | None:
+    import subprocess
+    repo = Path(__file__).resolve().parents[2]
+    probe = ("const m = await import(process.argv[1]); const fs = await import('node:fs');"
+             "if (!fs.existsSync(m.chromium.executablePath())) process.exit(3);")
+    try:
+        r = subprocess.run(["node", "--input-type=module", "-e", probe, str(repo / "node_modules/playwright/index.mjs")],
+                           capture_output=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return f"node unavailable: {e}"
+    return None if r.returncode == 0 else "Playwright Chromium is not installed (npx playwright install chromium)"
+
+
+needs_chromium = pytest.mark.skipif(bool(_chromium_missing()), reason=_chromium_missing() or "")
+
+
+def stored(root: Path, source_id: str, kind: str, original: str, data: bytes, text: str, **extra) -> dict:
+    """A source written straight into the store (no capture), as add() would leave it."""
+    folder = root / S.STORE / source_id
+    folder.mkdir(parents=True)
+    (folder / original).write_bytes(data)
+    (folder / "text.txt").write_text(text, encoding="utf-8")
+    entry = {"id": source_id, "kind": kind, "title": extra.pop("title", "Bài viết thử"), "url": extra.pop("url", None),
+             "publisher": extra.pop("publisher", None), "retrieved": "2026-12-01", "addedBy": "assistant", "sha256": "0" * 64,
+             "pages": extra.pop("pages", None), "chars": len(text), "textLayer": bool(text.strip()), **extra}
+    index = S.load_index(root)
+    index[source_id] = entry
+    (root / S.INDEX).write_text(json.dumps(index, ensure_ascii=False), encoding="utf-8")
+    return entry
+
+
+def mhtml(html: str) -> bytes:
+    """A single-page MHTML snapshot like the one Chromium's Page.captureSnapshot writes."""
+    import quopri
+    body = quopri.encodestring(html.encode("utf-8")).decode("ascii").replace("\n", "\r\n")
+    return ("From: <Saved by Blink>\r\nSnapshot-Content-Location: https://bao.example/bai\r\nSubject: T\r\n"
+            "MIME-Version: 1.0\r\nContent-Type: multipart/related;\r\n\ttype=\"text/html\";\r\n\tboundary=\"----B\"\r\n\r\n\r\n"
+            "------B\r\nContent-Type: text/html\r\nContent-ID: <frame-1@mhtml.blink>\r\n"
+            "Content-Transfer-Encoding: quoted-printable\r\nContent-Location: https://bao.example/bai\r\n\r\n"
+            + body + "\r\n------B--\r\n").encode("ascii")
+
+
+ARTICLE = ("<!doctype html><html><head><meta charset='utf-8'><title>Bài</title></head>"
+           "<body style='font:20px sans-serif;margin:40px;width:900px'><h1>Tiêu đề bài báo</h1>"
+           "<p>Câu mở đầu không liên quan gì đến số liệu khảo sát của năm nay ở đây.</p>"
+           "<p id='q'>Theo khảo sát, tỷ lệ <b>chuyển đổi</b> tăng <i>mạnh</i> sau khi doanh nghiệp chạy quảng cáo video ngắn.</p>"
+           "<div style='display:none'>Đoạn ẩn tỷ lệ chuyển đổi bí mật</div><p>Đoạn cuối.</p></body></html>")
+ARTICLE_TEXT = ("Tiêu đề bài báo\n\nCâu mở đầu không liên quan gì đến số liệu khảo sát của năm nay ở đây.\n\n"
+                "Theo khảo sát, tỷ lệ chuyển đổi tăng mạnh sau khi doanh nghiệp chạy quảng cáo video ngắn.\n\nĐoạn cuối.")
+
+
+def png_size(path: Path) -> tuple[int, int]:
+    from PIL import Image
+    with Image.open(path) as im:
+        assert im.format == "PNG"
+        return im.size
+
+
+def shot_files(root: Path) -> list[str]:
+    return sorted(p.name for p in (root / "inbox").iterdir())
+
+
+def check_shot(root: Path, name: str, source_id: str) -> dict:
+    assert name == f"{source_id}-1.png"
+    assert shot_files(root) == [name, f"{name}.license.json"]
+    png_size(root / "inbox" / name)
+    side = json.loads((root / "inbox" / f"{name}.license.json").read_text(encoding="utf-8"))
+    assert side["license"] == "Quotation" and side["source_id"] == source_id and side["retrieved"] == "2026-12-01"
+    for r in side["quoteRects"]:
+        assert len(r) == 4 and all(0 <= v <= 1 for v in r) and r[2] > 0 and r[3] > 0 and r[0] + r[2] <= 1 and r[1] + r[3] <= 1
+    return side
+
+
+@needs_chromium
+def test_shot_web_quote_in_one_node(root):
+    stored(root, "bai-bao-11111111", "web", "original.mhtml", mhtml(ARTICLE), ARTICLE_TEXT,
+           url="https://bao.example/bai", publisher="Báo Thử")
+    name = S.shot(root, "bai-bao-11111111", "sau khi doanh nghiệp chạy quảng cáo")
+    side = check_shot(root, name, "bai-bao-11111111")
+    assert side["source_url"] == "https://bao.example/bai" and side["author"] == "Báo Thử"
+    assert len(side["quoteRects"]) == 1
+    w, h = png_size(root / "inbox" / name)
+    assert w > h  # the paragraph, not the whole page
+
+
+@needs_chromium
+def test_shot_web_quote_across_inline_tags_and_blocks(root):
+    stored(root, "bai-bao-22222222", "web", "original.mhtml", mhtml(ARTICLE), ARTICLE_TEXT, url="https://bao.example/bai")
+    name = S.shot(root, "bai-bao-22222222", "TỶ LỆ chuyển   đổi tăng mạnh")
+    side = check_shot(root, name, "bai-bao-22222222")
+    assert side["author"] == "Bài viết thử"  # no publisher: the title
+    assert len(side["quoteRects"]) == 1  # three text nodes on one line merge into one box
+    # across two paragraphs: innerText puts a break between blocks, the quote has a space there
+    S.shot(root, "bai-bao-22222222", "khảo sát của năm nay ở đây. Theo khảo sát, tỷ lệ")
+    side2 = json.loads((root / "inbox" / "bai-bao-22222222-2.png.license.json").read_text(encoding="utf-8"))
+    assert len(side2["quoteRects"]) == 2
+    a, b = side2["quoteRects"]
+    assert b[1] > a[1]  # reading order: the second paragraph is lower
+
+
+@needs_chromium
+def test_shot_web_hidden_text_and_missing_quote_are_not_found(root):
+    stored(root, "bai-bao-33333333", "web", "original.mhtml", mhtml(ARTICLE), ARTICLE_TEXT)
+    for quote in ("tỷ lệ chuyển đổi bí mật", "tỷ lệ chuyển đổi giảm mạnh"):
+        with pytest.raises(S.SourceError, match="Không tìm thấy đoạn trích"):
+            S.shot(root, "bai-bao-33333333", quote)
+    assert shot_files(root) == []
+
+
+def test_shot_pdf_on_given_page_and_found_without_page(root):
+    pdf = make_pdf(root / "x.pdf", [["Trang mot gioi thieu chung."],
+                                    ["Mo dau trang hai.", "Ket qua cho thay infor-", "mation duoc chia se rong."]])
+    text = "Trang mot gioi thieu chung.\n\f Mo dau trang hai.\nKet qua cho thay infor-\nmation duoc chia se rong.\n\f"
+    stored(root, "bao-cao-44444444", "pdf", "original.pdf", pdf.read_bytes(), text, pages=2, title="Báo cáo năm")
+    name = S.shot(root, "bao-cao-44444444", "cho thay information duoc", page=2)
+    side = check_shot(root, name, "bao-cao-44444444")
+    assert side["source_url"] == "library/sources/bao-cao-44444444" and side["author"] == "Báo cáo năm"
+    assert len(side["quoteRects"]) == 2 and side["quoteRects"][1][1] > side["quoteRects"][0][1]
+    second = S.shot(root, "bao-cao-44444444", "cho thay information duoc")
+    assert second == "bao-cao-44444444-2.png"
+    assert json.loads((root / "inbox" / f"{second}.license.json").read_text(encoding="utf-8"))["quoteRects"] == side["quoteRects"]
+    with pytest.raises(S.SourceError, match="Không tìm thấy đoạn trích"):
+        S.shot(root, "bao-cao-44444444", "cho thay information duoc", page=1)
+    with pytest.raises(S.SourceError, match="2 trang"):
+        S.shot(root, "bao-cao-44444444", "cho thay information duoc", page=3)
+
+
+def test_shot_pdf_quote_not_found_writes_nothing(root, monkeypatch, capsys):
+    pdf = make_pdf(root / "x.pdf", [["Mot trang duy nhat co chu."]])
+    stored(root, "bao-cao-55555555", "pdf", "original.pdf", pdf.read_bytes(), "Mot trang duy nhat co chu.\n\f", pages=1)
+    cli = _cli(monkeypatch, root)
+    assert cli.main(["shot", "bao-cao-55555555", "--quote", "khong co trong tai lieu nay"]) == 1
+    assert "Không tìm thấy đoạn trích" in capsys.readouterr().err
+    assert shot_files(root) == [] and not list((root / S.STORE).glob(".shot-*"))
+    assert cli.main(["shot", "bao-cao-55555555", "--quote", "trang duy nhat co"]) == 0
+    assert capsys.readouterr().out.strip() == "bao-cao-55555555-1.png"
+
+
+def test_shot_image_whole_and_rect(root, monkeypatch, capsys):
+    import io
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (400, 300), "white").save(buf, "PNG")
+    stored(root, "anh-chup-66666666", "image", "original.png", buf.getvalue(), "", publisher="Cổng thông tin")
+    whole = S.shot(root, "anh-chup-66666666", "đoạn chữ trên ảnh")
+    side = check_shot(root, whole, "anh-chup-66666666")
+    assert png_size(root / "inbox" / whole) == (400, 300) and side["quoteRects"] == [] and side["author"] == "Cổng thông tin"
+    cli = _cli(monkeypatch, root)
+    assert cli.main(["shot", "anh-chup-66666666", "--quote", "đoạn chữ trên ảnh", "--rect", "100,100,200,50"]) == 0
+    cut = capsys.readouterr().out.strip()
+    assert cut == "anh-chup-66666666-2.png"
+    w, h = png_size(root / "inbox" / cut)
+    rects = json.loads((root / "inbox" / f"{cut}.license.json").read_text(encoding="utf-8"))["quoteRects"]
+    assert len(rects) == 1 and w > 200 and h > 50
+    x, y, rw, rh = rects[0]
+    assert abs(rw * w - 200) <= 1 and abs(rh * h - 50) <= 1 and 0 < x < 1 and 0 < y < 1
+    for bad in ("1,2,3", "350,10,100,10", "0,0,0,10", "a,b,c,d"):
+        assert cli.main(["shot", "anh-chup-66666666", "--quote", "x", "--rect", bad]) == 1
+        assert capsys.readouterr().err.strip()
+
+
+def test_shot_refuses_text_sources_wrong_options_and_unknown_id(root):
+    stored(root, "ghi-chu-77777777", "text", "original.txt", b"Ghi chu", "Ghi chu dai hon mot chut.")
+    with pytest.raises(S.SourceError, match="văn bản"):
+        S.shot(root, "ghi-chu-77777777", "Ghi chu dai")
+    with pytest.raises(S.SourceError, match="Không có nguồn"):
+        S.shot(root, "khong-co-12345678", "abc")
+    with pytest.raises(S.SourceError, match="--rect"):
+        S.shot(root, "ghi-chu-77777777", "abc", rect=(0, 0, 5, 5))
+    assert shot_files(root) == []

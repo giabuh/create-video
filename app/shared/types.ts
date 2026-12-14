@@ -174,7 +174,7 @@ export type ServerEvent =
   | {type:'chatChanged'; chatId:string};
 export type ApiError = {error: string; details?: unknown};
 /** GET /api/samples: effects gallery clips from samples/index.json plus how many projects use each. */
-export type SampleItem = {group: 'transition' | 'anim' | 'motion'; name: string; title: string; description: string; file: string; uses: number};
+export type SampleItem = {group: 'transition' | 'anim' | 'motion' | 'kit'; name: string; title: string; description: string; file: string; uses: number};
 export type SamplesResponse = {items: SampleItem[]; missing?: true};
 
 /** projects/<slug>/script.json (contract: docs/superpowers/specs/2026-12-11-script-gate-and-playbooks-design.md). */

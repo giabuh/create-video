@@ -2,6 +2,7 @@
 import re
 
 from .facts import is_confirmed, loose_numbers, strict_tokens
+from .sourcing import claims
 
 ERROR_RULES = frozenset({
     "text_overflow",
@@ -12,6 +13,7 @@ ERROR_RULES = frozenset({
     "unconfirmed_fact",
     "footage_unconfirmed_text",
     "missing_credit",
+    "quotation_unlinked",
 })
 WARNING_RULES = frozenset({
     "line_unread",
@@ -264,6 +266,28 @@ def media_findings(uses: list[dict], media_index: dict, measure: dict, confirmed
                         t = int(fr["frame"]) / fps
                         raw.append(_finding("missing_credit", "error", scene, t, src, f"{src}: visible without credit block"))
 
+    return _dedup(raw)
+
+
+def quotation_findings(uses: list[dict], media_index: dict, script: dict | None) -> list[dict]:
+    """A source shot (licence Quotation) may only appear in a video whose script.json has a claim on its source.
+
+    `script` None means the project has no script.json: every quotation image is then an error."""
+    claimed = {c.get("source") for c in claims(script)} if isinstance(script, dict) else set()
+    raw: list[dict] = []
+    for use in uses:
+        src = use["src"]
+        ent = media_index.get(src)
+        if not isinstance(ent, dict) or ent.get("license") != "Quotation":
+            continue
+        sid = ent.get("source_id")
+        if script is None:
+            detail = f"{src}: quotation image of source {sid} in a project without script.json"
+        elif sid not in claimed:
+            detail = f"{src}: script.json has no claim on source {sid}"
+        else:
+            continue
+        raw.append(_finding("quotation_unlinked", "error", use.get("scene"), 0.0, src, detail))
     return _dedup(raw)
 
 

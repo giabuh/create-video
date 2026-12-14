@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ingest import ingest, slugify  # noqa: E402
+from ingest import LicenseError, ingest, read_license, slugify  # noqa: E402
 
 
 def ff(*args):
@@ -130,3 +130,49 @@ def test_ingest_plain_file_unchanged(tmp_path):
     assert ingest(inbox, lib) == ["plain.jpg"]
     idx = json.loads((lib / "media-index.json").read_text(encoding="utf-8"))
     assert set(idx["plain.jpg"].keys()) == {"type", "duration", "width", "height", "orientation", "description", "tags", "goodRanges"}
+
+
+def _quotation(inbox: Path, name: str, **over) -> Path:
+    img = inbox / name
+    _tiny_jpg(img)
+    side = {"source_url": "https://bao.example/bai", "author": "Báo Thử", "license": "Quotation", "retrieved": "2026-12-01",
+            "source_id": "bai-bao-11111111", "quoteRects": [[0.1, 0.2, 0.5, 0.1], [0, 0.35, 0.3, 0.1]], **over}
+    (inbox / f"{name}.license.json").write_text(json.dumps(side), encoding="utf-8")
+    return img
+
+
+def test_ingest_quotation_needs_a_saved_source(tmp_path, capsys):
+    inbox, lib = tmp_path / "inbox", tmp_path / "library"
+    inbox.mkdir()
+    lib.mkdir()
+    (lib / "sources-index.json").write_text(json.dumps({"bai-bao-11111111": {"id": "bai-bao-11111111"}}), encoding="utf-8")
+    _quotation(inbox, "bai-bao-11111111-1.png")
+    _quotation(inbox, "la-1.png", source_id="khong-co-12345678")
+    names = ingest(inbox, lib)
+    assert names == ["bai-bao-11111111-1.jpg"]
+    ent = json.loads((lib / "media-index.json").read_text(encoding="utf-8"))["bai-bao-11111111-1.jpg"]
+    assert ent["license"] == "Quotation" and ent["source_id"] == "bai-bao-11111111"
+    assert ent["quoteRects"] == [[0.1, 0.2, 0.5, 0.1], [0, 0.35, 0.3, 0.1]]
+    assert (inbox / "la-1.png").is_file() and "khong-co-12345678" in capsys.readouterr().out
+
+
+def test_read_license_quotation_rules(tmp_path):
+    index = {"bai-bao-11111111": {}}
+    ok = _quotation(tmp_path, "a.png")
+    assert read_license(ok, index)["source_id"] == "bai-bao-11111111"
+    for i, over in enumerate([{"source_id": "khong-co-12345678"}, {"source_id": None}, {"quoteRects": [[0.5, 0.5, 0.6, 0.1]]},
+                              {"quoteRects": [[0, 0, 1]]}, {"quoteRects": "x"}, {"quoteRects": [[0, 0, -0.1, 0.1]]}]):
+        bad = _quotation(tmp_path, f"b{i}.png", **over)
+        try:
+            read_license(bad, index)
+        except LicenseError:
+            continue
+        raise AssertionError(f"accepted {over}")
+    try:
+        read_license(ok)  # no source index at all
+    except LicenseError:
+        pass
+    else:
+        raise AssertionError("Quotation accepted without a source index")
+    other = _quotation(tmp_path, "c.png", license="CC BY 4.0")
+    assert "source_id" not in read_license(other, {}) and "quoteRects" not in read_license(other, {})

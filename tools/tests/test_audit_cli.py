@@ -192,3 +192,23 @@ def test_audit_caption_fact(tmp_path):
     assert res.returncode == 1
     data = json.loads((proj / "audit.json").read_text(encoding="utf-8"))
     assert any(e["rule"] == "unconfirmed_fact" and e["text"] == "0988123456" for e in data["errors"])
+
+
+def test_audit_quotation_unlinked_reads_script(tmp_path):
+    shot = {"type": "image", "width": 800, "height": 300, "license": "Quotation", "source_id": "bai-bao-11111111",
+            "source_url": "https://bao.example/bai", "author": "Báo Thử", "visibleText": []}
+    sb = {"brand": "demo", "scenes": [{"id": "s1", "duration": 2, "media": [],
+                                       "motion": [{"component": "Quote", "props": {"src": "bai-bao-11111111-1.jpg"}}]}]}
+    measure = {"fps": 30, "width": 1080, "height": 1920, "step": 6, "frames": [{"frame": 0, "blocks": [], "media": []}]}
+    proj = _setup_project(tmp_path, props=_base_props(), storyboard=sb, measure=measure, media_index={"bai-bao-11111111-1.jpg": shot})
+
+    def rules():
+        _run(proj, tmp_path)
+        return {e["rule"] for e in json.loads((proj / "audit.json").read_text(encoding="utf-8"))["errors"]}
+
+    assert "quotation_unlinked" in rules()  # no script.json
+    claim = {"id": "c1", "source": "bai-bao-11111111", "quote": "Theo khảo sát, tỷ lệ chuyển đổi tăng", "text": "t", "beats": []}
+    (proj / "script.json").write_text(json.dumps({"kind": "knowledge", "sourcing": {"claims": [{**claim, "source": "khac-22222222"}]}}))
+    assert "quotation_unlinked" in rules()
+    (proj / "script.json").write_text(json.dumps({"kind": "knowledge", "sourcing": {"claims": [claim]}}))
+    assert "quotation_unlinked" not in rules()
