@@ -406,7 +406,7 @@ export function ChatBody({
       write(cur => cur.text === text && (cur.key === key || !chatId) ? {...cur, text: '', files: []} : cur);
     }, files)) return;
     if (variant) {
-      toast({title: 'Mở video nguồn trong trình dựng rồi gửi lại /bien-the.', tone: 'info'});
+      toast({title: 'Mở video nguồn trong trình dựng rồi gửi lại /variant.', tone: 'info'});
       return;
     }
     const match = /^\/([\w-]+)(?:\s+([\s\S]*))?$/.exec(t);

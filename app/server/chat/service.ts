@@ -321,7 +321,7 @@ export class ChatService {
     const codex = chat.engine === 'codex';
     // Claude's streamed input and resumed threads can receive a slash command as plain text.
     const text = variantCommand.test(m.text)
-      ? 'Đọc ' + (codex ? '.agents' : '.claude') + '/skills/bien-the/SKILL.md và làm theo. ' + m.text.replace(variantCommand, '')
+      ? 'Đọc ' + (codex ? '.agents' : '.claude') + '/skills/variant/SKILL.md và làm theo. ' + m.text.replace(variantCommand, '')
       : codex && m.text.startsWith('/')
         ? codexPrompt(
             m.text,

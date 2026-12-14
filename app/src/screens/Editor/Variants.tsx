@@ -749,7 +749,7 @@ export function VariantWorkspace({
                   !(await chat.sendTo(
                     id,
                     variantCommand.test(intent.prompt)
-                      ? '/bien-the Bản mới đã được tạo tại projects/' +
+                      ? '/variant Bản mới đã được tạo tại projects/' +
                           id +
                           '. Chỉ làm trên bản này theo lựa chọn đã xác nhận. ' +
                           (intent.prompt.replace(variantCommand, '') || 'Đề xuất hướng phù hợp cho bản này.')

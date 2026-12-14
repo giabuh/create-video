@@ -1,6 +1,6 @@
 ---
-name: bien-the
-description: Tạo bản video thứ hai, thứ ba hoặc tiếp theo cho cùng dự án. Dùng /bien-the hoặc /bien-the nhanh cho Page 2 để chọn bản nguồn, Page và cách kể.
+name: variant
+description: Tạo bản video thứ hai, thứ ba hoặc tiếp theo cho cùng dự án. Dùng /variant hoặc /variant nhanh cho Page 2 để chọn bản nguồn, Page và cách kể.
 ---
 
 # Prepare another video in the current Reel Studio project
