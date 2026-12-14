@@ -14,7 +14,7 @@ template (`OpeningLine/`) before building a new one. Nothing else is needed.
   (`footage` | `image` | `none`), `formats` (`doc`, `ngang`), `seconds` [min, max], `layouts` [{id, title}],
   `example` (props for the preview clip; `"@A"` / `"@B"` are the two sample photos). Design facts only, no status.
 - `shared.tsx` (this folder): `useFitLines` / `useFitItems` (size that fits, never under the floor), `Marked` + `firstMarked`
-  (`splitMark`, `emphasisType`: the one emphasised phrase), `displayType`, `useSpringAt`, `Backdrop` (cover footage with a slow move;
+  (`splitMark`, `emphasisType`: the one emphasised phrase; `stroke` for an accent fill), `displayType`, `useSpringAt`, `Backdrop` (cover footage with a slow move;
   its credit is off, so always render `MediaCredit` next to it or web media loses its attribution). `index.ts` is generated.
 
 ## Token rule
@@ -38,7 +38,7 @@ Sizes are fractions of `useKit().short` or of the fitted font size, never fixed 
 5. Captions are white: whatever lies under the caption band must be footage, not paper.
 6. Every layout has its own entrance, never a plain fade or slide and never one of these as is: lines rising out of masks,
    strips unrolled from the left, a line opening into a band, a sheet sliding in with lines coming into focus, a flap dropped
-   like a departure board, a rail drawn through popping stops, cards dealt from the right, checks drawn in boxes.
+   like a departure board, a rail drawn through popping stops, cards dealt from the right, checks drawn in boxes, a label stamped on, viewfinder corners locking then a typed line, a dot stretching into a pill, a colour flooding in from a corner.
 7. One emphasised phrase per scene at most (`mark`), shown in the style's emphasis face.
 8. Both formats (1080x1920 and 1920x1080) unless `formats` says otherwise; branch on `area.width > area.height`.
 

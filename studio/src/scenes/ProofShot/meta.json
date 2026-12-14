@@ -1,0 +1,37 @@
+{
+  "id": "ProofShot",
+  "title": "Hình thật làm bằng chứng",
+  "ideaTypes": [
+    "proof"
+  ],
+  "useWhen": "Hình quay hoặc kết quả thật là bằng chứng: hình phủ kín khung, chỉ thêm một câu chú thích ngắn.",
+  "avoidWhen": "Chú thích dài hơn 8 từ (quá 80 ký tự thì bị từ chối); cần nêu nhiều thông tin; đầu người nằm đúng vùng chữ (đổi bố cục hoặc tâm hình).",
+  "needs": [
+    "footage"
+  ],
+  "formats": [
+    "doc",
+    "ngang"
+  ],
+  "seconds": [
+    3,
+    7
+  ],
+  "layouts": [
+    {
+      "id": "stamp",
+      "title": "Nhãn đóng dấu"
+    },
+    {
+      "id": "typed",
+      "title": "Chú thích gõ chữ"
+    }
+  ],
+  "example": {
+    "layout": "stamp",
+    "text": "Học viên tự thực hành tại lớp",
+    "mark": "tự thực hành",
+    "src": "@B",
+    "focusY": 1
+  }
+}

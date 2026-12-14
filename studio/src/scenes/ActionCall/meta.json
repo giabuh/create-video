@@ -1,0 +1,37 @@
+{
+  "id": "ActionCall",
+  "title": "Lời kêu gọi cuối video",
+  "ideaTypes": [
+    "cta"
+  ],
+  "useWhen": "Cảnh kết: một hành động duy nhất, nói trong một câu ngắn, có hình quay đi cùng.",
+  "avoidWhen": "Có hai hành động trở lên; câu dài hơn 7 từ (quá 60 ký tự thì bị từ chối); cần ghi giá, ngày hoặc số điện thoại chi tiết.",
+  "needs": [
+    "footage"
+  ],
+  "formats": [
+    "doc",
+    "ngang"
+  ],
+  "seconds": [
+    3,
+    7
+  ],
+  "layouts": [
+    {
+      "id": "pill",
+      "title": "Nút trên hình"
+    },
+    {
+      "id": "page",
+      "title": "Trang kết màu nhấn"
+    }
+  ],
+  "example": {
+    "layout": "pill",
+    "text": "Nhắn tin để được tư vấn",
+    "mark": "Nhắn tin",
+    "src": "@B",
+    "focusY": 0.75
+  }
+}

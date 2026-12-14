@@ -420,7 +420,27 @@
   "slug": "video-quang-cao-facebook"
  },
  {
+  "name": "ActionCall",
+  "ownsExit": true,
+  "slug": "scene"
+ },
+ {
+  "name": "BigNumber",
+  "ownsExit": true,
+  "slug": "scene"
+ },
+ {
+  "name": "ConceptNote",
+  "ownsExit": true,
+  "slug": "scene"
+ },
+ {
   "name": "KeyStatement",
+  "ownsExit": true,
+  "slug": "scene"
+ },
+ {
+  "name": "OfferLine",
   "ownsExit": true,
   "slug": "scene"
  },
@@ -430,7 +450,27 @@
   "slug": "scene"
  },
  {
+  "name": "PlaceTime",
+  "ownsExit": true,
+  "slug": "scene"
+ },
+ {
   "name": "PointList",
+  "ownsExit": true,
+  "slug": "scene"
+ },
+ {
+  "name": "ProofShot",
+  "ownsExit": true,
+  "slug": "scene"
+ },
+ {
+  "name": "SideBySide",
+  "ownsExit": true,
+  "slug": "scene"
+ },
+ {
+  "name": "SourceQuote",
   "ownsExit": true,
   "slug": "scene"
  },

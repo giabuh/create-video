@@ -66,13 +66,14 @@ export const emphasisType = (s: VideoStyle): React.CSSProperties => ({
 export const firstMarked = (items: string[], mark?: string) => items.findIndex((l) => splitMark(l, mark) !== null);
 
 /** A text with its emphasised phrase (if it has one): the stroke under the phrase is a background, so the phrase can wrap like any other text. */
-export const Marked: React.FC<{text: string; mark?: string; drawn: number}> = ({text, mark, drawn}) => {
+export const Marked: React.FC<{text: string; mark?: string; drawn: number; stroke?: string}> = ({text, mark, drawn, stroke}) => {
   const s = useStyle();
   const parts = splitMark(text, mark);
   if (!parts) return <>{text}</>;
+  const c = stroke ?? s.color.accent; // on an accent fill the caller passes another light colour
   return (
     <>{parts[0]}
-      <span style={{...emphasisType(s), backgroundImage: `linear-gradient(${s.color.accent}, ${s.color.accent})`, backgroundRepeat: 'no-repeat',
+      <span style={{...emphasisType(s), backgroundImage: `linear-gradient(${c}, ${c})`, backgroundRepeat: 'no-repeat',
         backgroundPosition: '0 90%', backgroundSize: `${drawn * 100}% 0.2em`}}>{parts[1]}</span>{parts[2]}</>
   );
 };
