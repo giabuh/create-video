@@ -1,0 +1,46 @@
+{
+ "page": 1,
+ "per_page": 1,
+ "total_results": 1,
+ "videos": [
+  {
+   "id": 8617236,
+   "width": 2160,
+   "height": 3840,
+   "duration": 14,
+   "url": "https://www.pexels.com/video/students-8617236/",
+   "image": "https://images.pexels.com/videos/8617236/pictures/preview-0.jpg",
+   "user": {
+    "id": 1,
+    "name": "Mikhail Nilov",
+    "url": "https://www.pexels.com/@mikhail-nilov"
+   },
+   "video_files": [
+    {
+     "id": 1,
+     "quality": "uhd",
+     "file_type": "video/mp4",
+     "width": 2160,
+     "height": 3840,
+     "link": "https://videos.pexels.com/video-files/8617236/8617236-uhd_2160_3840_25fps.mp4"
+    },
+    {
+     "id": 2,
+     "quality": "hd",
+     "file_type": "video/mp4",
+     "width": 1080,
+     "height": 1920,
+     "link": "https://videos.pexels.com/video-files/8617236/8617236-hd_1080_1920_25fps.mp4"
+    },
+    {
+     "id": 3,
+     "quality": "sd",
+     "file_type": "video/mp4",
+     "width": 540,
+     "height": 960,
+     "link": "https://videos.pexels.com/video-files/8617236/8617236-sd_540_960_25fps.mp4"
+    }
+   ]
+  }
+ ]
+}

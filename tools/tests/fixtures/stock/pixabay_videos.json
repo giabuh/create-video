@@ -1,0 +1,56 @@
+{
+ "total": 2,
+ "totalHits": 2,
+ "hits": [
+  {
+   "id": 125,
+   "pageURL": "https://pixabay.com/videos/id-125/",
+   "type": "film",
+   "tags": "flowers, yellow",
+   "duration": 12,
+   "user_id": 1281706,
+   "user": "Coverr-Free-Footage",
+   "videos": {
+    "large": {
+     "url": "https://cdn.pixabay.com/video/2015/08/08/125-135736646_large.mp4",
+     "width": 3840,
+     "height": 2160,
+     "size": 6615235,
+     "thumbnail": "https://cdn.pixabay.com/video/2015/08/08/125-135736646_large.jpg"
+    },
+    "medium": {
+     "url": "https://cdn.pixabay.com/video/2015/08/08/125-135736646_medium.mp4",
+     "width": 1920,
+     "height": 1080,
+     "size": 3562083,
+     "thumbnail": "https://cdn.pixabay.com/video/2015/08/08/125-135736646_medium.jpg"
+    }
+   }
+  },
+  {
+   "id": 473,
+   "pageURL": "https://pixabay.com/videos/id-473/",
+   "type": "film",
+   "tags": "sea",
+   "duration": 8,
+   "user_id": 2,
+   "user": "Someone",
+   "videos": {
+    "large": {
+     "url": "",
+     "width": 0,
+     "height": 0,
+     "size": 0,
+     "thumbnail": ""
+    },
+    "medium": {
+     "url": "https://cdn.pixabay.com/video/2016/01/01/473-medium.mp4",
+     "width": 1280,
+     "height": 720,
+     "size": 100,
+     "thumbnail": "https://cdn.pixabay.com/video/2016/01/01/473-medium.jpg"
+    }
+   }
+  }
+ ]
+}

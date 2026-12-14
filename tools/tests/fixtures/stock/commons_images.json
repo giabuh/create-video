@@ -1,0 +1,304 @@
+{
+ "batchcomplete": "",
+ "continue": {
+  "gsroffset": 8,
+  "continue": "gsroffset||"
+ },
+ "query": {
+  "pages": {
+   "200": {
+    "pageid": 200,
+    "ns": 6,
+    "title": "File:Nc.jpg",
+    "index": 3,
+    "imagerepository": "local",
+    "imageinfo": [
+     {
+      "size": 1000,
+      "width": 3926,
+      "height": 2608,
+      "mime": "image/jpeg",
+      "mediatype": "BITMAP",
+      "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Nc.jpg/320px-Nc.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Nc.jpg?utm_source=commons.wikimedia.org",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Nc.jpg",
+      "extmetadata": {
+       "LicenseShortName": {
+        "value": "CC BY-NC-SA 4.0",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Restrictions": {
+        "value": "",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Artist": {
+        "value": "X",
+        "source": "commons-desc-page",
+        "hidden": ""
+       }
+      }
+     }
+    ]
+   },
+   "201": {
+    "pageid": 201,
+    "ns": 6,
+    "title": "File:Nonfree.jpg",
+    "index": 4,
+    "imagerepository": "local",
+    "imageinfo": [
+     {
+      "size": 1000,
+      "width": 3926,
+      "height": 2608,
+      "mime": "image/jpeg",
+      "mediatype": "BITMAP",
+      "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Nonfree.jpg/320px-Nonfree.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Nonfree.jpg?utm_source=commons.wikimedia.org",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Nonfree.jpg",
+      "extmetadata": {
+       "LicenseShortName": {
+        "value": "CC BY-SA 4.0",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "NonFree": {
+        "value": "true",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Restrictions": {
+        "value": "",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Artist": {
+        "value": "X",
+        "source": "commons-desc-page",
+        "hidden": ""
+       }
+      }
+     }
+    ]
+   },
+   "202": {
+    "pageid": 202,
+    "ns": 6,
+    "title": "File:Restricted.jpg",
+    "index": 5,
+    "imagerepository": "local",
+    "imageinfo": [
+     {
+      "size": 1000,
+      "width": 3926,
+      "height": 2608,
+      "mime": "image/jpeg",
+      "mediatype": "BITMAP",
+      "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Restricted.jpg/320px-Restricted.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Restricted.jpg?utm_source=commons.wikimedia.org",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Restricted.jpg",
+      "extmetadata": {
+       "LicenseShortName": {
+        "value": "CC BY-SA 4.0",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Restrictions": {
+        "value": "trademarked",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Artist": {
+        "value": "X",
+        "source": "commons-desc-page",
+        "hidden": ""
+       }
+      }
+     }
+    ]
+   },
+   "203": {
+    "pageid": 203,
+    "ns": 6,
+    "title": "File:Nolicence.jpg",
+    "index": 6,
+    "imagerepository": "local",
+    "imageinfo": [
+     {
+      "size": 1000,
+      "width": 3926,
+      "height": 2608,
+      "mime": "image/jpeg",
+      "mediatype": "BITMAP",
+      "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Nolicence.jpg/320px-Nolicence.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Nolicence.jpg?utm_source=commons.wikimedia.org",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Nolicence.jpg",
+      "extmetadata": {
+       "Restrictions": {
+        "value": "",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Artist": {
+        "value": "X",
+        "source": "commons-desc-page",
+        "hidden": ""
+       }
+      }
+     }
+    ]
+   },
+   "204": {
+    "pageid": 204,
+    "ns": 6,
+    "title": "File:Noartist.jpg",
+    "index": 7,
+    "imagerepository": "local",
+    "imageinfo": [
+     {
+      "size": 1000,
+      "width": 3926,
+      "height": 2608,
+      "mime": "image/jpeg",
+      "mediatype": "BITMAP",
+      "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Noartist.jpg/320px-Noartist.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Noartist.jpg?utm_source=commons.wikimedia.org",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Noartist.jpg",
+      "extmetadata": {
+       "LicenseShortName": {
+        "value": "CC0",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Restrictions": {
+        "value": "",
+        "source": "commons-desc-page",
+        "hidden": ""
+       }
+      }
+     }
+    ]
+   },
+   "205": {
+    "pageid": 205,
+    "ns": 6,
+    "title": "File:Diagram.svg",
+    "index": 8,
+    "imagerepository": "local",
+    "imageinfo": [
+     {
+      "size": 1000,
+      "width": 3926,
+      "height": 2608,
+      "mime": "image/svg+xml",
+      "mediatype": "DRAWING",
+      "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Diagram.svg/320px-Diagram.svg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Diagram.svg?utm_source=commons.wikimedia.org",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Diagram.svg",
+      "extmetadata": {
+       "LicenseShortName": {
+        "value": "CC0",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Restrictions": {
+        "value": "",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Artist": {
+        "value": "X",
+        "source": "commons-desc-page",
+        "hidden": ""
+       }
+      }
+     }
+    ]
+   },
+   "19792555": {
+    "pageid": 19792555,
+    "ns": 6,
+    "title": "File:Grande_salle.jpg",
+    "index": 2,
+    "imagerepository": "local",
+    "imageinfo": [
+     {
+      "size": 1000,
+      "width": 3926,
+      "height": 2608,
+      "mime": "image/jpeg",
+      "mediatype": "BITMAP",
+      "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Grande_salle.jpg/320px-Grande_salle.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Grande_salle.jpg?utm_source=commons.wikimedia.org",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Grande_salle.jpg",
+      "extmetadata": {
+       "LicenseShortName": {
+        "value": "CC BY 2.5",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by/2.5",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Restrictions": {
+        "value": "",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Artist": {
+        "value": "<p><a href=\"//commons.wikimedia.org/wiki/User:Jastrow\" title=\"User:Jastrow\">Marie-Lan Nguyen &amp; co</a>\n</p>",
+        "source": "commons-desc-page",
+        "hidden": ""
+       }
+      }
+     }
+    ]
+   },
+   "113138149": {
+    "pageid": 113138149,
+    "ns": 6,
+    "title": "File:Lop_hoc.png",
+    "index": 1,
+    "imagerepository": "local",
+    "imageinfo": [
+     {
+      "size": 1000,
+      "width": 1080,
+      "height": 1920,
+      "mime": "image/png",
+      "mediatype": "BITMAP",
+      "thumburl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Lop_hoc.png/320px-Lop_hoc.png",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Lop_hoc.png?utm_source=commons.wikimedia.org",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Lop_hoc.png",
+      "extmetadata": {
+       "LicenseShortName": {
+        "value": "CC0",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "LicenseUrl": {
+        "value": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Restrictions": {
+        "value": "",
+        "source": "commons-desc-page",
+        "hidden": ""
+       },
+       "Artist": {
+        "value": "Nguyễn Văn A",
+        "source": "commons-desc-page",
+        "hidden": ""
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}
