@@ -382,6 +382,23 @@ def test_shot_web_quote_across_inline_tags_and_blocks(root):
 
 
 @needs_chromium
+def test_shot_web_emoji_before_quote_and_non_ascii_path(tmp_path):
+    root = tmp_path / "thư mục"
+    (root / "inbox").mkdir(parents=True)
+    plain = ARTICLE.replace("<p id='q'>", "<p id='q' style='white-space:nowrap'>")
+    stored(root, "bai-bao-88888888", "web", "original.mhtml", mhtml(plain), ARTICLE_TEXT)
+    stored(root, "bai-bao-99999999", "web", "original.mhtml", mhtml(plain.replace("Theo khảo sát", "👉🔥 Theo khảo sát")),
+           ARTICLE_TEXT.replace("Theo khảo sát", "👉🔥 Theo khảo sát"))
+    rects = []
+    for sid in ("bai-bao-88888888", "bai-bao-99999999"):
+        name = S.shot(root, sid, "chuyển đổi tăng mạnh sau khi")
+        rects.append(json.loads((root / "inbox" / f"{name}.license.json").read_text(encoding="utf-8"))["quoteRects"])
+        assert len(rects[-1]) == 1
+    (a,), (b,) = rects
+    assert abs(a[2] - b[2]) < 0.01 and b[0] > a[0]  # same width, shifted right by the emoji, not by a wrong offset
+
+
+@needs_chromium
 def test_shot_web_hidden_text_and_missing_quote_are_not_found(root):
     stored(root, "bai-bao-33333333", "web", "original.mhtml", mhtml(ARTICLE), ARTICLE_TEXT)
     for quote in ("tỷ lệ chuyển đổi bí mật", "tỷ lệ chuyển đổi giảm mạnh"):
@@ -440,6 +457,18 @@ def test_shot_image_whole_and_rect(root, monkeypatch, capsys):
     for bad in ("1,2,3", "350,10,100,10", "0,0,0,10", "a,b,c,d"):
         assert cli.main(["shot", "anh-chup-66666666", "--quote", "x", "--rect", bad]) == 1
         assert capsys.readouterr().err.strip()
+
+
+def test_shot_image_uses_the_upright_photo(root):
+    import io
+    from PIL import Image
+    exif = Image.Exif()
+    exif[0x0112] = 6  # rotate 90 degrees when shown
+    buf = io.BytesIO()
+    Image.new("RGB", (400, 200), "white").save(buf, "JPEG", exif=exif)
+    stored(root, "anh-xoay-12121212", "image", "original.jpg", buf.getvalue(), "")
+    assert png_size(root / "inbox" / S.shot(root, "anh-xoay-12121212", "x")) == (200, 400)
+    assert S.shot(root, "anh-xoay-12121212", "x", rect=(0, 0, 150, 300)) == "anh-xoay-12121212-2.png"
 
 
 def test_shot_refuses_text_sources_wrong_options_and_unknown_id(root):

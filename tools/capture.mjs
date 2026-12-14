@@ -215,7 +215,8 @@ function locateQuote({quote, pad, maxSpan}) {
         continue;
       }
       const ch = String.fromCodePoint(text.codePointAt(i));
-      for (const u of (MAP[ch] ?? ch).toLowerCase()) { out.push(u); where.push(i); }
+      const low = (MAP[ch] ?? ch).toLowerCase();
+      for (let q = 0; q < low.length; q++) { out.push(low[q]); where.push(i); } // UTF-16 units, like indexOf
       i += ch.length;
     }
     if (out.length && out[out.length - 1] === ' ') { out.pop(); where.pop(); }
@@ -232,7 +233,7 @@ function locateQuote({quote, pad, maxSpan}) {
     return document.body;
   };
   const raw = [], from = [], to = []; // per UTF-16 unit of raw: [node, offset] at its start and end, or null
-  const push = (s, a, b) => { for (const u of s) { raw.push(u); from.push(a); to.push(b); } };
+  const push = (s, a, b) => { for (let q = 0; q < s.length; q++) { raw.push(s[q]); from.push(a); to.push(b); } };
   let lastBlock = null;
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {

@@ -481,6 +481,11 @@ def _image_size(path: Path) -> tuple[int, int]:
 
 
 def _shot_image(original: Path, rect: tuple[int, int, int, int] | None, out: Path) -> list[list[float]]:
+    # ffmpeg turns a photo upright from its EXIF orientation, so size and crop are read from that upright copy
+    upright = out.with_name("upright.png")
+    _run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-protocol_whitelist", "file", "-f", _DEMUXER[original.suffix.lower()],
+          "-i", str(original), "-frames:v", "1", str(upright)])
+    original = upright
     width, height = _image_size(original)
     if rect is None:
         x, y, w, h, rects = 0, 0, width, height, []
