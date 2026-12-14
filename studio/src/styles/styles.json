@@ -1,11 +1,10 @@
 [
   {
-    "id": "base",
-    "title": "Cơ bản",
-    "description": "Kiểu trung tính: màu thương hiệu, chữ mặc định.",
+    "id": "sang",
+    "title": "Sáng rõ",
+    "description": "Hình quay phủ kín khung, chữ đậm cỡ lớn, một cụm từ nhấn bằng chữ nghiêng có chân; nền chữ luôn sáng như giấy.",
     "defaultFor": [
-      "ad",
-      "knowledge"
+      "ad"
     ]
   }
 ]

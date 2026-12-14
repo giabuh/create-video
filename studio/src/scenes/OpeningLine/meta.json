@@ -1,0 +1,41 @@
+{
+  "id": "OpeningLine",
+  "title": "Câu mở đầu trên hình quay",
+  "ideaTypes": [
+    "opening"
+  ],
+  "useWhen": "Câu mở gồm một đến ba cụm ngắn, có hình quay phủ kín khung làm nền.",
+  "avoidWhen": "Câu dài hơn 14 từ, hoặc mặt người nằm đúng vùng chữ (đổi bố cục hoặc tâm hình).",
+  "needs": [
+    "footage"
+  ],
+  "formats": [
+    "doc",
+    "ngang"
+  ],
+  "seconds": [
+    3,
+    7
+  ],
+  "layouts": [
+    {
+      "id": "low",
+      "title": "Chữ nằm dưới"
+    },
+    {
+      "id": "stacked",
+      "title": "Chữ xếp tầng"
+    }
+  ],
+  "example": {
+    "layout": "low",
+    "lines": [
+      "Học mãi",
+      "mà vẫn chưa",
+      "tự làm được?"
+    ],
+    "mark": "tự làm được",
+    "src": "@B",
+    "focusX": 1
+  }
+}

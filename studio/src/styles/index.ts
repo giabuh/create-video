@@ -4,20 +4,22 @@
 import React, {createContext, useContext, useMemo} from 'react';
 import type {MotionTokens} from '../kit/tokens';
 import {BRAND_COLOR_DEFAULTS, type Brand, type FullBrand} from '../types';
-import {base} from './base';
+import {sang} from './sang';
 
 export type VideoStyle = {
   id: string;
-  color: {ground: string; surface: string; ink: string; inkOnMedia: string; muted: string; accent: string; accentInk: string; scrim: string};
-  font: {display: string; body: string; displayWeight: number; bodyWeight: number; upper: boolean};
+  // accentInk: text on an accent fill; accentOnMedia: the emphasis colour for text on footage; scrim: local shade under text on footage
+  color: {ground: string; surface: string; ink: string; inkOnMedia: string; muted: string; accent: string; accentInk: string; accentOnMedia: string; scrim: string};
+  // emphasis*: the face of the one emphasised phrase in a line
+  font: {display: string; body: string; displayWeight: number; bodyWeight: number; upper: boolean; emphasis: string; emphasisWeight: number; emphasisItalic: boolean};
   shape: {radius: number; stroke: number};
   motion: MotionTokens;
 };
 export type StyleDef = (brand: FullBrand) => VideoStyle;
 
-export const STYLES: Record<string, StyleDef> = {base};
+export const STYLES: Record<string, StyleDef> = {sang};
 /** Style id used when the render props carry no videoStyle (every project made before video styles). */
-export const DEFAULT_STYLE = 'base';
+export const DEFAULT_STYLE = 'sang';
 
 const StyleContext = createContext<VideoStyle | null>(null);
 

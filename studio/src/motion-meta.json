@@ -420,8 +420,13 @@
   "slug": "video-quang-cao-facebook"
  },
  {
-  "name": "Probe",
-  "ownsExit": false,
+  "name": "KeyStatement",
+  "ownsExit": true,
+  "slug": "scene"
+ },
+ {
+  "name": "OpeningLine",
+  "ownsExit": true,
   "slug": "scene"
  }
 ]

@@ -1,0 +1,40 @@
+{
+  "id": "KeyStatement",
+  "title": "Câu khẳng định cần nhớ",
+  "ideaTypes": [
+    "statement"
+  ],
+  "useWhen": "Một câu khẳng định ngắn người xem cần nhớ, có hình quay đi cùng.",
+  "avoidWhen": "Câu dài hơn 14 từ, hoặc ý cần con số, danh sách hay so sánh.",
+  "needs": [
+    "footage"
+  ],
+  "formats": [
+    "doc",
+    "ngang"
+  ],
+  "seconds": [
+    3,
+    6
+  ],
+  "layouts": [
+    {
+      "id": "band",
+      "title": "Dải chữ ngang hình"
+    },
+    {
+      "id": "sheet",
+      "title": "Chữ trên nền giấy"
+    }
+  ],
+  "example": {
+    "layout": "band",
+    "lines": [
+      "Học đến đâu,",
+      "thực hành ngay",
+      "đến đó"
+    ],
+    "mark": "thực hành ngay",
+    "src": "@B"
+  }
+}
