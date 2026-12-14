@@ -15,6 +15,7 @@ if (args[0] === 'app-server') {
     const {id, method, params: p} = JSON.parse(line);
     const reply = result => out({id, result});
     if (method === 'initialize') reply({});
+    if (method === 'config/read') reply({config: {}});
     if (method === 'account/rateLimits/read') {
       const now = Math.floor(Date.now()/1000);
       reply({rateLimits:{limitId:'codex',primary:{usedPercent:14,windowDurationMins:300,resetsAt:now+3600},
@@ -24,10 +25,11 @@ if (args[0] === 'app-server') {
       threadId = p.threadId ?? randomUUID();
       mode = p.threadId ? 'resume' : 'new';
       model = p.model;
-      access = p.sandbox + ' ' + p.approvalPolicy;
+      const profile = p.config?.default_permissions;
+      access = (profile ? 'read-only' : p.sandbox) + ' ' + p.approvalPolicy;
       dev = p.developerInstructions ? 'yes' : 'no';
-      const sandbox = {'read-only': {type: 'readOnly', networkAccess: false}, 'workspace-write': {type: 'workspaceWrite'}}[p.sandbox] ?? {type: 'dangerFullAccess'};
-      reply({thread: {id: threadId}, sandbox});
+      const sandbox = {'read-only': {type: 'readOnly', networkAccess: false}, 'workspace-write': {type: 'workspaceWrite'}}[profile ? 'read-only' : p.sandbox] ?? {type: 'dangerFullAccess'};
+      reply({thread: {id: threadId}, sandbox, ...(profile && {activePermissionProfile: {id: profile, extends: null}})});
     }
     if (method === 'turn/steer') reply({turnId});
     if (method === 'turn/interrupt') notify('turn/completed', {turn: {id: turnId, status: 'interrupted'}});

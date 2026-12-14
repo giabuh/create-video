@@ -1,12 +1,14 @@
 import {randomUUID} from 'node:crypto';
 import {spawn} from 'node:child_process';
+import {realpathSync, statSync} from 'node:fs';
+import path from 'node:path';
 import {createInterface} from 'node:readline';
 import type {ChatAnswer, ChatEvent, LimitInfo} from '../../shared/types.ts';
 import {repoRoot} from '../paths.ts';
 import {background} from '../resources.ts';
 import {childEnv} from './accounts.ts';
 import {shellCommand} from './codexStream.ts';
-import {RESEARCH_CODEX, RESEARCH_RESUME, RESEARCH_SCOPE, codexResearch, researchCommand, type ProviderTurn, type ResearchScope} from './provider.ts';
+import {RESEARCH_RESUME, RESEARCH_SCOPE, researchCommand, type ProviderTurn, type ResearchScope} from './provider.ts';
 import {codexAgents} from './agents.ts';
 import {codexBin} from './runner.ts';
 
@@ -76,6 +78,37 @@ function researchAnswer(method: string, p: Params, cwd: string, scope: ResearchS
   }
   if (method === 'item/fileChange/requestApproval') return {decision: 'decline'};
   if (method === 'item/permissions/requestApproval') return {permissions: {}, scope: 'turn'};
+}
+
+// A research thread runs under this permission profile: no network, no writes, and reads only of what the platform
+// needs to start a command (`:minimal`) and the directory of the Codex executable, which its sandbox re-executes. The
+// repository, the home directory and the source store stay unreadable inside the sandbox; the approved source commands
+// run outside it. Plugins and MCP servers run outside the sandbox too, so they are switched off for the thread.
+export const RESEARCH_PROFILE = 'reel-research';
+const RESEARCH_HINT = 'Shell commands here run in a sandbox that cannot read the repository and has no network. ' +
+  'Run each python3 tools/sources.py command with escalated permissions (sandbox_permissions "require_escalated", justification "source tool"); ' +
+  'the app approves only the source commands of this request and declines everything else.';
+function researchConfig(binDir: string, mcpServers: string[]) {
+  return {
+    'features.apps': false, 'features.browser_use': false, 'features.computer_use': false, 'features.plugins': false,
+    mcp_servers: Object.fromEntries(mcpServers.map(name => [name, {enabled: false}])),
+    default_permissions: RESEARCH_PROFILE,
+    [`permissions.${RESEARCH_PROFILE}.filesystem`]: {':minimal': 'read', [binDir]: 'read'},
+    [`permissions.${RESEARCH_PROFILE}.network`]: {enabled: false},
+  };
+}
+
+// The real directory of the Codex executable, found the way spawn finds it.
+function codexBinDir(env: NodeJS.ProcessEnv): string {
+  const bin = codexBin();
+  const candidates = bin.includes('/') ? [bin] : (env.PATH ?? '').split(path.delimiter).filter(Boolean).map(dir => path.join(dir, bin));
+  for (const candidate of candidates) {
+    try {
+      const real = realpathSync(candidate);
+      if (statSync(real).isFile()) return path.dirname(real);
+    } catch { /* try the next PATH entry */ }
+  }
+  throw new Error('Không tìm thấy tệp chạy Codex nên không giới hạn được quyền đọc của lượt đọc nguồn');
 }
 
 function input(text: string, images: string[]) {
@@ -157,11 +190,12 @@ export async function runCodex(o: ProviderTurn): Promise<void> {
 }
 
 async function runServer(o: ProviderTurn): Promise<Terminal> {
-  if (o.access === 'research' && !codexResearch.enabled) throw new Error(RESEARCH_CODEX);
-  if (o.access === 'research' && o.resume) throw new Error(RESEARCH_RESUME);
-  if (o.access === 'research' && !o.research) throw new Error(RESEARCH_SCOPE);
-  const started = Date.now(), cwd = repoRoot();
-  const child = spawn(codexBin(), ['app-server'], {cwd, env: childEnv(o.account), stdio: 'pipe'});
+  const research = o.access === 'research';
+  if (research && o.resume) throw new Error(RESEARCH_RESUME);
+  if (research && !o.research) throw new Error(RESEARCH_SCOPE);
+  const started = Date.now(), cwd = repoRoot(), env = childEnv(o.account);
+  const binDir = research ? codexBinDir(env) : '';
+  const child = spawn(codexBin(), ['app-server'], {cwd, env, stdio: 'pipe'});
   background(child.pid);
   const exited = new Promise<void>(resolve => child.once('close', () => resolve()));
   const lines = createInterface({input: child.stdout});
@@ -188,7 +222,7 @@ async function runServer(o: ProviderTurn): Promise<Terminal> {
   const send = (message: Params) => child.stdin.write(JSON.stringify(message) + '\n');
   const requests = new Map<string, {rpcId: number | string; result: Request['result']}>();
   const steering = new Map<number, {resolve: () => void; reject: (error: Error) => void}>();
-  let nextId = 4, closed = false;
+  let nextId = 6, closed = false;
   let interruptTimeout: NodeJS.Timeout | undefined;
   function interrupt() {
     if (!turnId) {
@@ -243,22 +277,35 @@ async function runServer(o: ProviderTurn): Promise<Terminal> {
           else pending.resolve();
           continue;
         }
+        // A research thread never falls back to a plain sandbox when Codex refuses its settings.
+        if (error && research && (id === 2 || id === 5)) {
+          return failure({message: 'Codex không áp dụng được giới hạn quyền cho lượt đọc nguồn nên lượt này đã dừng. Hãy cập nhật Codex. (' + (error.message ?? '') + ')'});
+        }
         if (error) return failure(error);
         if (id === 1) {
           send({method: 'initialized'});
-          const research = o.access === 'research';
-          const sandbox = o.access === 'full' ? 'danger-full-access' : o.access === 'read' || research ? 'read-only' : 'workspace-write';
-          send({id: 2, method: o.resume ? 'thread/resume' : 'thread/start', params: {
-            ...(o.resume && {threadId: o.sessionId, excludeTurns: true}),
-            cwd, model: o.model, developerInstructions: o.systemAppend, sandbox,
-            approvalPolicy: sandbox === 'workspace-write' || research ? 'on-request' : 'never', approvalsReviewer: 'user',
-            ...(research && {config: {'features.apps': false, 'features.browser_use': false, 'features.computer_use': false}}),
+          // The thread config can only switch off MCP servers by name, so a research turn reads their names first.
+          if (research) send({id: 5, method: 'config/read', params: {cwd}});
+          else {
+            const sandbox = o.access === 'full' ? 'danger-full-access' : o.access === 'read' ? 'read-only' : 'workspace-write';
+            send({id: 2, method: o.resume ? 'thread/resume' : 'thread/start', params: {
+              ...(o.resume && {threadId: o.sessionId, excludeTurns: true}),
+              cwd, model: o.model, developerInstructions: o.systemAppend, sandbox,
+              approvalPolicy: sandbox === 'workspace-write' ? 'on-request' : 'never', approvalsReviewer: 'user',
+            }});
+          }
+        } else if (id === 5) {
+          const servers = result?.config?.mcp_servers;
+          send({id: 2, method: 'thread/start', params: {
+            cwd, model: o.model, developerInstructions: o.systemAppend + '\n' + RESEARCH_HINT,
+            approvalPolicy: 'on-request', approvalsReviewer: 'user',
+            config: researchConfig(binDir, servers && typeof servers === 'object' ? Object.keys(servers) : []),
           }});
         } else if (id === 2) {
-          const policy = result.sandbox?.type;
-          // A research turn fails closed: exactly read-only without network, and no permission profile on top.
-          const wider = o.access === 'research'
-            ? policy !== 'readOnly' || result.sandbox.networkAccess !== false || result.activePermissionProfile != null
+          const policy = result.sandbox?.type, profile = result.activePermissionProfile;
+          // A research turn fails closed: exactly the research profile, read-only and without network.
+          const wider = research
+            ? profile?.id !== RESEARCH_PROFILE || profile.extends != null || policy !== 'readOnly' || result.sandbox.networkAccess !== false
             : policy && o.access !== 'full' && policy !== 'readOnly' && (o.access === 'read' || policy !== 'workspaceWrite');
           if (wider) {
             throw new Error('Codex trả về quyền truy cập rộng hơn yêu cầu');
@@ -276,12 +323,12 @@ async function runServer(o: ProviderTurn): Promise<Terminal> {
       }
       if (id != null) {
         const current = !o.signal.aborted && threadId && p.threadId === threadId && p.turnId === turnId;
-        const policy = current && o.access === 'research' ? researchAnswer(method, p, cwd, o.research) : undefined;
+        const policy = current && research ? researchAnswer(method, p, cwd, o.research) : undefined;
         if (policy) {
           send({id, result: policy});
           continue;
         }
-        const request = current && o.access !== 'research' && userRequest(method, p, toolDetails.get(p.itemId));
+        const request = current && !research && userRequest(method, p, toolDetails.get(p.itemId));
         if (!request) {
           send({id, error: {code: -32601, message: 'Yêu cầu không được hỗ trợ'}});
         } else {
@@ -300,6 +347,8 @@ async function runServer(o: ProviderTurn): Promise<Terminal> {
         }
         continue;
       }
+      // An MCP server runs outside the sandbox: one that still starts ends a research turn.
+      if (research && method === 'mcpServer/startupStatus/updated') throw new Error('Codex trả về quyền truy cập rộng hơn yêu cầu');
       if (method === 'warning' && (!p.threadId || p.threadId === threadId)) {
         o.onEvent({kind: 'notice', text: p.message});
         continue;

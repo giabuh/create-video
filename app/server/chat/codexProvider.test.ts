@@ -3,13 +3,12 @@ import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import type {ChatEvent, LimitInfo} from '../../shared/types.ts';
 import type {ProviderControls, ProviderTurn} from './provider.ts';
 import {runCodex} from './codexProvider.ts';
-import {codexResearch} from './provider.ts';
 
 beforeEach(() => {
   vi.stubEnv('REEL_CODEX_BIN', path.join(import.meta.dirname, 'fixtures/codex-app-server.mjs'));
   vi.stubEnv('CLAUDECODE', 'strip-me');
 });
-afterEach(() => { vi.unstubAllEnvs(); codexResearch.enabled = false; });
+afterEach(() => { vi.unstubAllEnvs(); });
 
 const SCOPE = {slug: 'p1', files: ['/chat/a.pdf']};
 
@@ -135,16 +134,7 @@ it('refuses to send input when the effective sandbox is broader than requested',
   expect(threads).toEqual([]);
 });
 
-it('refuses a research turn while Codex research is not enabled', async () => {
-  vi.stubEnv('TEST_ACCESS', 'research');
-  const {events, threads} = await turn('research', {access: 'research', research: SCOPE});
-  expect(events).toEqual([{kind: 'error', message: 'Lượt đọc nguồn hiện chỉ chạy với Claude. Hãy chuyển sang Claude để đọc nguồn.'}]);
-  expect(threads).toEqual([]);
-});
-
-// The tests below cover the Codex research policy, kept but NOT ENABLED (codexResearch in provider.ts).
-it('runs a research turn read-only on a new thread and answers approvals by policy without asking', async () => {
-  codexResearch.enabled = true;
+it('runs a research turn under the research profile on a new thread and answers approvals by policy without asking', async () => {
   vi.stubEnv('TEST_ACCESS', 'research');
   const {events, threads} = await turn('research', {access: 'research', research: SCOPE});
   expect(events.some(e => e.kind === 'request')).toBe(false);
@@ -152,27 +142,41 @@ it('runs a research turn read-only on a new thread and answers approvals by poli
   expect(threads).toEqual(['thread-1']);
 });
 
-it.each(['workspaceWrite', 'network', 'missing', 'profile'])('stops a research turn when the thread reports %s', async sandbox => {
-  codexResearch.enabled = true;
+it.each(['workspaceWrite', 'network', 'missing', 'profile', 'none', 'extends'])('stops a research turn when the thread reports %s', async sandbox => {
   vi.stubEnv('TEST_ACCESS', 'research');
   vi.stubEnv('TEST_SANDBOX', sandbox);
   const {events, threads} = await turn('research', {access: 'research', research: SCOPE});
-  expect(events).toEqual([{kind: 'error', message: expect.stringContaining('quyền')}]);
+  expect(events).toEqual([{kind: 'error', message: 'Codex trả về quyền truy cập rộng hơn yêu cầu'}]);
+  expect(threads).toEqual([]);
+});
+
+it('stops a research turn when an MCP server starts', async () => {
+  vi.stubEnv('TEST_ACCESS', 'research');
+  vi.stubEnv('TEST_MCP', '1');
+  const {events, threads} = await turn('research', {access: 'research', research: SCOPE});
+  expect(events).toEqual([{kind: 'error', message: 'Codex trả về quyền truy cập rộng hơn yêu cầu'}]);
+  expect(threads).toEqual([]);
+});
+
+it('never starts a research turn when the Codex executable cannot be found', async () => {
+  vi.stubEnv('REEL_CODEX_BIN', '/missing-test-bin/codex');
+  const {events, threads} = await turn('research', {access: 'research', research: SCOPE});
+  expect(events).toEqual([{kind: 'error', message: expect.stringContaining('Không tìm thấy tệp chạy Codex')}]);
   expect(threads).toEqual([]);
 });
 
 it('never resumes a thread in a research turn', async () => {
-  codexResearch.enabled = true;
   const {events, threads} = await turn('research', {access: 'research', research: SCOPE, resume: true, sessionId: 'saved'});
   expect(events).toEqual([{kind: 'error', message: expect.stringContaining('phiên')}]);
   expect(threads).toEqual([]);
 });
 
-it('surfaces a rejected setting as the provider error', async () => {
-  codexResearch.enabled = true;
+it('ends a research turn in Vietnamese when Codex rejects the profile, without falling back', async () => {
   vi.stubEnv('TEST_ACCESS', 'research');
   vi.stubEnv('TEST_UNKNOWN_FLAG', '1');
-  expect((await turn('research', {access: 'research', research: SCOPE})).events).toEqual([{kind: 'error', message: 'unknown configuration key: features.browser_use'}]);
+  const {events, threads} = await turn('research', {access: 'research', research: SCOPE});
+  expect(events).toEqual([{kind: 'error', message: expect.stringMatching(/^Codex không áp dụng được giới hạn quyền cho lượt đọc nguồn.*unknown configuration key: default_permissions/)}]);
+  expect(threads).toEqual([]);
 });
 
 it.each([

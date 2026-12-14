@@ -1,7 +1,7 @@
 import {copyFile} from 'node:fs/promises';
 import path from 'node:path';
 import type {ChatMessage, ChatAnswer, ChatRun, QueuedMessage, ResearchRequest} from '../../shared/types.ts';
-import {RESEARCH_CODEX, codexResearch, type ProviderControls, type ProviderTurn} from './provider.ts';
+import type {ProviderControls, ProviderTurn} from './provider.ts';
 import {beginCheckpoint, finishCheckpoint, restoreCheckpoint} from './checkpoint.ts';
 
 import {randomUUID} from 'node:crypto';
@@ -480,9 +480,7 @@ export class ChatService {
         if (studioSlug && studio) {
           const raw = e.text;
           writes = writes.then(async () => {
-            if (studio.research !== undefined && chat.engine === 'codex' && !codexResearch.enabled) {
-              await save({kind: 'notice', text: RESEARCH_CODEX});
-            } else if (studio.research !== undefined) {
+            if (studio.research !== undefined) {
               const fields = studio.research && await researchFiles(id, studio.research);
               if (!fields) await save({kind: 'notice', text: 'Yêu cầu đọc nguồn không hợp lệ nên đã bị bỏ qua.'});
               else if (requested) await save({kind: 'notice', text: 'Mỗi lượt chỉ xin được một lượt đọc nguồn nên yêu cầu sau bị bỏ qua.'});
@@ -574,7 +572,7 @@ export class ChatService {
             systemAppend: research && slug ? researchSystem(slug) :
               systemAppend(m.overview ? '/overview' : slug ? '/p/' + slug : m.screen, m.overview ? null : slug) +
               (!m.overview ? await videoWorkflow(slug, chat.engine, m.text, access) : '') +
-              (editableSlug ? await projectInstructions(editableSlug, chat.engine) : '') +
+              (editableSlug ? await projectInstructions(editableSlug) : '') +
               (slug ? '\n' + await variantInstructions(slug, !!m.overview) + '\n' : '') +
               ' Use structured questions when a choice is needed.' +
               ' Stay within the selected project. Follow the script approval gate. Respect permission mode ' +

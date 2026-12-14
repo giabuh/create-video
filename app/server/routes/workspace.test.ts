@@ -110,9 +110,8 @@ it('only sends picks for unbuilt scenes to both assistants', async () => {
   expect(text).not.toContain('obsolete.jpg');
 });
 
-it('teaches research requests in Claude chats and tells Codex chats to switch to Claude', async () => {
-  expect(await projectInstructions('p1', 'claude')).toContain('"research":{"topic"');
-  const codex = await projectInstructions('p1', 'codex');
-  expect(codex).not.toContain('"research"');
-  expect(codex).toContain('switch to a Claude chat');
+it('teaches research requests to both assistants', async () => {
+  const text = await projectInstructions('p1');
+  expect(text).toContain('"research":{"topic"');
+  expect(text).not.toContain('switch to a Claude chat');
 });

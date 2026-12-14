@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
+import {realpathSync} from 'node:fs';
+import path from 'node:path';
 import {createInterface} from 'node:readline';
+import {fileURLToPath} from 'node:url';
 
 setTimeout(() => { console.error('Peer timed out'); process.exit(1); }, 1800).unref();
 const send = msg => console.log(JSON.stringify(msg));
@@ -26,26 +29,45 @@ const init = await receive('initialize');
 assert.ok(init.params.clientInfo.name);
 reply(init, {userAgent: 'test'});
 await receive('initialized');
+if (research) {
+  const read = await receive('config/read');
+  assert.deepEqual(read.params, {cwd: process.cwd()});
+  reply(read, {config: {model: 'm', mcp_servers: {docs: {command: 'docs'}, 'web.tools': {url: 'http://x'}}}, origins: {}});
+}
 const thread = await receive(resume ? 'thread/resume' : 'thread/start');
 assert.equal(thread.params.cwd, process.cwd());
-assert.equal(thread.params.developerInstructions, 'Cảnh "mở đầu"\nDòng 2');
+if (research) assert.match(thread.params.developerInstructions, /^Cảnh "mở đầu"\nDòng 2\n.*"require_escalated"/);
+else assert.equal(thread.params.developerInstructions, 'Cảnh "mở đầu"\nDòng 2');
 if (resume) {
   assert.equal(thread.params.threadId, 'saved');
   assert.equal(thread.params.model, undefined);
 } else assert.equal(thread.params.threadId, undefined);
 if (research) {
-  assert.equal(thread.params.sandbox, 'read-only');
+  // The sandbox may only see what a command needs to start and the directory of the Codex executable (this file here).
+  const binDir = path.dirname(realpathSync(fileURLToPath(import.meta.url)));
+  assert.equal(thread.params.sandbox, undefined);
   assert.equal(thread.params.approvalPolicy, 'on-request');
   assert.equal(thread.params.approvalsReviewer, 'user');
-  assert.deepEqual(thread.params.config, {'features.apps': false, 'features.browser_use': false, 'features.computer_use': false});
+  assert.deepEqual(thread.params.config, {
+    'features.apps': false, 'features.browser_use': false, 'features.computer_use': false, 'features.plugins': false,
+    mcp_servers: {docs: {enabled: false}, 'web.tools': {enabled: false}},
+    default_permissions: 'reel-research',
+    'permissions.reel-research.filesystem': {':minimal': 'read', [binDir]: 'read'},
+    'permissions.reel-research.network': {enabled: false},
+  });
   if (process.env.TEST_UNKNOWN_FLAG) {
-    send({id: thread.id, error: {code: -32602, message: 'unknown configuration key: features.browser_use'}});
+    send({id: thread.id, error: {code: -32600, message: 'unknown configuration key: default_permissions'}});
     process.exit(0);
   }
-  const sandboxes = {workspaceWrite: {type: 'workspaceWrite', networkAccess: false}, network: {type: 'readOnly', networkAccess: true}, missing: undefined};
-  const sandbox = process.env.TEST_SANDBOX ? sandboxes[process.env.TEST_SANDBOX] : {type: 'readOnly', networkAccess: false};
-  const profile = process.env.TEST_SANDBOX === 'profile' ? {id: ':workspace', extends: null} : undefined;
-  reply(thread, {thread: {id: threadId}, model: 'default', sandbox: profile ? {type: 'readOnly', networkAccess: false} : sandbox, activePermissionProfile: profile});
+  const readOnly = {type: 'readOnly', networkAccess: false}, own = {id: 'reel-research', extends: null};
+  const reports = {
+    workspaceWrite: [{type: 'workspaceWrite', networkAccess: false}, own], network: [{type: 'readOnly', networkAccess: true}, own],
+    missing: [undefined, own], profile: [readOnly, {id: ':workspace', extends: null}], none: [readOnly, undefined],
+    extends: [readOnly, {id: 'reel-research', extends: ':read-only'}],
+  };
+  const [sandbox, profile] = reports[process.env.TEST_SANDBOX] ?? [readOnly, own];
+  if (process.env.TEST_MCP) send({method: 'mcpServer/startupStatus/updated', params: {threadId, name: 'docs', status: 'starting'}});
+  reply(thread, {thread: {id: threadId}, model: 'default', sandbox, activePermissionProfile: profile});
 } else {
   assert.equal(thread.params.config, undefined);
   assert.equal(thread.params.sandbox, resume === 'read' ? 'read-only' : resume === 'full' ? 'danger-full-access' : 'workspace-write');
@@ -53,7 +75,7 @@ if (research) {
   reply(thread, {thread: {id: threadId}, model: thread.params.model ?? 'default',
     sandbox: {type: process.env.TEST_SANDBOX ?? (resume === 'read' ? 'readOnly' : resume === 'full' ? 'dangerFullAccess' : 'workspaceWrite')}});
 }
-if (process.env.TEST_SANDBOX) {
+if (process.env.TEST_SANDBOX || process.env.TEST_MCP) {
   const extra = await lines.next();
   if (!extra.done) message('Unexpected input');
   process.exit(0);

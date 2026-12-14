@@ -5,7 +5,6 @@ import {beforeEach, describe, expect, it} from 'vitest';
 import type {ChatDetail, ChatMeta, ServerEvent} from '../../shared/types.ts';
 import {IMAGE_NAME_RE, MAX_IMAGE_BYTES, imageDir} from '../chat/images.ts';
 import {chatDir, updateIndex} from '../chat/store.ts';
-import {codexResearch} from '../chat/provider.ts';
 import {makeTestRoot} from '../testRoot.ts';
 import {makeClaudeHome} from '../chat/testHome.ts';
 import {setup} from './testApp.ts';
@@ -567,18 +566,6 @@ describe('research turns', () => {
     expect(meta.queue).toEqual([]);
   });
 
-  it('queues nothing in a Codex chat and says research runs only with Claude', async () => {
-    const {req, chat} = setup();
-    const c: ChatMeta = await (await req('/api/chats', {method: 'POST', json: {slug: 'p1', engine: 'codex'}})).json();
-    await send(req, c.id, research({topic: 'tìm số liệu'}), 'codex');
-    await chat.idle();
-    const {events, chat: meta} = (await chat.get(c.id))!;
-    expect(texts(events, 'notice')).toEqual(['Lượt đọc nguồn hiện chỉ chạy với Claude. Hãy chuyển sang Claude để đọc nguồn.']);
-    expect(texts(events, 'user')).toHaveLength(1);
-    expect(texts(events, 'text')).toEqual(['Tôi sẽ đọc nguồn.']);
-    expect(meta.queue ?? []).toEqual([]);
-  });
-
   it('drops a queued research item that cannot start and queues its failed follow-up', async () => {
     const {req, chat} = setup();
     const c = await newChat(req);
@@ -593,19 +580,18 @@ describe('research turns', () => {
     expect((await chat.meta(c.id)).queue?.[0]).not.toHaveProperty('research');
   });
 
-  it('never stores the research thread on a Codex chat (policy kept, not enabled)', async () => {
-    codexResearch.enabled = true;
-    try {
-      const {req, chat} = setup();
-      const c: ChatMeta = await (await req('/api/chats', {method: 'POST', json: {slug: 'p1', engine: 'codex'}})).json();
-      await send(req, c.id, research({topic: 'tìm số liệu'}), 'codex');
-      await chat.idle();
-      const {events, chat: meta} = (await chat.get(c.id))!;
-      const [, reply, next] = texts(events, 'text');
-      expect(reply).toMatch(/^RESEARCH_REPLY mode=new thread=/);
-      expect(reply).not.toContain(meta.threadId!);
-      expect(next).toContain('mode=resume thread=' + meta.threadId);
-      expect(next).toContain('prompt=Đã đọc nguồn: 0 nguồn, 0 nhận định. ' + claims);
-    } finally { codexResearch.enabled = false; }
+  it('queues a research turn in a Codex chat and never stores its thread', async () => {
+    const {req, chat} = setup();
+    const c: ChatMeta = await (await req('/api/chats', {method: 'POST', json: {slug: 'p1', engine: 'codex'}})).json();
+    await send(req, c.id, research({topic: 'tìm số liệu'}), 'codex');
+    await chat.idle();
+    const {events, chat: meta} = (await chat.get(c.id))!;
+    expect(texts(events, 'notice')).toEqual(['Đã xếp hàng lượt đọc nguồn: tìm số liệu']);
+    expect(texts(events, 'user').filter(t => t.startsWith('Đọc nguồn:'))).toHaveLength(1);
+    const [, reply, next] = texts(events, 'text');
+    expect(reply).toMatch(/^RESEARCH_REPLY mode=new thread=/);
+    expect(reply).not.toContain(meta.threadId!);
+    expect(next).toContain('mode=resume thread=' + meta.threadId);
+    expect(next).toContain('prompt=Đã đọc nguồn: 0 nguồn, 0 nhận định. ' + claims);
   });
 });
