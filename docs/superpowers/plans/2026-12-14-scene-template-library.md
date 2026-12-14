@@ -66,6 +66,8 @@ Deviation from the writing-plans skill, on purpose: tasks give exact contracts, 
 
 ## Lanes and order
 
+**Creator instruction 2026-12-14 (after dispatch started): every subagent runs on Fable** (dispatch `worker-opus` with model `fable`, for implementers and reviewers alike). The tier labels on task headings below are history. Lanes and order are unchanged.
+
 - Studio lane, strictly one task at a time (each compile and render reads all of `studio/src`): 1a -> 1b -> 4a -> 4b -> **creator eye test** -> 8 -> 9a -> 9b -> 9c.
 - App and tools lane, in parallel with the studio lane: 2 and 3 start with 1a; 5 after 1a; 6 after 5; 7 after 6; 10 after 5.
 - Eye test checkpoint: after 4b the main session shows the creator the six scene templates on the first style. Tasks 8 and 9x wait for that verdict; the app and tools lane does not. Stop rule: if most are rejected after two rounds, stop the studio lane and ask the creator for references.
