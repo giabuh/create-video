@@ -66,7 +66,7 @@ Deviation from the writing-plans skill, on purpose: tasks give exact contracts, 
 
 ## Lanes and order
 
-**Creator instruction 2026-12-14 (after dispatch started): every subagent runs on Fable** (dispatch `worker-opus` with model `fable`, for implementers and reviewers alike). The tier labels on task headings below are history. Lanes and order are unchanged.
+**Creator instructions 2026-12-14:** subagents ran on Fable (`worker-opus` with model `fable`) until about 12:55; from then on every new dispatch (reviews, fix rounds, implementers) is a plain `worker-opus` with no model override. The tier labels on task headings below are history. Lanes and order are unchanged.
 
 - Studio lane, strictly one task at a time (each compile and render reads all of `studio/src`): 1a -> 1b -> 4a -> 4b -> **creator eye test** -> 8 -> 9a -> 9b -> 9c.
 - App and tools lane, in parallel with the studio lane: 2 and 3 start with 1a; 5 after 1a; 6 after 5; 7 after 6; 10 after 5.
