@@ -26,7 +26,12 @@ def _cited(project: Path) -> list[str]:
     path = project / "script.json"
     if not project.is_dir():
         raise S.SourceError(f"Không có dự án {project}.")
-    sourcing = (load_json(path).get("sourcing") if path.is_file() else None) or {}
+    try:
+        sourcing = (load_json(path).get("sourcing") if path.is_file() else None) or {}
+    except (OSError, ValueError, AttributeError):
+        raise S.SourceError(f"Không đọc được {path}.") from None
+    if not isinstance(sourcing, dict):
+        return []
     ids = list(sourcing.get("sources") or []) + [c.get("source") for c in sourcing.get("claims") or [] if isinstance(c, dict)]
     return list(dict.fromkeys(i for i in ids if isinstance(i, str)))
 

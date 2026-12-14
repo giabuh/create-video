@@ -91,7 +91,15 @@ def has_quote(text: str, quote: str) -> bool:
 
 def load_index(root: Path) -> dict[str, dict]:
     path = Path(root) / INDEX
-    return load_json(path) if path.exists() else {}
+    if not path.exists():
+        return {}
+    try:
+        index = load_json(path)
+    except (OSError, ValueError):
+        index = None
+    if not isinstance(index, dict):
+        raise SourceError(f"Không đọc được {INDEX}.")
+    return index
 
 
 def _entry(root: Path, source_id: str) -> dict:
@@ -201,6 +209,8 @@ def _capture(url: str, tmp: Path, allow_hosts: frozenset[str]) -> dict:
                               text=True, timeout=LOAD_TIMEOUT_MS / 1000 + 60)
     except subprocess.TimeoutExpired:
         raise SourceError(CAPTURE_ERRORS["timeout"], "timeout") from None
+    except OSError:
+        raise SourceError("Không chạy được node để lưu trang web.") from None
     if proc.returncode != 0:
         try:
             code = json.loads(proc.stdout.strip().splitlines()[-1])["error"]

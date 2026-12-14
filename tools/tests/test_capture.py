@@ -118,6 +118,14 @@ def test_loopback_without_allow_list_is_blocked(tmp_path, servers):
     _fails(tmp_path, f"http://localhost:{port}/", "blocked")
 
 
+@pytest.mark.parametrize("host", ["169.254.169.254", "10.0.0.1", "192.168.1.1", "[::1]", "0.0.0.0"])
+def test_private_address_literals_go_through_the_proxy(tmp_path, servers, monkeypatch, host):
+    port, _ = servers
+    monkeypatch.setattr(S, "LOAD_TIMEOUT_MS", 3000)  # a direct connection would end as timeout or unreachable
+    _fails(tmp_path, f"http://{host}:{port}/", "blocked")
+    _fails(tmp_path, f"https://{host}/", "blocked")
+
+
 def test_redirect_to_another_loopback_port_is_blocked(tmp_path, servers):
     port, _ = servers
     _fails(tmp_path, f"http://127.0.0.1:{port}/redirect", "blocked", allow_hosts=allow(port))
