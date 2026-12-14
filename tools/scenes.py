@@ -297,7 +297,10 @@ def new(root: Path, name: str, project: str, ideas: list[str]) -> dict:
 
     def change(raw):
         nonlocal created
-        folder.mkdir()  # fails when a concurrent `new` made it first: that folder is not ours to remove
+        try:
+            folder.mkdir()
+        except FileExistsError as e:  # a concurrent `new` made it first: that folder is not ours to remove
+            raise Fail(f'Đã có "{name}" trong studio/src/scenes/.') from e
         created = True
         write_json(folder / "meta.json", _meta_skeleton(name, list(dict.fromkeys(ideas))))
         (folder / "index.tsx").write_text(SKELETON.replace("__ID__", name), encoding="utf-8")

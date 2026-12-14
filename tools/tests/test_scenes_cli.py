@@ -243,7 +243,7 @@ def test_new_losing_a_race_keeps_the_winners_folder(root, capsys, monkeypatch):
 
     monkeypatch.setattr(cli, "_mutate", winner_first)
     code, out = run(capsys, root, "new", "PriceTag", "--project", "main", "--idea", "offer")
-    assert code == 1
+    assert code == 1 and 'Đã có "PriceTag"' in out["error"]
     assert (root / "studio/src/scenes/PriceTag/index.tsx").read_text() == "winner"
 
 
