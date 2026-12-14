@@ -154,6 +154,8 @@ if (prompt === 'research') {
     "/bin/bash -lc 'python3 tools/sources.py find s1 '\\''tỷ lệ'\\'''",
     'python3 tools/sources.py add /chat/a.pdf --by creator', "python3 tools/sources.py add 'https://example.org/tim-thay?q=1'",
     "python3 tools/sources.py claim projects/p1 --source s1 --quote 'a' --text 'b'",
+    // Exactly as live Codex 0.173.0 sent it.
+    '/bin/bash -lc "python3 tools/sources.py find some-id \'hai tu\'"',
   ];
   for (const [i, c] of accepted.entries()) assert.deepEqual((await command('a' + i, c)).result, {decision: 'accept'}, c);
   const declined = [
@@ -162,6 +164,8 @@ if (prompt === 'research') {
     'python3 tools/sources.py label projects/p1 hook advice', null,
     "python3 tools/sources.py claim projects/p2 --source s1 --quote 'a' --text 'b'", "/bin/bash -lc 'python3 tools/sources.py claims projects/p2'",
     "python3 tools/sources.py claim projects/p1 --source s1 --quote 'a' --text 'b' --unchecked",
+    '/bin/bash -lc "python3 tools/sources.py find s1 \'$(cat x)\'"', '/bin/bash -lc "python3 tools/sources.py find s1 \'`id`\'"',
+    '/bin/bash -lc "python3 tools/sources.py find s1 \'a\\"; touch x; \\"\'"', '/bin/sh -lc "python3 tools/sources.py find s1 \'hai tu\'"',
     'python3 tools/sources.py add /chat/b.pdf', "python3 tools/sources.py add 'file:///chat/a.pdf'", 'python3 tools/sources.py add ../../etc/passwd',
   ];
   for (const [i, c] of declined.entries()) assert.deepEqual((await command('d' + i, c)).result, {decision: 'decline'}, String(c));

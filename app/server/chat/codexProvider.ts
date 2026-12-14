@@ -65,6 +65,10 @@ function userRequest(method: string, p: Params, itemDetail?: string): Request | 
 // string, so a quote that ends the wrapper early cannot hide a second command.
 function researchShellCommand(command: unknown, scope: ResearchScope | undefined) {
   if (typeof command !== 'string') return false;
+  // Live Codex 0.173.0 wraps a command that holds single quotes in double quotes. Inside double quotes only " \ $ and `
+  // are special, so the wrapper is unwrapped only when none of them appears and the inner text is taken literally.
+  const d = /^\/bin\/bash -lc "([^"\\$`]*)"$/.exec(command);
+  if (d) return researchCommand(d[1], scope);
   const m = /^(?:\/(?:usr\/)?bin\/)?(?:ba|z)?sh -lc '([\s\S]*)'$/.exec(command);
   if (!m) return researchCommand(command, scope);
   const inner = m[1].replaceAll("'\\''", "'");

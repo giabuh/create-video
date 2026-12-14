@@ -93,3 +93,16 @@ Codex and the reason is recorded here.
 ## Answer
 
 Done in `1b8d8e2`, `1775275` on branch `codex-research`. Reviewed and approved; the main session read the diff and ran `make test` (pytest 346 passed, app 564 passed and 1 skipped, type checks clean). Research turns run on Codex under the `reel-research` profile. Residual risks are listed under Comments; the allow rules in `~/.codex/rules` are the creator's to keep narrow.
+
+2026-12-14 · Live check 2, a quoted argument (CLI 0.173.0, 2 turns through `runCodex` with access research; a pass-through
+wrapper logged the protocol lines, so the sandbox could not read the real Codex directory, which does not affect escalated commands):
+- Codex sent `item/commandExecution/requestApproval` with `"kind":"command"`,
+  `"cwd":"/home/giabao/dev/create-video/.claude/worktrees/sources-and-claims"` and
+  `"command":"/bin/bash -lc \"python3 tools/sources.py find some-id 'hai tu'\""`: the wrapper is double quotes, not the
+  single-quote form the fake peer used. The policy declined it (turn 1).
+- Fix: `researchShellCommand` also unwraps exactly `/bin/bash -lc "<inner>"` when `<inner>` holds none of `" \ $ ``
+  (the characters special inside double quotes), taking `<inner>` literally; anything else in that form stays refused.
+  Test: the exact observed string is accepted; `$(…)`, backticks, `\"` and `/bin/sh -lc "…"` are declined.
+- After the fix (turn 2): `"/bin/bash -lc \"python3 tools/sources.py find some-id 'hai tu'\""` and
+  `"/bin/bash -lc \"python3 tools/sources.py find some-id 'tỷ lệ học viên'\""` (same kind and cwd) were accepted and ran
+  (exit 1, "Không có nguồn mã some-id.", the tool's answer for an unknown id).
