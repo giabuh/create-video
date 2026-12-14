@@ -468,16 +468,33 @@ export function ChatBody({
   }
   useLayoutEffect(() => {
     if (!sender || !slug) return;
-    // A selection can create its first chat. Keep using that same chat for the rest of the batch.
+    // A batch holds one sender while the UI rerenders. Start at most one additional
+    // provider session, linked to the project conversation. Never fork ordinary chat.
     let batchChatId = chatId;
+    let parallelId: string | undefined;
+    const assigned = new Map<string,string>();
     sender.current = {
       slug, engine, ready, chatId,
       send:(message, images=[], requestId,noteIds) =>
         ready ? submit(true, message, images, requestId,noteIds) : Promise.resolve(undefined),
       async sendTo(targetSlug, message) {
         if (!ready) return;
-        const id = await submit(true, message, [], undefined, undefined, {slug: targetSlug, chatId: batchChatId});
-        if (id) batchChatId = id;
+        const previous = assigned.get(targetSlug);
+        const parallel = !previous && batchChatId && assigned.size % 2 === 1;
+        if (parallel && !parallelId) {
+          try {
+            const fork = await api<ChatMeta>('/chats/' + batchChatId + '/fork', {body: {engine, compact:true}});
+            parallelId = fork.id;
+            await api('/chats/' + fork.id, {method:'PATCH',body:{title:('Biến thể · ' + (variantNames?.[targetSlug] ?? targetSlug)).slice(0,140)}});
+            void qc.invalidateQueries({queryKey:chatKeys.list});
+          } catch (e) { report(e); return; }
+        }
+        const targetId=previous ?? (parallel ? parallelId! : batchChatId);
+        const id = await submit(true, message, [], undefined, undefined, {slug: targetSlug, chatId: targetId});
+        if (id) {
+          batchChatId ??= id;
+          assigned.set(targetSlug,id);
+        }
         return id;
       },
     };
@@ -645,6 +662,13 @@ export function ChatBody({
                   blocked={!!other} fork={fork} jump={overview || (running && !sameTarget) ? undefined : onPane} />
               )
             )}
+            {variantNames && chat && <div className={s.results}>
+              {chat.parent && visible.some(c=>c.id===chat.parent) && <button onClick={()=>select(chat.parent!)}>Về hội thoại gốc</button>}
+              {visible.filter(c=>c.parent===chat.id && c.title.startsWith('Biến thể · ')).map(c=>{
+                const active=runs.find(r=>r.id===c.id);
+                return <button key={c.id} onClick={()=>select(c.id)}>{active?.slug?'Đang làm · '+(variantNames[active.slug]??active.slug):c.title}</button>;
+              })}
+            </div>}
             {!running && scope && events.length > 0 && (
               <div className={s.results}>
                 {variantNames && owner && <Link to={'/p/' + owner + '?overview=1'}>So sánh các bản</Link>}

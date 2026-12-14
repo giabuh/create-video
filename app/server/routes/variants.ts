@@ -1,9 +1,11 @@
+import {writeFile} from 'node:fs/promises';
+import {safeJoin} from '../paths.ts';
 import {listVersions, readMeta} from '../versions.ts';
 import {Hono} from 'hono';
 import {modes} from '../../shared/variants.ts';
 import type {VariantMode} from '../../shared/variants.ts';
 import {withSlugLock} from '../slugLock.ts';
-import {addVariants, pageSelection, saveGroup, readGroup, variantGroup, variantRoot} from '../variants.ts';
+import {describe, addVariants, pageSelection, saveGroup, readGroup, variantGroup, variantRoot} from '../variants.ts';
 import {bodyOf, HttpError, needEditable, needProject, type Deps} from './util.ts';
 
 export function variantRoutes({chat, jobs}: Deps) {
@@ -15,7 +17,9 @@ export function variantRoutes({chat, jobs}: Deps) {
     const b = await bodyOf(c);
     await needProject(slug);
     const root = await variantRoot(slug);
-    return withSlugLock(root, async () => {
+    // Always lock parent before child to serialize edits with local export deletion.
+    const mutate = async () => {
+      if (root !== slug) await needEditable(slug);
       await needEditable(root);
       const {group, pages} = await readGroup(root);
       if (group.revision !== b.revision) throw new HttpError(409, 'Danh sách đã thay đổi. Hãy xem lại và thử lại.');
@@ -43,6 +47,10 @@ export function variantRoutes({chat, jobs}: Deps) {
             !/(^|\.)(facebook\.com|fb\.watch|fb\.com)$/.test(new URL(url).hostname))
         )
           throw new HttpError(400, 'Nhập đường dẫn bài đăng Facebook dùng https.');
+        // Both the app and CLI count this reservation even after the MP4 and snapshot are removed.
+        await writeFile(safeJoin('projects', slug, version + '.facebook'), '', {flag: 'wx'}).catch((e) => {
+          if (e.code !== 'EEXIST') throw e;
+        });
         group.posts.push({slug, pageId: page.id, pageName: page.name, version, date, url});
         await saveGroup(root, group);
         return c.json({slug});
@@ -68,6 +76,8 @@ export function variantRoutes({chat, jobs}: Deps) {
           throw new HttpError(400, 'Kiểm tra tên và cách tạo biến thể.');
         if (chat.projectBusy(slug) || jobs.hasLive((j) => j.project === slug))
           throw new HttpError(409, 'Đợi bản nguồn hoàn tất tác vụ.');
+        if (b.sourceRevision !== undefined && b.sourceRevision !== (await describe(source)).sourceRevision)
+          throw new HttpError(409, 'Bản nguồn vừa thay đổi. Đóng cửa sổ và xem lại trước khi tạo.');
         const sets = b.separate === true && pageIds.length > 1 ? pageIds.map((id) => [id]) : [pageIds];
         const name = b.name.trim();
         const slugs = await addVariants(
@@ -83,7 +93,8 @@ export function variantRoutes({chat, jobs}: Deps) {
         return c.json({slug: slugs[0], slugs}, 201);
       }
       throw new HttpError(400, 'Thao tác không hợp lệ.');
-    });
+    };
+    return withSlugLock(root, () => (root === slug ? mutate() : withSlugLock(slug, mutate)));
   });
   return app;
 }

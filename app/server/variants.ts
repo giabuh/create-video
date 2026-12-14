@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import path from 'node:path';
 import {capture, directory} from './chat/historySources.ts';
-import {mkdir, rm, writeFile} from 'node:fs/promises';
+import {mkdir, rm, writeFile, readFile} from 'node:fs/promises';
 import {isDeepStrictEqual} from 'node:util';
 import type {BrandPage} from '../shared/pages.ts';
 import type {BrandFile, ScriptFile, Storyboard} from '../shared/types.ts';
@@ -49,11 +49,18 @@ export async function readGroup(root: string) {
   return {group, pages: await pagesOf(brand)};
 }
 
-async function describe(v: Variant): Promise<VariantView> {
+async function describeSource(v: Variant): Promise<VariantView> {
   const slug = slugParam(v.slug);
-  const [sb, script, meta] = await Promise.all([readStoryboard(slug), scriptOf(slug), readMeta(slug)]);
+  const [sb, scriptFile, meta] = await Promise.all([
+    readStoryboard(slug),
+    readJsonOr<ScriptFile>(file(slug, 'script.json'), {version: 1, status: 'brief'}),
+    readMeta(slug),
+  ]);
+  const script = scriptFile.data;
   const versions = (await listVersions(slug, meta.data)).map((x) => x.name);
-  const snap = versions.length ? (await readJsonOr<Storyboard | null>(file(slug, versions[0] + '.storyboard.json'), null)).data : null;
+  const snap = versions.length
+    ? (await readJsonOr<Storyboard | null>(file(slug, versions[0] + '.storyboard.json'), null).catch(() => ({data: null}))).data
+    : null;
   const directions = script.directions?.map((d) => d.hook) ?? [];
   const hook =
     script.directions?.find((d) => d.id === script.chosen)?.hook ??
@@ -64,6 +71,10 @@ async function describe(v: Variant): Promise<VariantView> {
   return {
     ...v,
     status: script.status,
+    sourceRevision: sb.mtime + '/' + scriptFile.mtime,
+    missingScript: !scriptFile.mtime,
+    proposals: script.directions?.filter((d) => !script.chosen || d.id === script.chosen),
+    visuals: script.beats?.flatMap((b) => (b.visual ? [b.visual] : [])) ?? [],
     hook,
     directions,
     versions,
@@ -73,6 +84,16 @@ async function describe(v: Variant): Promise<VariantView> {
   };
 }
 
+export async function describe(v: Variant): Promise<VariantView> {
+  try {
+    return await describeSource(v);
+  } catch (e) {
+    if (!(e instanceof SyntaxError || e instanceof TypeError || (e as NodeJS.ErrnoException).code === 'ENOENT')) throw e;
+    // Keep other variants usable, including the chat that can repair a malformed draft.
+    return {...v, status: 'broken', hook: '', directions: [], versions: []};
+  }
+}
+
 export async function variantGroup(slug: string): Promise<VariantGroup> {
   const root = await variantRoot(slug);
   const {group, pages} = await readGroup(root);
@@ -80,7 +101,9 @@ export async function variantGroup(slug: string): Promise<VariantGroup> {
 }
 
 export async function variantInstructions(slug: string, overview: boolean) {
-  if (!slug || !(await readJsonOr(file(slugParam(slug), 'storyboard.json'), null)).data) return '';
+  if (!slug) return '';
+  const draft = await readJsonOr(file(slugParam(slug), 'storyboard.json'), null).catch(() => null);
+  if (!draft?.data) return 'Chỉ làm việc trong projects/' + slug + '. Kiểm tra bản dựng trước khi sửa.';
   const {root, variants, pages} = await variantGroup(slug);
   if (!overview && variants.length === 1 && !pages.length) return '';
   const current = variants.find((v) => v.slug === slug)!;
@@ -102,13 +125,15 @@ export async function variantInstructions(slug: string, overview: boolean) {
     'Đối chiếu kịch bản, cảnh, nhạc và cách kể của các bản còn lại để tránh lặp. Ghi đề xuất vào kịch bản của đích, chờ chọn hướng và duyệt trước khi dựng. Không tự xuất.',
     JSON.stringify({
       pages,
-      variants: variants.map(({slug, name, pageIds, source, hook, directions, music, voice}) => ({
+      variants: variants.map(({slug, name, pageIds, source, hook, directions, proposals, visuals, music, voice}) => ({
         slug,
         name,
         pageIds,
         source,
         hook,
         directions,
+        proposals,
+        visuals,
         music,
         voice,
       })),
@@ -129,14 +154,25 @@ async function copyDraft(source: string, slug: string, brand: string, page?: Bra
   const sourceVideo = 'studio/src/videos/' + source + '/';
   const dest = path.join(repoRoot(), 'studio/src/videos', slug);
   const files = Object.entries(sources).filter(([name]) => name.startsWith(sourceVideo));
-  const rebase = (value: string) => value.replaceAll(source + '/', slug + '/');
+  // Only rewrite complete project path prefixes. A short slug such as 'a' must never change 'media/'.
+  const prefix = new RegExp('(["\'`/])' + source + '/', 'g');
+  const rebase = (value: string) => value.replace(prefix, '$1' + slug + '/');
   const sb: Storyboard = JSON.parse(rebase(sources['projects/' + source + '/storyboard.json']));
   const script: ScriptFile = JSON.parse(sources['projects/' + source + '/script.json'] ?? '{"version":1,"status":"brief"}');
   if (script.status === 'approved' || script.status === 'review') script.status = 'writing';
   delete script.review;
   delete script.approved;
   await writeJsonAtomic(file(slug, 'script.json'), script);
-  if (page && sb.cta && page.phone) sb.cta.phone = page.phone;
+  if (page?.phone && sb.cta) {
+    const facts = await readFile(safeJoin('brands', brand, 'facts.md'), 'utf8').catch(() => '');
+    const clean = (s: string) => s.replace(/[ .()+-]/g, '');
+    const phone = clean(page.phone);
+    const confirmed = facts.split('\n').some((line) => {
+      const [fact, status] = line.split('status:');
+      return status?.trim().startsWith('đã xác nhận') && clean(fact).match(/\d+/g)?.includes(phone);
+    });
+    if (confirmed) sb.cta.phone = page.phone;
+  }
   if (page) sb.pageLogo = page.logo;
   await writeJsonAtomic(file(slug, 'storyboard.json'), {...sb, brand});
   if (!files.length) return;
@@ -171,7 +207,9 @@ async function prepareVariant(root: string, group: VariantRecord, info: NewVaria
     } else {
       const {template, video, targetSeconds, voice} = (await readStoryboard(source)).data;
       const {kind, form, brief} = await scriptOf(source);
-      await writeJsonAtomic(file(slug, 'script.json'), {version: 1, status: 'brief', kind, form, brief});
+      const inherited = info.mode === 'fresh' ? undefined : brief;
+      const destination = page?.audience ? {...inherited, audience: page.audience} : inherited;
+      await writeJsonAtomic(file(slug, 'script.json'), {version: 1, status: 'brief', kind, form, brief: destination});
       await writeJsonAtomic(file(slug, 'storyboard.json'), {
         template,
         video,

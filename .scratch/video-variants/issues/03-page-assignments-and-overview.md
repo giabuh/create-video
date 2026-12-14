@@ -6,5 +6,9 @@ Status: ready-for-agent
 
 **Blocked by:** 1, 2
 
-- [ ] Compare variants, share a video across Pages, assign multiple variants to one Page and split a shared variant for a Page-specific edit.
-- [ ] Verify with disposable data at the agreed seams in the [spec](../spec.md).
+- [x] Compare variants, share a video across Pages, assign multiple variants to one Page and split a shared variant for a Page-specific edit.
+- [x] Verify with disposable data at the agreed seams in the [spec](../spec.md).
+
+## Comments
+
+2026-12-14 · Implemented and verified. Browser tests share an export, record a post, split one destination and add two more variants. Tests also cover collapsed chat and narrow screens.

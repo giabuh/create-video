@@ -69,6 +69,7 @@ function PageDialog({summary, initial, close}: {summary: BrandSummary; initial: 
       }
       const updated = editing ? pages.map(p => p.id === page.id ? next : p) : [...pages, next];
       await save.mutateAsync({id, baseMtime: mtime, brand: {...brand, pages: updated}});
+      void qc.invalidateQueries({queryKey:['variants']});
       toast({title: 'Đã lưu Page', tone: 'success'});
       close();
     } catch (e) {
@@ -92,7 +93,7 @@ function PageDialog({summary, initial, close}: {summary: BrandSummary; initial: 
           <Field label="Tên Page"><Input required autoFocus value={page.name} onChange={e => setPage({...page, name: e.target.value})} /></Field>
           <Field label="Đối tượng"><Input value={page.audience ?? ''} onChange={e => setPage({...page, audience: e.target.value})} /></Field>
           <Field label="Phong cách"><Input value={page.style ?? ''} onChange={e => setPage({...page, style: e.target.value})} /></Field>
-          <Field label="Số điện thoại"><Input type="tel" placeholder={brand.cta?.phone} value={page.phone ?? ''} onChange={e => setPage({...page, phone: e.target.value})} /></Field>
+          <Field label="Số điện thoại" hint="Chỉ tự điền vào video khi số đã được xác nhận trong hồ sơ thương hiệu."><Input type="tel" placeholder={brand.cta?.phone} value={page.phone ?? ''} onChange={e => setPage({...page, phone: e.target.value})} /></Field>
           <DropZone compact multiple={false} accept={IMAGE_EXTS} title="Logo Page" buttonLabel={logo ? 'Đổi logo' : 'Tải logo'}
             icon={logo && <img className={s.logoImg} src={logo} alt="Logo Page" />} onFiles={files => setFile(files[0])}>
             {logo && <Button size="sm" variant="ghost" onClick={() => { setFile(undefined); setPage({...page, logo: undefined}); }}>Dùng mặc định</Button>}

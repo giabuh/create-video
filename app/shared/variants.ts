@@ -1,3 +1,4 @@
+import type {ScriptDirection} from './types.ts';
 import type {BrandPage} from './pages.ts';
 
 export const modes = {quick: 'Nhanh', creative: 'Sáng tạo', fresh: 'Hoàn toàn mới'};
@@ -13,5 +14,9 @@ export type VariantView = Variant & {
   music?: string;
   sameAsExport?: boolean;
   directions: string[];
+  proposals?: ScriptDirection[];
+  visuals?: string[];
+  sourceRevision?: string;
+  missingScript?: boolean;
 };
 export type VariantGroup = Omit<VariantRecord, 'variants'> & {root: string; pages: BrandPage[]; variants: VariantView[]};

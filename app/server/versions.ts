@@ -30,7 +30,7 @@ export async function nextVersion(slug: string): Promise<{n: number; name: strin
   let max = 0;
   const meta = (await readMeta(slug)).data;
   for (const f of await ls(dirOf(slug))) {
-    const m = /^reel-v(\d+)\.(?:mp4|tmp\.mp4|storyboard\.json)$/.exec(f);
+    const m = /^reel-v(\d+)\.(?:mp4|tmp\.mp4|storyboard\.json|facebook)$/.exec(f);
     if (m) max = Math.max(max, Number(m[1]));
   }
   for (const k of [...Object.keys(meta.published ?? {}), ...Object.keys(meta.renders)]) { // numbers kept on Drive/record after local delete

@@ -3,7 +3,8 @@ import {useQuery, useQueryClient} from '@tanstack/react-query';
 import {Link, useNavigate} from 'react-router';
 import {Check, Clapperboard, ExternalLink, GitBranch, LayoutGrid, Plus, Settings2} from 'lucide-react';
 import {api} from '../../api/client.ts';
-import {qk} from '../../api/hooks.ts';
+import {BrandPages} from '../Settings/BrandPages.tsx';
+import {qk, useBrands, useWorkflow} from '../../api/hooks.ts';
 import {Button, Dialog, Field, Input, Select, VideoThumb, toast} from '../../ui/index.ts';
 import {modes, type VariantGroup, type VariantMode, type VariantView} from '../../../shared/variants.ts';
 import type {ProjectSender} from '../../shell/ChatBody.tsx';
@@ -23,6 +24,7 @@ export function useVariants(slug: string, overview: boolean) {
 }
 
 const status: Record<string, string> = {
+  broken: 'Cần kiểm tra tệp nguồn',
   brief: 'Ý tưởng',
   directions: 'Chọn hướng',
   writing: 'Viết kịch bản',
@@ -34,7 +36,15 @@ const modeHelp: Record<VariantMode, string> = {
   creative: 'Giữ thông điệp, đổi câu mở đầu, cách kể và hình ảnh.',
   fresh: 'Phát triển ý tưởng mới từ thông tin đã xác nhận.',
 };
-type Intent = {source: VariantView; action: 'assign' | 'create' | 'split' | 'post'; page?: string; prompt?: string; clear?(): void};
+type Intent = {
+  source: VariantView;
+  action: 'assign' | 'create' | 'split' | 'post';
+  page?: string;
+  prompt?: string;
+  choose?: boolean;
+  fromToolbar?: boolean;
+  clear?(): void;
+};
 export type VariantActions = {request(text: string, clear: () => void): boolean};
 type Sender = RefObject<ProjectSender | null>;
 const pageNames = (g: VariantGroup, v: VariantView) => g.pages.filter((p) => v.pageIds.includes(p.id)).map((p) => p.name);
@@ -45,7 +55,8 @@ export function variantLabel(g: VariantGroup, v: VariantView) {
     : [v.name, ...names].join(' · ');
 }
 
-function ActionDialog({g, intent, close, done}: {g: VariantGroup; intent: Intent; close(): void; done(slugs: string[]): void}) {
+type ActionProps = {g: VariantGroup; intent: Intent; close(): void; done(slugs: string[]): void; update(next: Intent): void};
+function ActionDialog({g, intent, close, done, update}: ActionProps) {
   const {action, source, page} = intent;
   const creating = action === 'create',
     splitting = action === 'split',
@@ -73,6 +84,11 @@ function ActionDialog({g, intent, close, done}: {g: VariantGroup; intent: Intent
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [revision] = useState(g.revision);
+  const sources = g.variants.filter(
+    (v) => v.status !== 'broken' && (!splitting || (v.pageIds.length > 1 && (!page || v.pageIds.includes(page)))),
+  );
+  const selectable = creating || splitting || intent.fromToolbar;
+  const needsSource = selectable && (intent.choose || !sources.some((v) => v.slug === source.slug));
   const labels = {
     create: ['Tạo biến thể', 'Tạo biến thể'],
     assign: ['Gán Page cho video', 'Lưu Page'],
@@ -90,6 +106,7 @@ function ActionDialog({g, intent, close, done}: {g: VariantGroup; intent: Intent
       const result = await api<{slug: string; slugs?: string[]}>(url(source.slug), {
         body: {
           action,
+          sourceRevision: source.sourceRevision,
           revision,
           pageIds: ids,
           separate: creating && separate,
@@ -108,7 +125,7 @@ function ActionDialog({g, intent, close, done}: {g: VariantGroup; intent: Intent
     <Dialog
       open
       title={labels[0]}
-      description={source.name + ' · ' + (source.hook || 'Chưa có câu mở đầu')}
+      description={needsSource ? 'Chọn video nguồn để tiếp tục.' : source.name + ' · ' + (source.hook || 'Chưa có câu mở đầu')}
       onOpenChange={(v) => {
         if (!v && !busy) close();
       }}
@@ -117,13 +134,40 @@ function ActionDialog({g, intent, close, done}: {g: VariantGroup; intent: Intent
           <Button variant="ghost" disabled={busy} onClick={close}>
             Hủy
           </Button>
-          <Button variant="primary" onClick={() => void submit()} loading={busy} disabled={(one && !ids.length) || (posting && !date)}>
+          <Button
+            variant="primary"
+            onClick={() => void submit()}
+            loading={busy}
+            disabled={!!needsSource || (one && !ids.length) || (posting && !date)}
+          >
             {intent.prompt ? (splitting ? 'Tách bản và gửi AI' : 'Tạo và gửi AI') : labels[1]}
           </Button>
         </>
       }
     >
       <div className={s.form}>
+        {selectable && (sources.length > 1 || needsSource) && (
+          <Field label="Video nguồn">
+            <Select
+              disabled={busy}
+              placeholder="Chọn video"
+              aria-label="Video nguồn"
+              value={needsSource ? '' : source.slug}
+              onChange={(slug) => update({...intent, choose: false, source: sources.find((v) => v.slug === slug)!})}
+              options={sources.map((v) => ({value: v.slug, label: [variantLabel(g, v), v.hook].filter(Boolean).join(' · ')}))}
+            />
+          </Field>
+        )}
+        {intent.fromToolbar && g.pages.length > 0 && (
+          <Button
+            size="sm"
+            disabled={busy}
+            variant="ghost"
+            onClick={() => update({...intent, action: creating ? 'assign' : 'create'})}
+          >
+            {creating ? 'Dùng chung video' : 'Tạo biến thể'}
+          </Button>
+        )}
         {intent.prompt && <p>Yêu cầu cho bản mới — {intent.prompt}</p>}
         {creating && (
           <Field label="Tên biến thể">
@@ -179,6 +223,12 @@ function ActionDialog({g, intent, close, done}: {g: VariantGroup; intent: Intent
             Bản dựng hiện tại khác bản xuất gần nhất hoặc thiếu dữ liệu đối chiếu. Nguồn sẽ là bản dựng hiện tại.
           </p>
         )}
+        {(splitting || (creating && mode === 'quick')) && source.missingScript && (
+          <p className={s.warn}>Bản nguồn thiếu kịch bản. Bản mới sẽ cần viết và duyệt kịch bản trước khi dựng.</p>
+        )}
+        {(creating || splitting) && ids.some((id) => g.pages.find((p) => p.id === id)?.phone) && (
+          <p>Chỉ dùng số đã xác nhận trong hồ sơ thương hiệu. Kiểm tra lại lời đọc và số liên hệ trước khi xuất.</p>
+        )}
         {posting && (
           <>
             <Field label="Bản đã đăng">
@@ -198,6 +248,55 @@ function ActionDialog({g, intent, close, done}: {g: VariantGroup; intent: Intent
   );
 }
 
+const unassigned = (g: VariantGroup) => g.pages.filter((p) => !g.variants.some((v) => v.pageIds.includes(p.id)));
+
+function ProductionStatus({video: v}: {video: VariantView}) {
+  const {data} = useWorkflow(v.slug);
+  const step = data?.stages[data.current - 1];
+  if (v.status !== 'approved') return <span>{status[v.status]}</span>;
+  if (!step || (data?.current === 6 && v.sameAsExport)) return v.versions.length ? null : <span>{status[v.status]}</span>;
+  return (
+    <span>
+      {step.title} · {step.status}
+    </span>
+  );
+}
+
+function Proposal({video: v, group: g}: {video: VariantView; group: VariantGroup}) {
+  const base = g.variants.find((x) => x.slug === v.source);
+  const shots = v.visuals ?? [];
+  if (!base && !v.proposals?.length && !shots.length) return null;
+  const others = g.variants.filter((x) => x.slug !== v.slug);
+  const repeated = (value: string) =>
+    others.filter((x) => [x.hook, ...x.directions].some((h) => h && h.trim().toLowerCase() === value.trim().toLowerCase()));
+  const sameMusic = others.filter((x) => v.music && v.music === x.music);
+  return (
+    <details>
+      <summary>{base ? 'So với ' + base.name : 'Xem hướng kể và hình ảnh'}</summary>
+      {base && <p>Nguồn · {base.hook || base.name}</p>}
+      {v.mode && <p>{modeHelp[v.mode]}</p>}
+      {v.proposals?.map((d) => (
+        <div key={d.id}>
+          <p>
+            <b>{d.hook}</b> · {d.premise}
+          </p>
+          {d.why && <p>{d.why}</p>}
+          {repeated(d.hook).length > 0 && (
+            <p>
+              Trùng mở đầu với{' '}
+              {repeated(d.hook)
+                .map((x) => x.name)
+                .join(', ')}
+            </p>
+          )}
+        </div>
+      ))}
+      {shots.length > 0 && <p>Hình ảnh · {shots.join(' · ')}</p>}
+      {sameMusic.length > 0 && <p>Dùng cùng nhạc với {sameMusic.map((x) => x.name).join(', ')}</p>}
+    </details>
+  );
+}
+
 function Overview({
   g,
   open,
@@ -212,7 +311,10 @@ function Overview({
   refresh(): void;
 }) {
   const [sending, setSending] = useState(false);
-  const pending = g.pages.filter((p) => !g.variants.some((v) => v.pageIds.includes(p.id)));
+  const [managing, setManaging] = useState(!g.pages.length);
+  const brands = useBrands();
+  const brand = brands.data?.find((b) => b.id === g.brand);
+  const pending = unassigned(g);
   const {slug} = useEditor();
   const active = g.variants.find((v) => v.slug === slug)!;
   const [idea, setIdea] = useState(() => sessionStorage.getItem('studio-plan-' + g.root) ?? '');
@@ -229,7 +331,23 @@ function Overview({
           v.mode === 'quick'
             ? 'Giữ nội dung bản nguồn, rà soát các thay đổi cần thiết theo Page và chuẩn bị kịch bản để tôi duyệt.'
             : 'Đề xuất các hướng kịch bản, đối chiếu các bản đã có để tránh lặp. Ghi vào phần Ý tưởng để tôi chọn.';
-        if (!(await chat.sendTo(v.slug, ['Cho ' + variantLabel(g, v) + '.', idea, prompt].filter(Boolean).join(' '))))
+        if (
+          !(await chat.sendTo(
+            v.slug,
+            [
+              'Cho ' + variantLabel(g, v) + '.',
+              idea,
+              targets.length > 1
+                ? 'Các bản cùng đợt: ' +
+                  targets.map((t) => variantLabel(g, t)).join(', ') +
+                  '. Đọc lại các hướng khác trước khi lưu để tránh trùng.'
+                : '',
+              prompt,
+            ]
+              .filter(Boolean)
+              .join(' '),
+          ))
+        )
           throw new Error('Chưa gửi được cho ' + v.name + '. Hãy thử lại trong chat.');
       }
       if (targets.length > 1) sessionStorage.removeItem('studio-plan-' + g.root);
@@ -260,15 +378,30 @@ function Overview({
               : 'Chưa thiết lập Page'}
           </p>
         </div>
-        <Link to="/settings">
-          <Settings2 size={16} />
-          Quản lý Page
-        </Link>
+        {brand ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-expanded={managing}
+            aria-controls="project-pages"
+            icon={<Settings2 size={16} />}
+            onClick={() => setManaging(!managing)}
+          >
+            {managing ? 'Ẩn danh sách Page' : 'Quản lý Page'}
+          </Button>
+        ) : (
+          <Link to="/settings">Quản lý Page</Link>
+        )}
       </div>
+      {brand && (
+        <div id="project-pages" hidden={!managing} className={s.pages}>
+          <BrandPages summary={brand} disabled={false} />
+        </div>
+      )}
       {g.variants.length > 1 && <VariantBatch variants={batch} root={g.root} sender={sender} onRefresh={refresh} />}
       {briefs.length > 1 && (
         <div className={s.initial}>
-          <Field label="Ý tưởng chung">
+          <Field label="Ý tưởng chung" hint="Hai video có thể chạy song song. Mở nhánh trong chat để xem từng lượt.">
             <Input placeholder="Nội dung cần giới thiệu cho các Page" value={idea} onChange={(e) => setIdea(e.target.value)} />
           </Field>
           <Button size="sm" disabled={sending || !idea.trim()} variant="primary" onClick={() => void request(briefs)}>
@@ -281,6 +414,9 @@ function Overview({
           const latest = v.versions[0];
           const posts = g.posts.filter((p) => p.slug === v.slug);
           const names = pageNames(g, v);
+          const awaiting = g.pages
+            .filter((p) => v.pageIds.includes(p.id) && !posts.some((post) => post.pageId === p.id && post.version === latest))
+            .map((p) => p.name);
           return (
             <article key={v.slug} className={s.row}>
               <div className={s.thumb}>
@@ -293,36 +429,25 @@ function Overview({
               <div className={s.content}>
                 <div className={s.meta}>
                   <b>{names.join(', ') || 'Chưa gán Page'}</b>
-                  {latest ? (
+                  <ProductionStatus video={v} />
+                  {latest && (
                     <span className={s.ok}>
                       <Check size={15} />
                       Đã xuất · {latest}
                     </span>
-                  ) : (
-                    <span>{status[v.status]}</span>
                   )}
                 </div>
                 <h2>{v.hook || v.name}</h2>
                 <p>{[v.hook && v.name, v.mode && modes[v.mode], v.voice, v.music].filter(Boolean).join(' · ')}</p>
-                {v.status === 'directions' && v.directions.length > 1 && (
-                  <details>
-                    <summary>Xem {v.directions.length} hướng</summary>
-                    {v.directions.map((d, i) => (
-                      <p key={i}>{d}</p>
-                    ))}
-                  </details>
-                )}
+                <Proposal video={v} group={g} />
+                {latest && v.sameAsExport === false && <p>Bản dựng hiện tại khác bản xuất hoặc thiếu dữ liệu đối chiếu.</p>}
                 {latest && (
                   <small>
-                    {v.pageIds.length
-                      ? 'Đã đăng ' +
-                        latest +
-                        ' trên ' +
-                        new Set(posts.filter((p) => v.pageIds.includes(p.pageId) && p.version === latest).map((p) => p.pageId)).size +
-                        '/' +
-                        v.pageIds.length +
-                        ' Page'
-                      : 'Chưa chọn nơi đăng'}
+                    {!v.pageIds.length
+                      ? 'Chưa chọn nơi đăng'
+                      : awaiting.length
+                        ? 'Chưa ghi nhận đăng ' + latest + ' trên ' + awaiting.join(', ')
+                        : 'Đã đăng ' + latest + ' trên tất cả Page đã gán'}
                   </small>
                 )}
                 {posts.map((p, i) => (
@@ -338,7 +463,7 @@ function Overview({
               </div>
               <div className={s.actions}>
                 <Button size="sm" onClick={() => open(v.slug)}>
-                  {latest ? 'Mở video' : 'Mở kịch bản'}
+                  {latest && v.status === 'approved' ? 'Mở video' : 'Mở kịch bản'}
                 </Button>
                 {!latest && ['brief', 'writing'].includes(v.status) && (
                   <Button size="sm" variant="primary" disabled={sending} onClick={() => void request([v])}>
@@ -407,15 +532,17 @@ export function VariantWorkspace({
   const nav = useNavigate(),
     qc = useQueryClient();
   const [intent, setIntent] = useState<Intent>();
+  const [target, setTarget] = useState<{page: string; text: string; clear(): void}>();
+  const [dispatching, setDispatching] = useState(false);
   const [later, setLater] = useState(false);
   const tabs = useRef<HTMLDivElement>(null);
   const active = g.variants.find((v) => v.slug === slug)!;
-  const pending = g.pages.filter((p) => !g.variants.some((v) => v.pageIds.includes(p.id)));
+  const pending = unassigned(g);
   const version = detail.versions[0]?.name;
   const refresh = () => void qc.invalidateQueries({queryKey: keys});
   useEffect(() => {
-    if (version !== active.versions[0]) void qc.invalidateQueries({queryKey: keys});
-  }, [version, active.versions, qc]);
+    if (active.status !== 'broken' && version !== active.versions[0]) void qc.invalidateQueries({queryKey: keys});
+  }, [version, active.versions, active.status, qc]);
   useEffect(() => {
     tabs.current?.querySelector('[aria-current]')?.scrollIntoView({inline: 'nearest', block: 'nearest'});
   }, [slug, overview]);
@@ -430,7 +557,16 @@ export function VariantWorkspace({
   const edit = (next: Intent) => {
     void save
       .flush()
-      .then(() => setIntent(next))
+      .then(async () => {
+        const fresh = await qc.fetchQuery({
+          queryKey: [...keys, slug],
+          staleTime: 0,
+          queryFn: ({signal}) => api<VariantGroup>(url(slug), {signal}),
+        });
+        const source = fresh.variants.find((v) => v.slug === next.source.slug);
+        if (!source || fresh.revision !== g.revision) throw new Error('Danh sách đã thay đổi. Hãy chọn lại video.');
+        setIntent({...next, source});
+      })
       .catch((e) => toast({title: e.message, tone: 'error'}));
   };
   useImperativeHandle(actions, () => ({
@@ -440,17 +576,47 @@ export function VariantWorkspace({
       const matches = g.pages
         .filter((p) => text.toLowerCase().includes(p.name.toLowerCase()))
         .sort((a, b) => b.name.length - a.name.length);
-      const page = pageNumber ? g.pages[Number(pageNumber[1]) - 1] : matches[0];
+      const named = matches.filter(
+        (p) => !matches.some((x) => x !== p && x.name.length > p.name.length && x.name.toLowerCase().includes(p.name.toLowerCase())),
+      );
+      const page = named.length === 1 ? named[0] : named.length === 0 && pageNumber ? g.pages[Number(pageNumber[1]) - 1] : undefined;
       const newVideo = /\b(?:tao|lam|dung|viet)\b.*\b(?:bien the|ban khac|ban moi|them.*(?:video|ban|page)|video.*page thu)\b/.test(
         normalized,
       );
-      const split =
-        active.pageIds.length > 1 &&
+      const pageEdit =
+        !newVideo &&
         /\b(?:sua|doi|thay|cap nhat|tach)\b/.test(normalized) &&
-        /\bpage\b/.test(normalized) &&
+        (page || /\bpage\b/.test(normalized)) &&
         !/tat ca/.test(normalized);
+      const candidates = page ? g.variants.filter((v) => v.pageIds.includes(page.id)) : [];
+      if (
+        pageEdit &&
+        page &&
+        (candidates.length > 1 ||
+          (candidates.length === 1 && candidates[0].pageIds.length === 1 && (overview || candidates[0].slug !== slug)))
+      ) {
+        setTarget({page: page.id, text, clear});
+        return true;
+      }
+      if (pageEdit && page && candidates.length === 0) {
+        edit({source: active, action: 'create', page: page.id, choose: overview && g.variants.length > 1, prompt: text, clear});
+        return true;
+      }
+      const split = pageEdit && (page ? candidates[0]?.pageIds.length > 1 : active.pageIds.length > 1);
       if (!newVideo && !split) return false;
-      edit({source: active, action: split ? 'split' : 'create', page: page?.id, prompt: text, clear});
+      const sources = g.variants.filter(
+        (v) => v.status !== 'broken' && (!split || (v.pageIds.length > 1 && (!page || v.pageIds.includes(page.id)))),
+      );
+      const source = sources.find((v) => v.slug === slug) ?? sources[0];
+      if (!source) return false;
+      edit({
+        source,
+        choose: sources.length > 1 && (overview || (!!page && g.variants.filter((v) => v.pageIds.includes(page.id)).length > 1)),
+        action: split ? 'split' : 'create',
+        page: page?.id,
+        prompt: text,
+        clear,
+      });
       return true;
     },
   }));
@@ -474,7 +640,10 @@ export function VariantWorkspace({
             </button>
           ))}
         </div>
-        <button onClick={() => edit({action: 'create', source: active})} aria-label="Thêm biến thể">
+        <button
+          onClick={() => edit({action: 'create', source: active, fromToolbar: true, choose: overview && g.variants.length > 1})}
+          aria-label="Thêm biến thể"
+        >
           <Plus size={16} />
           Thêm
         </button>
@@ -502,8 +671,55 @@ export function VariantWorkspace({
         </div>
       )}
       {overview ? <Overview g={g} open={change} edit={edit} sender={sender} refresh={refresh} /> : children}
+      {target && (
+        <Dialog
+          open
+          title="Chọn video cần sửa"
+          description={target.text}
+          onOpenChange={(open) => {
+            if (!open && !dispatching) setTarget(undefined);
+          }}
+        >
+          <div className={s.form}>
+            {g.variants
+              .filter((v) => v.pageIds.includes(target.page))
+              .map((v) => (
+                <Button
+                  key={v.slug}
+                  disabled={dispatching}
+                  onClick={async () => {
+                    if (v.pageIds.length > 1) {
+                      setTarget(undefined);
+                      edit({source: v, action: 'split', page: target.page, prompt: target.text, clear: target.clear});
+                      return;
+                    }
+                    setDispatching(true);
+                    try {
+                      await save.flush();
+                      const chat = sender.current;
+                      if (!chat?.ready || !(await chat.sendTo(v.slug, target.text)))
+                        throw new Error('Chưa gửi được yêu cầu. Hãy thử lại trong chat.');
+                      target.clear();
+                      setTarget(undefined);
+                      if (overview || slug !== v.slug) void change(v.slug);
+                    } catch (e) {
+                      toast({title: (e as Error).message, tone: 'error'});
+                    } finally {
+                      setDispatching(false);
+                    }
+                  }}
+                >
+                  {v.name}
+                  {v.pageIds.length > 1 ? ' · Tách bản riêng' : ' · Gửi yêu cầu'}
+                </Button>
+              ))}
+          </div>
+        </Dialog>
+      )}
       {intent && (
         <ActionDialog
+          key={intent.action + '/' + intent.source.slug + '/' + !!intent.choose}
+          update={setIntent}
           intent={intent}
           g={g}
           close={() => setIntent(undefined)}

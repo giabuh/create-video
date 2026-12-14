@@ -23,10 +23,8 @@ test('share an export, record a post and split the second Page without leaving t
       root + '/brands/demo/brand.json',
       JSON.stringify({
         name: 'Demo',
-        pages: [
-          {id: 'a', name: 'Page A'},
-          {id: 'b', name: 'Page B'},
-        ],
+        colors: {primary: '#111', accent: '#333', text: '#222', background: '#fff'},
+        pages: [],
       }),
     );
     await writeFile(root + '/projects/p1/reel-v3.mp4', 'sample');
@@ -52,6 +50,17 @@ test('share an export, record a post and split the second Page without leaving t
     const click = (name: string) => page.getByRole('button', {name, exact: true}).first().click({timeout: 6000});
     await click('Tổng quan');
     await expect(page.locator('#editor-chat')).toBeVisible();
+    await click('Ẩn chat');
+    await expect(page.getByRole('button', {name: 'Mở chat'}).first()).toBeVisible();
+    await click('Mở chat');
+    await expect(page.locator('#editor-chat')).toBeVisible();
+    for (const name of ['Page A', 'Page B']) {
+      await click('Thêm Page');
+      await page.getByRole('dialog').getByLabel('Tên Page').fill(name);
+      await click('Lưu Page');
+      await expect(page.getByText(name + ' chưa có video')).toBeVisible();
+    }
+    await click('Ẩn danh sách Page');
     await click('Gán Page');
     await page.getByLabel('Page A', {exact: true}).check();
     await page.getByLabel('Page B', {exact: true}).check();
@@ -66,6 +75,30 @@ test('share an export, record a post and split the second Page without leaving t
     await click('Page B');
     await expect(page).toHaveURL(/p1-v-/);
     await click('Tổng quan');
+    await expect(page.getByText(/Page A · reel-v3/)).toBeVisible();
+    await click('Thêm biến thể');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('button', {name: 'Tạo biến thể', exact: true})).toBeDisabled();
+    await dialog.getByRole('combobox', {name: 'Video nguồn'}).click();
+    await page.getByRole('option', {name: /Page A/}).click();
+    await dialog.getByRole('button', {name: 'Dùng chung video'}).click();
+    await expect(dialog.getByLabel('Page A', {exact: true})).toBeChecked();
+    await dialog.getByRole('button', {name: 'Hủy'}).click();
+    await expect(dialog).toBeHidden();
+    await click('Quản lý Page');
+    for (const name of ['Page C', 'Page D']) {
+      await click('Thêm Page');
+      await page.getByRole('dialog').getByLabel('Tên Page').fill(name);
+      await click('Lưu Page');
+      await expect(page.getByText(name + ' chưa có video')).toBeVisible();
+    }
+    await page.reload();
+    await expect(page.getByText('Page C chưa có video')).toBeVisible();
+    await page.getByText('Page C chưa có video').locator('../..').getByRole('button', {name: 'Tạo biến thể'}).click();
+    await dialog.getByLabel('Page D', {exact: true}).check();
+    await dialog.getByRole('button', {name: 'Tạo biến thể', exact: true}).click();
+    await expect(page.getByText(/4 biến thể.*4 trong 4 Page/)).toBeVisible();
+    await page.reload();
     await expect(page.getByText(/Page A · reel-v3/)).toBeVisible();
     await page.setViewportSize({width: 390, height: 844});
     await expect(page.getByText('Video trong dự án')).toBeVisible();
