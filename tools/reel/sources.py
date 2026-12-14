@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 import unicodedata
 from contextlib import contextmanager
 from datetime import date
@@ -21,6 +22,10 @@ KINDS = {".pdf": "pdf", ".png": "image", ".jpg": "image", ".jpeg": "image", ".we
 MAX_FILE = 50 * 1024 * 1024
 TEXT_CAP = 400_000
 LOAD_TIMEOUT_MS = 30_000
+SUBPROCESS_TIMEOUT = 120  # seconds for each poppler or ffmpeg run on a file
+# An image must start with its format's signature, so ffmpeg never guesses the format of an untrusted file.
+_MAGIC = {".png": (b"\x89PNG\r\n\x1a\n",), ".jpg": (b"\xff\xd8\xff",), ".jpeg": (b"\xff\xd8\xff",)}
+_DEMUXER = {".png": "png_pipe", ".jpg": "jpeg_pipe", ".jpeg": "jpeg_pipe", ".webp": "webp_pipe"}
 FIND_MAX, FIND_WINDOW, SHOW_MAX = 8, 300, 4000
 CAPTURE = Path(__file__).resolve().parents[1] / "capture.mjs"
 
@@ -159,20 +164,62 @@ def _allowed_file(root: Path, target: str) -> Path:
         raise SourceError("Loại tệp không hỗ trợ: chỉ nhận pdf, png, jpg, jpeg, webp, txt, md.")
     if path.stat().st_size > MAX_FILE:
         raise SourceError("Tệp quá lớn (trên 50 MB).")
+    ext = path.suffix.lower()
+    if ext in _DEMUXER:
+        with path.open("rb") as f:
+            head = f.read(12)
+        ok = head[:4] == b"RIFF" and head[8:12] == b"WEBP" if ext == ".webp" else head.startswith(_MAGIC[ext])
+        if not ok:
+            raise SourceError(f"Tệp {path.name} không phải ảnh {ext[1:]} thật.")
     return path
 
 
 def _run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
-    return subprocess.run(cmd, capture_output=True, check=True, **kw)
+    return subprocess.run(cmd, capture_output=True, check=True, timeout=SUBPROCESS_TIMEOUT, **kw)
 
 
-def _pdf_title(path: Path) -> str:
+def _read_bounded(cmd: list[str], limit: int) -> bytes:
+    """stdout of cmd, at most `limit` bytes; the process is killed once the limit is reached or time runs out."""
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    expired = threading.Event()
+
+    def stop():
+        expired.set()
+        proc.kill()
+
+    timer = threading.Timer(SUBPROCESS_TIMEOUT, stop)
+    timer.start()
+    chunks, size = [], 0
+    try:
+        while size < limit:
+            chunk = proc.stdout.read(min(1 << 16, limit - size))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            size += len(chunk)
+        full = size >= limit
+        if full:
+            proc.kill()
+        proc.wait()
+    finally:
+        timer.cancel()
+        proc.stdout.close()
+    if expired.is_set() and not full:
+        raise subprocess.TimeoutExpired(cmd, SUBPROCESS_TIMEOUT)
+    if not full and proc.returncode != 0:
+        raise subprocess.CalledProcessError(proc.returncode, cmd)
+    return b"".join(chunks)
+
+
+def _pdf_info(path: Path) -> tuple[str, int | None]:
+    """Title and page count from pdfinfo; ("", None) when pdfinfo cannot read the file."""
     try:
         info = _run(["pdfinfo", "-enc", "UTF-8", str(path)], text=True).stdout
     except (OSError, subprocess.CalledProcessError):
-        return ""
-    m = re.search(r"^Title:\s*(.+)$", info, re.M)
-    return m.group(1).strip() if m else ""
+        return "", None
+    title = re.search(r"^Title:\s*(.+)$", info, re.M)
+    pages = re.search(r"^Pages:\s*(\d+)", info, re.M)
+    return (title.group(1).strip() if title else ""), (int(pages.group(1)) if pages else None)
 
 
 def _fill_from_file(path: Path, kind: str, tmp: Path) -> dict:
@@ -183,16 +230,23 @@ def _fill_from_file(path: Path, kind: str, tmp: Path) -> dict:
     fields = {"title": path.stem, "pages": None}
     try:
         if kind == "pdf":
-            text = _run(["pdftotext", "-enc", "UTF-8", str(original), "-"]).stdout.decode("utf-8", "replace")
-            fields["pages"] = text.count("\f")
-            fields["title"] = _pdf_title(original) or path.stem
+            title, pages = _pdf_info(original)
+            # UTF-8 is at most 4 bytes a character, so 4x the cap in bytes holds at least TEXT_CAP characters.
+            raw = _read_bounded(["pdftotext", "-enc", "UTF-8", str(original), "-"], 4 * TEXT_CAP)
+            text = raw.decode("utf-8", "replace")[:TEXT_CAP]
+            fields["pages"] = pages if pages is not None else text.count("\f")
+            fields["title"] = title or path.stem
             _run(["pdftoppm", "-jpeg", "-f", "1", "-l", "1", "-scale-to", "1280", "-singlefile", str(original), str(tmp / "preview")])
         elif kind == "image":
             text = ""
-            _run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(original),
+            _run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-protocol_whitelist", "file",
+                  "-f", _DEMUXER[ext], "-i", str(original),
                   "-vf", "scale='min(1280,iw)':-2", "-frames:v", "1", str(tmp / "preview.jpg")])
         else:
-            text = original.read_text(encoding="utf-8", errors="replace")
+            with original.open("rb") as f:
+                text = f.read(4 * TEXT_CAP).decode("utf-8", "replace")[:TEXT_CAP]
+    except subprocess.TimeoutExpired:
+        raise SourceError(f"Xử lý tệp {path.name} quá lâu, đã dừng.") from None
     except (OSError, subprocess.CalledProcessError):
         raise SourceError(f"Không đọc được tệp {path.name}.") from None
     text = unicodedata.normalize("NFC", text)[:TEXT_CAP]

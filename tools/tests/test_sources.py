@@ -110,6 +110,55 @@ def test_image(root):
     assert (folder / "original.png").is_file() and (folder / "preview.jpg").is_file()
 
 
+@pytest.mark.parametrize("name", ["gia.png", "gia.jpg", "gia.webp"])
+def test_file_that_is_not_the_image_its_extension_says_is_refused(root, monkeypatch, name):
+    put(root, name, "#EXTM3U\nhttp://127.0.0.1/secret\n")
+    ran = []
+    monkeypatch.setattr(S.subprocess, "run", lambda *a, **k: ran.append(a))
+    with pytest.raises(S.SourceError, match="không phải ảnh"):
+        S.add(root, f"inbox/{name}")
+    assert ran == [] and S.load_index(root) == {}
+
+
+def test_real_jpeg_and_webp_are_accepted(root):
+    from PIL import Image
+    Image.new("RGB", (32, 32), "blue").save(root / "inbox" / "a.jpg")
+    Image.new("RGB", (32, 32), "green").save(root / "inbox" / "b.webp")
+    assert S.add(root, "inbox/a.jpg")["kind"] == S.add(root, "inbox/b.webp")["kind"] == "image"
+
+
+def test_pdf_text_over_cap_stops_reading_early(root, monkeypatch):
+    import subprocess
+    pdf = make_pdf(root / "inbox" / "dai.pdf", [[f"Dong {p} {i} " + "chu " * 20 for i in range(40)] for p in range(20)])
+    whole = subprocess.run(["pdftotext", "-enc", "UTF-8", str(pdf), "-"], capture_output=True, check=True).stdout
+    monkeypatch.setattr(S, "TEXT_CAP", 500)
+    read = []
+    real = S._read_bounded
+    monkeypatch.setattr(S, "_read_bounded", lambda cmd, limit: read.append(real(cmd, limit)) or read[-1])
+    e = S.add(root, "inbox/dai.pdf")
+    assert e["chars"] == 500 and len(S.source_text(root, e["id"])) == 500
+    assert e["pages"] == 20  # from pdfinfo, not from the cut text
+    assert len(read[0]) <= 4 * 500 < len(whole)
+
+
+@pytest.mark.parametrize("tool,name", [("pdftotext", "a.pdf"), ("pdfinfo", "a.pdf"), ("ffmpeg", "a.png")])
+def test_hung_tool_becomes_source_error(root, monkeypatch, tmp_path_factory, tool, name):
+    from PIL import Image
+    if name.endswith(".pdf"):
+        make_pdf(root / "inbox" / name, [["Mot trang."]])
+    else:
+        Image.new("RGB", (8, 8)).save(root / "inbox" / name)
+    bin_dir = tmp_path_factory.mktemp("bin")
+    fake = bin_dir / tool
+    fake.write_text("#!/bin/sh\nexec sleep 30\n")
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.setattr(S, "SUBPROCESS_TIMEOUT", 0.5)
+    with pytest.raises(S.SourceError, match="quá lâu"):
+        S.add(root, f"inbox/{name}")
+    assert S.load_index(root) == {} and not any((root / S.STORE).iterdir())
+
+
 def test_chat_attachment_folder_is_allowed(root):
     put(root, "note.txt", "đính kèm", folder="app/.data/chats/images/c1")
     assert S.add(root, "app/.data/chats/images/c1/note.txt")["kind"] == "text"
