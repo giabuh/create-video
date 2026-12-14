@@ -1,18 +1,16 @@
 import {defineMotion, type MotionDef} from '../../motion/schema';
-import {Hook, HookSchema} from './Hook';
-import {Cta, CtaSchema, Help, HelpSchema, Myth, MythSchema, Offer, OfferSchema, Opening, OpeningSchema, Practice, PracticeSchema, Stakes, StakesSchema, Truth, TruthSchema} from './Scenes';
-import {Frame, FrameSchema, Shot, ShotSchema} from './Shots';
+import {Cta, CtaSchema, Help, HelpSchema, Hook, HookSchema, Myth, MythSchema, Offer, OfferSchema, Opening, OpeningSchema, Practice, PracticeSchema, Stakes, StakesSchema, Truth, TruthSchema} from './Scenes';
+import {Shot, ShotSchema} from './Shots';
 const own = {ownsExit: true};
 export const MOTION: Record<string, MotionDef> = {
-  Shot: defineMotion({component: Shot, schema: ShotSchema, title: 'Cảnh quay', description: 'Tư liệu toàn khung, làm mờ nhẹ', ...own}),
-  Frame: defineMotion({component: Frame, schema: FrameSchema, title: 'Cảnh quay trong khung', description: 'Tư liệu ngang đặt trong khung bo góc', ...own}),
-  Hook: defineMotion({component: Hook, schema: HookSchema, title: 'Hỏi AI, bài nháp bật lên', description: 'Ô chat AI gõ câu hỏi rồi bài quảng cáo nháp hiện ra', ...own}),
-  Myth: defineMotion({component: Myth, schema: MythSchema, title: 'Bấm quảng cáo, tin nhắn dừng', description: 'Bài nháp, nút Quảng cáo bài viết được bấm, bong bóng tin nhắn dừng lại', ...own}),
-  Truth: defineMotion({component: Truth, schema: TruthSchema, title: 'Ba ô trống bật ra', description: 'Ba ô nhập liệu trống bật ra theo lời đọc', ...own}),
-  Stakes: defineMotion({component: Stakes, schema: StakesSchema, title: 'Ba ô cùng sáng', description: 'Dòng chính và ba ô sáng lên cùng lúc', ...own}),
-  Help: defineMotion({component: Help, schema: HelpSchema, title: 'AI viết, bạn điền', description: 'Ba ô được điền dần theo lời đọc', ...own}),
-  Practice: defineMotion({component: Practice, schema: PracticeSchema, title: 'Ảnh đổi thành sản phẩm của bạn', description: 'Ảnh trong bài đổi sang sản phẩm của học viên', ...own}),
-  Opening: defineMotion({component: Opening, schema: OpeningSchema, title: 'Bài thành thẻ khai giảng', description: 'Bài quảng cáo lật thành thẻ khai giảng', ...own}),
-  Offer: defineMotion({component: Offer, schema: OfferSchema, title: 'Con dấu ưu đãi', description: 'Con dấu đóng lên thẻ khai giảng', ...own}),
-  Cta: defineMotion({component: Cta, schema: CtaSchema, title: 'Nút Zalo và số điện thoại', description: 'Cảnh cuối nền xanh đậm', ...own}),
+  Shot: defineMotion({component: Shot, schema: ShotSchema, title: 'Cảnh quay', description: 'Tư liệu sáng toàn khung, cắt thẳng, đẩy máy chậm', ...own}),
+  Hook: defineMotion({component: Hook, schema: HookSchema, title: 'Câu hỏi mở đầu', description: 'Chữ poster bật theo giọng, vòng bút vàng khoanh dòng cuối', ...own}),
+  Myth: defineMotion({component: Myth, schema: MythSchema, title: 'Hiểu lầm', description: 'Ba bước bậc thang nối mũi tên bút dạ, gạch xóa bước cuối', ...own}),
+  Truth: defineMotion({component: Truth, schema: TruthSchema, title: 'Ba câu hỏi', description: 'Huy hiệu AI trên footage, rồi bản vẽ xanh với ba câu hỏi lớn và ô trống', ...own}),
+  Stakes: defineMotion({component: Stakes, schema: StakesSchema, title: 'Ba việc quyết định', description: 'Ba ô trống nhỏ góc trên, dòng poster dưới có gạch chân', ...own}),
+  Help: defineMotion({component: Help, schema: HelpSchema, title: 'Tên khóa và ba việc', description: 'Tên khóa khoanh AI, rồi ba việc được tích bút vàng theo lời đọc', ...own}),
+  Practice: defineMotion({component: Practice, schema: PracticeSchema, title: 'Thực hành kèm 1-1', description: 'Dòng poster dưới, huy hiệu hai người kèm 1-1, học từ đầu', ...own}),
+  Opening: defineMotion({component: Opening, schema: OpeningSchema, title: 'Khai giảng tháng 12', description: 'Tháng lớn được khoanh, dòng nhỏ và hai nhãn địa điểm', ...own}),
+  Offer: defineMotion({component: Offer, schema: OfferSchema, title: 'Ưu đãi học phí', description: 'Số giảm lớn được khoanh bút vàng', ...own}),
+  Cta: defineMotion({component: Cta, schema: CtaSchema, title: 'Số điện thoại Zalo', description: 'Huy hiệu điện thoại rung, số lớn gạch chân, nhãn địa điểm, logo', ...own}),
 };

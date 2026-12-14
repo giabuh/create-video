@@ -1,56 +1,41 @@
 import React from 'react';
-import {AbsoluteFill} from 'remotion';
-import {Footage, itemsAtShape, useKit, useSeconds} from '../../kit';
+import {AbsoluteFill, staticFile} from 'remotion';
+import {Credit, Footage, itemsAtShape, useKit, useSeconds} from '../../kit';
 import {media, num, z, type MotionProps} from '../../motion/schema';
-import {Backdrop, CreditSlot} from './ui';
-import {C, clamp, rise} from './style';
+import {C, clamp01} from './style';
 
-/** Full-bleed footage shot: slow push-in, 5-frame zoom-blur whip in and out, soft scrim for the UI above it. */
+/** Full-bleed bright footage: hard cut in with a 6-frame punch (1.05 -> 1), slow push-in, no scrim, no blur. */
 export const ShotSchema = z.object({
   src: media('Tư liệu'),
   from: num('Điểm vào'),
   focus: num('Tâm ngang'),
   focusY: num('Tâm dọc').default(0.5),
-  scrim: num('Độ tối', {min: 0, max: 0.7, step: 0.05}).default(0.2),
-  ...itemsAtShape, // itemsAt[0] = the spoken word where the next shot cuts in: this one whips out and stops there
+  ...itemsAtShape, // itemsAt[0] = the spoken word where the next shot cuts in; this one stops there
 });
-export const Shot: React.FC<MotionProps<typeof ShotSchema>> = ({src, from, focus, focusY, scrim, itemTimes, layerSeconds}) => {
-  const t = useSeconds();
-  const cut = itemTimes?.[0];
-  if (cut !== undefined && t >= cut) return null;
-  return <Backdrop src={src} from={from} focus={focus} focusY={focusY} scrim={scrim} layerSeconds={layerSeconds} t={t} cutAt={cut} />;
-};
 
-/** Landscape footage framed in a glass-edged strip over a blurred classroom backdrop. */
-export const FrameSchema = z.object({
-  src: media('Tư liệu'),
-  from: num('Điểm vào'),
-  focus: num('Tâm ngang'),
-  top: num('Cách trên'),
-  height: num('Cao'),
-  scrim: num('Độ tối nền', {min: 0, max: 0.8, step: 0.05}).default(0.3),
-  bg: media('Nền mờ').optional(),
-  bgFrom: num('Nền mờ: điểm vào').default(0),
-  ...itemsAtShape,
-});
-export const Frame: React.FC<MotionProps<typeof FrameSchema>> = ({src, from, focus, top, height, scrim, bg, bgFrom, itemTimes, layerSeconds}) => {
+export const Shot: React.FC<MotionProps<typeof ShotSchema>> = ({brand, src, from, focus, focusY, itemTimes, layerSeconds}) => {
   const t = useSeconds();
   const {content} = useKit();
   const cut = itemTimes?.[0];
-  if (cut !== undefined && t >= cut) return null;
+  // Keep the corner logo sized during the full-screen graphic after the footage cuts out.
+  const logoStyle = brand.logo ? <style data-sv-facebook-logo="">{`
+    div:has(style[data-sv-facebook-logo]) > div > img[src="${staticFile(brand.logo)}"] {
+      content: url("${staticFile("brands/demo/sao-viet-marketing.png")}");
+      width: 360px !important;
+      top: 40px !important;
+    }
+  `}</style> : null;
+  if (cut !== undefined && t >= cut) return logoStyle;
   const dur = Math.max(0.5, Math.min(layerSeconds, cut ?? layerSeconds));
-  const out = cut !== undefined ? clamp((t - (cut - 5 / 30)) / (5 / 30)) : 0;
+  const punch = 1 + 0.05 * (1 - clamp01(t / 0.2)) ** 2;
+  const scale = (1 + 0.06 * clamp01(t / dur)) * punch;
   return (
     <AbsoluteFill style={{overflow: 'hidden', background: C.ink}}>
-      {bg && <Backdrop src={bg} from={bgFrom} scrim={scrim} layerSeconds={layerSeconds} t={t} cutAt={cut} />}
-      <div style={{position: 'absolute', left: content.x, top: content.y + top, width: content.w, height, ...rise(t, 0, {dy: 80, tilt: 8, out: cut})}}>
-        <div style={{position: 'absolute', inset: 0, borderRadius: 40, overflow: 'hidden', border: '1.5px solid rgba(255,255,255,.5)', boxShadow: '0 36px 80px rgba(4,9,28,.55), inset 0 1.5px 0 rgba(255,255,255,.5)'}}>
-          <div style={{position: 'absolute', inset: 0, transform: `scale(${1 + 0.08 * clamp(t / dur) + 0.05 * out})`, filter: out > 0.02 ? `blur(${out * 10}px)` : undefined}}>
-            <Footage src={src} from={from} focus={[focus, 0.5]} credit="none" />
-          </div>
-        </div>
-      </div>
-      <CreditSlot src={src} slot={0} />
+      {logoStyle}
+      <AbsoluteFill style={{transform: `scale(${scale})`}}>
+        <Footage src={src} from={from} focus={[focus, focusY]} credit="none" />
+      </AbsoluteFill>
+      <Credit src={src} style={{position: 'absolute', left: content.x, top: content.y + content.h + 6, zIndex: 5}} />
     </AbsoluteFill>
   );
 };

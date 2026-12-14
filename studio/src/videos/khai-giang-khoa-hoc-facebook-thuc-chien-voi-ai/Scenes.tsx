@@ -1,387 +1,430 @@
 import React from 'react';
 import {AbsoluteFill, Img, staticFile} from 'remotion';
-import {Content, Footage, auditRole, itemTime, itemsAtShape, useKit, useSeconds} from '../../kit';
-import {media, text, z, type MotionProps} from '../../motion/schema';
+import {useFontsLoaded, widthOf} from '../../fit';
 import {fontFamily} from '../../fonts';
-import {C, K, clamp, lerp, pulse, rise, slam, springAt, stageBg} from './style';
-import {Check, Chat, Chip, CreditSlot, FieldRow, Glass, IconPair, Odometer, PostCard, Seal, Sparkle, Words, btnCenterY, postH, useFit} from './ui';
+import {auditRole, enterAt, exitAt, itemTime, itemsAtShape, useKit, useSeconds} from '../../kit';
+import {lines, text, z, type MotionProps} from '../../motion/schema';
+import {
+  Badge,
+  Blueprint,
+  Box,
+  IconPair,
+  IconPhone,
+  IconSpark,
+  Line,
+  Mark,
+  PinChip,
+  Ring,
+  Row,
+  Shade,
+  Tag,
+  scribble,
+  underline,
+} from './parts';
+import {C, K, posterFit, posterWidth, ringPose} from './style';
 
-/** Staggered row geometry shared by the three signature fields: [x offset, width, enter dx]. */
-const FIELD_GEOM = (w: number): [number, number, number][] => [[0, w - 75, -240], [75, w - 75, 240], [30, w - 30 - 15, 0]];
+/* Every scene: poster type straight on bright footage (Shot layers underneath), one yellow marker gesture per idea,
+   reveals on the voice through itemsAt. Word lists in props are split on spaces; itemsAt holds one voice word per
+   displayed word, in order, followed by the scene's extra cue words (documented per scene). */
 
-/* ---------- myth: post card centered, finger presses the button, messages start then freeze ---------- */
-export const MythSchema = z.object({
-  photo: media('Ảnh trong bài'),
-  flow: text('Chuỗi hiểu lầm'),
-  label: text('Nhãn'),
-  ...itemsAtShape,
-});
-export const Myth: React.FC<MotionProps<typeof MythSchema>> = ({photo, flow, label, itemTimes}) => {
+type Times = number[] | undefined;
+const words = (l: string) => l.split(/\s+/).filter(Boolean);
+/** Per-line word times taken in order from itemTimes starting at `from`; returns [times per line, next index]. */
+const lineTimes = (times: Times, ls: string[], from = 0, fb = 0.1): [number[][], number] => {
+  let k = from;
+  const out = ls.map((l) => words(l).map(() => itemTime(times, k, fb + 0.12 * k++)));
+  return [out, k];
+};
+const chipW = (label: string) => Math.ceil(widthOf(label, 42, 800, fontFamily) + 100);
+
+/* ---------------- hook: centre stack, ring on the last line ---------------- */
+export const HookSchema = z.object({lines: lines('Dòng chữ (dòng cuối được khoanh)'), ...itemsAtShape});
+export const Hook: React.FC<MotionProps<typeof HookSchema>> = ({lines: ls, itemTimes}) => {
   const t = useSeconds();
   const {content} = useKit();
-  const tFlow = itemTime(itemTimes, 0, 0.1);
-  const tPress = itemTime(itemTimes, 1, 2.3);
-  const tMsg = itemTime(itemTimes, 2, 3);
-  const tLabel = itemTime(itemTimes, 3, 3.1);
-  const photoH = 200;
-  const cw = content.w - 40;
-  const cardTop = 350;
-  const ap = K.ease(clamp((t - (tPress - 0.5)) / 0.5));
-  const dotOut = clamp((t - (tPress + 0.45)) / 0.18);
-  const bubble = (i: number, left: boolean, w: number, dashed: boolean) => {
-    const frozen = t > tMsg + 0.9;
-    return (
-      <div key={i} style={{...rise(t, tMsg + i * 0.26, {dy: 40, tilt: 20, kind: 'snap'}), alignSelf: left ? 'flex-start' : 'flex-end'}}>
-        <Glass t={t} radius={40} style={{width: w, height: 76, border: dashed ? '2.5px dashed rgba(255,255,255,.85)' : undefined}} inner={{display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, height: '100%'}}>
-          {[0, 1, 2].map((d) => (
-            <span key={d} style={{width: 16, height: 16, borderRadius: 8, background: C.white, opacity: frozen ? 0.55 : 0.35 + 0.65 * Math.abs(Math.sin(t * 5 - d * 0.7))}} />
+  if (!useFontsLoaded()) return null;
+  const cx = content.x + content.w / 2;
+  const [at] = lineTimes(itemTimes, ls);
+  const last = ls.length - 1;
+  const ys = [700, 885, 1105];
+  const sizes = ls.map((l, i) => posterFit(l, content.w - (i === last ? 160 : 80), i === last ? 210 : 150));
+  const lastAt = Math.max(...at[last]);
+  const ring = ringPose(cx, ys[last], posterWidth(ls[last], sizes[last]), sizes[last], -2);
+  return (
+    <AbsoluteFill>
+      <Shade side="bottom" height={1250} strength={0.45} dots />
+      {ls.map((l, i) => (
+        <Row key={i} words={words(l)} at={at[i]} t={t} size={sizes[i]} cy={ys[i] ?? 700 + i * 190} />
+      ))}
+      <Ring pose={ring} draw={enterAt(t, lastAt + 0.12, K, 0.4)} />
+    </AbsoluteFill>
+  );
+};
+
+/* ---------------- myth: top-left staircase with marker arrows, scribbled out ---------------- */
+/** itemsAt: [tag word, ...one per step word, strike word (+0.3 s)]. */
+export const MythSchema = z.object({label: text('Nhãn'), steps: lines('Các bước'), ...itemsAtShape});
+export const Myth: React.FC<MotionProps<typeof MythSchema>> = ({label, steps, itemTimes}) => {
+  const t = useSeconds();
+  const {content} = useKit();
+  if (!useFontsLoaded()) return null;
+  const L = content.x + 6;
+  const tagAt = itemTime(itemTimes, 0, 0.4);
+  const [at, k] = lineTimes(itemTimes, steps, 1, 1.5);
+  const strikeAt = itemTime(itemTimes, k, 3.09) + 0.3;
+  const indent = [0, 120, 240];
+  const ys = [440, 640, 870];
+  const sizes = steps.map((s, i) => posterFit(s, content.w - indent[i] - 20, i === steps.length - 1 ? 200 : 140));
+  const last = steps.length - 1;
+  const lastW = posterWidth(steps[last], sizes[last]);
+  const lx = L + indent[last];
+  return (
+    <AbsoluteFill>
+      <Shade side="top" height={1150} strength={0.6} dots />
+      <Tag label={label} x={L} y={content.y + 30} t={t} at={tagAt} />
+      {steps.map((s, i) => (
+        <Row key={i} words={words(s)} at={at[i]} t={t} size={sizes[i]} cy={ys[i]} x={L + indent[i]} w={content.w - indent[i]} align="left" />
+      ))}
+      {[0, 1].map((i) => {
+        const x0 = L + indent[i] + 40;
+        const y0 = ys[i] + sizes[i] * 0.5;
+        const x1 = L + indent[i + 1] - 22;
+        const y1 = ys[i + 1];
+        const go = Math.max(...at[i]) + 0.05;
+        return (
+          <React.Fragment key={i}>
+            <Mark d={`M${x0} ${y0} Q ${x0} ${y1} ${x1} ${y1}`} draw={enterAt(t, go, K, 0.3)} width={12} />
+            <Mark d={`M${x1 - 24} ${y1 - 20} L${x1} ${y1} L${x1 - 24} ${y1 + 20}`} draw={enterAt(t, go + 0.28, K, 0.12)} width={12} />
+          </React.Fragment>
+        );
+      })}
+      <Mark d={scribble(lx - 16, lx + lastW + 16, ys[last] - sizes[last] * 0.02, sizes[last] * 0.5)} draw={enterAt(t, strikeAt, K, 0.4)} width={16} />
+    </AbsoluteFill>
+  );
+};
+
+/* ---------------- truth: AI badge on footage, then a blueprint sheet with three big questions ---------------- */
+/** itemsAt: [sheet word, ...one per question word, ...one per verdict word]. */
+export const TruthSchema = z.object({questions: lines('Ba câu hỏi'), verdict: text('Kết luận (được khoanh)'), ...itemsAtShape});
+export const Truth: React.FC<MotionProps<typeof TruthSchema>> = ({questions, verdict, itemTimes}) => {
+  const t = useSeconds();
+  const {content} = useKit();
+  if (!useFontsLoaded()) return null;
+  const cx = content.x + content.w / 2;
+  const sheetAt = itemTime(itemTimes, 0, 1.48);
+  const [qAt, k] = lineTimes(itemTimes, questions, 1, 1.7);
+  const [[vAt]] = lineTimes(itemTimes, [verdict], k, 4.1);
+  const rise = enterAt(t, sheetAt - 0.12, K, 0.38);
+  const box = 100;
+  const tx = content.x + box + 50;
+  const qSize = Math.min(...questions.map((q) => posterFit(q, content.w - box - 60, 150)));
+  const ys = [440, 640, 840];
+  const vSize = posterFit(verdict, content.w - 180, 210);
+  const vy = 1100;
+  const spin = Math.sin(t * 2.2) * 8;
+  return (
+    <AbsoluteFill>
+      {t < sheetAt + 0.3 && (
+        <>
+          <Shade side="top" height={800} strength={0.45} />
+          <Badge cx={cx + 170} cy={470} r={112} t={t} at={0.08} spin={spin}>
+            <IconSpark size={170} />
+          </Badge>
+          <Ring pose={{cx: cx + 170, cy: 470, rx: 156, ry: 156, rot: 0}} draw={enterAt(t, 0.3, K, 0.45)} />
+        </>
+      )}
+      {rise > 0 && (
+        <AbsoluteFill style={{transform: `translateY(${(1 - rise) * 1920}px) rotate(${(1 - rise) * -2}deg)`}}>
+          <Blueprint />
+          {questions.map((q, i) => (
+            <React.Fragment key={i}>
+              <Box x={content.x + 14} cy={ys[i]} size={box} t={t} at={qAt[i][0] - 0.05} />
+              <Row words={words(q)} at={qAt[i]} t={t} size={qSize} cy={ys[i]} x={tx} w={content.w - box - 50} align="left" />
+            </React.Fragment>
           ))}
-        </Glass>
-      </div>
-    );
-  };
-  const lab = springAt(t, tLabel, 'slam');
-  return (
-    <AbsoluteFill>
-      <Content>
-        <div style={{position: 'absolute', left: 0, top: 0}}>
-          <Words text={flow} at={tFlow} t={t} width={content.w} height={330} max={104} hl="khách" hlAt={tMsg + 0.1} />
-        </div>
-        <div style={{position: 'absolute', left: 20, top: cardTop, ...rise(t, 0.1, {dy: 120, tilt: 12})}}>
-          <PostCard photo={photo} width={cw} photoH={photoH} t={t} sweep={0.2} pressT={t >= tPress ? t - tPress : undefined} />
-          <div style={{position: 'absolute', left: cw / 2 + (1 - ap) * 190 - 48, top: btnCenterY(photoH) + (1 - ap) * 170 - 48, width: 96, height: 96, borderRadius: 48, background: 'rgba(255,255,255,.35)', border: '4px solid rgba(255,255,255,.95)', boxShadow: '0 12px 30px rgba(4,9,28,.4)', opacity: ap * (1 - dotOut), transform: `scale(${1 - 0.18 * clamp((t - tPress + 0.05) / 0.1) * (1 - clamp((t - tPress - 0.1) / 0.25)) + 0.08 * dotOut})`}} />
-        </div>
-        <div {...auditRole('decorative')} style={{position: 'absolute', right: 8, top: cardTop - 58, transform: `rotate(-4deg) scale(${lerp(1.5, 1, clamp(lab))})`, opacity: clamp(lab * 4), transformOrigin: '100% 100%'}}>
-          <Glass t={t} sweep={tLabel} radius={36} style={{border: `2.5px solid ${C.yellow}`}} inner={{display: 'flex', alignItems: 'center', gap: 14, padding: '10px 32px 10px 22px'}}>
-            <Sparkle size={40} color={C.yellow} />
-            <span style={{fontFamily, fontSize: 58, fontWeight: 900, color: C.yellow, letterSpacing: -1, lineHeight: 1.2}}>{label}</span>
-          </Glass>
-        </div>
-        <div style={{position: 'absolute', left: 20, right: 20, bottom: 0, display: 'flex', flexDirection: 'column', gap: 12}}>
-          <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
-            {bubble(0, true, 210, false)}
-            {bubble(1, false, 170, false)}
-            {bubble(2, true, 210, true)}
-          </div>
-        </div>
-      </Content>
-      <CreditSlot src={photo} slot={1} />
+          <Row words={words(verdict)} at={vAt} t={t} size={vSize} cy={vy} />
+          <Ring pose={ringPose(cx, vy, posterWidth(verdict, vSize), vSize, -2)} draw={enterAt(t, Math.max(...vAt) + 0.1, K, 0.4)} />
+        </AbsoluteFill>
+      )}
     </AbsoluteFill>
   );
 };
 
-/* ---------- truth: full-stage gradient, the post folds up, three tall fields pop on the spoken words ---------- */
-export const TruthSchema = z.object({
-  photo: media('Ảnh trong bài'),
-  fields: z.array(z.string()).length(3).meta({title: 'Ba ô trống', ui: 'lines'}),
-  note: text('Dòng chốt'),
-  ...itemsAtShape,
-});
-export const Truth: React.FC<MotionProps<typeof TruthSchema>> = ({photo, fields, note, itemTimes}) => {
+/* ---------------- stakes: small checklist top-left, poster line at the bottom ---------------- */
+/** itemsAt: [checklist word, ...one per title word]; the last two title words get the marker underline. */
+export const StakesSchema = z.object({fields: lines('Ba câu hỏi'), title: lines('Dòng chính (2 dòng)'), ...itemsAtShape});
+export const Stakes: React.FC<MotionProps<typeof StakesSchema>> = ({fields, title, itemTimes}) => {
   const t = useSeconds();
   const {content} = useKit();
-  const tn = itemTime(itemTimes, 3, 4.4);
-  const collapse = clamp((t - 1.35) / 0.6);
-  const geom = FIELD_GEOM(content.w);
-  const compactH = 28 + 88 + 20 + 150 + 28;
-  const rowsTop = compactH + 36;
-  const kinds = ['people', 'coin', 'trend'] as const;
+  if (!useFontsLoaded()) return null;
+  const cx = content.x + content.w / 2;
+  const listAt = itemTime(itemTimes, 0, 0.05);
+  const [at] = lineTimes(itemTimes, title, 1, 0.1);
+  const fs = 64;
+  const size = Math.min(...title.map((l) => posterFit(l, content.w - 40, 150)));
+  const ys = [960, 1145];
+  const last = title[title.length - 1];
+  const lw = posterWidth(last, size);
+  const tail = words(last).slice(-2).join(' ');
+  const x1 = cx + lw / 2;
+  const x0 = x1 - posterWidth(tail, size);
+  const lastAt = Math.max(...at[at.length - 1]);
   return (
-    <AbsoluteFill style={stageBg(t)}>
-      <Content>
-        <div style={{position: 'absolute', left: 20, top: 0, ...rise(t, 0.05, {dy: 120, tilt: 12})}}>
-          <PostCard photo={photo} width={content.w - 40} photoH={330} t={t} sweep={0.15} collapse={collapse} collapsedPhotoH={150} stage />
-        </div>
-        {fields.map((f, i) => {
-          const at = itemTime(itemTimes, i, 1.9 + i * 0.5);
+    <AbsoluteFill>
+      <Shade side="top" height={700} strength={0.5} />
+      <Shade side="bottom" height={1050} strength={0.65} dots />
+      {fields.map((f, i) => {
+        const y = content.y + 92 + i * 92;
+        const a = listAt + i * K.stagger;
+        return (
+          <React.Fragment key={i}>
+            <Box x={content.x + 12} cy={y} size={54} t={t} at={a} />
+            <Row words={[f]} at={[a]} t={t} size={fs} cy={y} x={content.x + 92} w={content.w - 92} align="left" />
+          </React.Fragment>
+        );
+      })}
+      {title.map((l, i) => (
+        <Row key={i} words={words(l)} at={at[i]} t={t} size={size} cy={ys[i]} />
+      ))}
+      <Mark d={underline(x0, x1, ys[1] + size * 0.5)} draw={enterAt(t, lastAt + 0.15, K, 0.35)} width={14} />
+    </AbsoluteFill>
+  );
+};
+
+/* ---------------- help: course title top (ring on the last word), then three answers ticked on the voice ---------------- */
+/** itemsAt: [...one per course word, checklist word, ...one tick word per answer]. */
+export const HelpSchema = z.object({course: lines('Tên khóa (3 dòng, từ cuối được khoanh)'), answers: lines('Ba việc bạn tự làm'), ...itemsAtShape});
+export const Help: React.FC<MotionProps<typeof HelpSchema>> = ({course, answers, itemTimes}) => {
+  const t = useSeconds();
+  const {content} = useKit();
+  if (!useFontsLoaded()) return null;
+  const cx = content.x + content.w / 2;
+  const [at, k] = lineTimes(itemTimes, course, 0, 0.4);
+  const listAt = itemTime(itemTimes, k, 4.12);
+  const ticks = answers.map((_, i) => itemTime(itemTimes, k + 1 + i, 4.7 + i * 0.8));
+  const ys = [330, 505, 750];
+  const sizes = course.map((l, i) => posterFit(l, content.w - 40, i === 2 ? 230 : 140));
+  const lastLine = course[course.length - 1];
+  const lastWord = words(lastLine).slice(-1)[0];
+  const ls = sizes[sizes.length - 1];
+  const lineW = posterWidth(lastLine, ls);
+  const kwW = posterWidth(lastWord, ls);
+  const kwCx = cx + lineW / 2 - kwW / 2;
+  const ringAt = Math.max(...at[at.length - 1]) + 0.1;
+  const box = 96;
+  const aSize = Math.min(...answers.map((a) => posterFit(a, content.w - box - 70, 140)));
+  const ay = [540, 730, 920];
+  return (
+    <AbsoluteFill>
+      <Shade side="top" height={1050} strength={0.55} dots />
+      {course.map((l, i) => (
+        <Row key={i} words={words(l)} at={at[i]} t={t} size={sizes[i]} cy={ys[i]} exitEnd={listAt} />
+      ))}
+      <Ring pose={ringPose(kwCx, ys[2], kwW, ls, -4, 56)} draw={enterAt(t, ringAt, K, 0.4)} opacity={exitAt(t, listAt, K)} />
+      {answers.map((a, i) => {
+        const on = t >= ticks[i];
+        return (
+          <React.Fragment key={i}>
+            <Box x={content.x + 14} cy={ay[i]} size={box} t={t} at={listAt + i * K.stagger} tickAt={ticks[i]} />
+            <Row
+              words={[a]}
+              at={[listAt + i * K.stagger]}
+              t={t}
+              size={aSize}
+              cy={ay[i]}
+              x={content.x + box + 60}
+              w={content.w - box - 60}
+              align="left"
+              color={on ? C.marker : C.chalk}
+            />
+          </React.Fragment>
+        );
+      })}
+    </AbsoluteFill>
+  );
+};
+
+/* ---------------- practice: top poster (clear of the 1-1 pair's faces), 1-1 badge bottom-right, then "học từ đầu" ---------------- */
+/** itemsAt: [...one per title word, badge word, badge label word, second line word, underline word]. */
+export const PracticeSchema = z.object({title: lines('Dòng chính (3 dòng, dòng cuối gạch chân)'), badge: text('Nhãn huy hiệu'), line2: text('Dòng sau'), ...itemsAtShape});
+export const Practice: React.FC<MotionProps<typeof PracticeSchema>> = ({title, badge, line2, itemTimes}) => {
+  const t = useSeconds();
+  const {content} = useKit();
+  if (!useFontsLoaded()) return null;
+  const cx = content.x + content.w / 2;
+  const [at, k] = lineTimes(itemTimes, title, 0, 0.05);
+  const badgeAt = itemTime(itemTimes, k, 2.34);
+  const labelAt = itemTime(itemTimes, k + 1, 2.6);
+  const l2At = itemTime(itemTimes, k + 2, 3.38);
+  const ulAt = itemTime(itemTimes, k + 3, 5.07);
+  const size = Math.min(...title.map((l) => posterFit(l, content.w - 40, 124)));
+  const ys = [290, 440, 590];
+  const last = title[title.length - 1];
+  const lw = posterWidth(last, size);
+  const titleEnd = Math.max(...at[at.length - 1]);
+  const bw = 400;
+  const bx = content.x + content.w - bw;
+  const bcx = bx + bw / 2;
+  const l2Size = posterFit(line2, content.w - 60, 200);
+  const l2y = 400;
+  const l2W = posterWidth(line2, l2Size);
+  const tail = words(line2).slice(-2).join(' ');
+  const ux1 = cx + l2W / 2;
+  const ux0 = ux1 - posterWidth(tail, l2Size);
+  return (
+    <AbsoluteFill>
+      <Shade side="top" height={1000} strength={0.6} dots />
+      <Shade side="bottom" height={800} strength={0.45} />
+      {title.map((l, i) => (
+        <Row key={i} words={words(l)} at={at[i]} t={t} size={size} cy={ys[i]} exitEnd={l2At} />
+      ))}
+      <Mark d={underline(cx - lw / 2, cx + lw / 2, ys[2] + size * 0.5)} draw={enterAt(t, titleEnd + 0.15, K, 0.35)} opacity={exitAt(t, l2At, K)} width={14} />
+      <Badge cx={bcx} cy={930} r={106} t={t} at={badgeAt}>
+        <IconPair size={166} />
+      </Badge>
+      <Ring pose={{cx: bcx, cy: 930, rx: 148, ry: 148, rot: 0}} draw={enterAt(t, badgeAt + 0.2, K, 0.45)} />
+      <Row words={words(badge)} at={words(badge).map((_, i) => labelAt + i * 0.1)} t={t} size={104} cy={1170} x={bx} w={bw} />
+      <Row words={words(line2)} at={words(line2).map((_, i) => l2At + i * K.stagger)} t={t} size={l2Size} cy={l2y} />
+      <Mark d={underline(ux0, ux1, l2y + l2Size * 0.5)} draw={enterAt(t, ulAt, K, 0.35)} width={16} />
+    </AbsoluteFill>
+  );
+};
+
+/* ---------------- opening: huge month ringed, subline, two pin chips ---------------- */
+/** itemsAt: [...one per month word, subline word, ...one per place]. */
+export const OpeningSchema = z.object({month: text('Tháng (được khoanh)'), sub: text('Dòng nhỏ'), places: lines('Nơi khai giảng'), ...itemsAtShape});
+export const Opening: React.FC<MotionProps<typeof OpeningSchema>> = ({month, sub, places, itemTimes}) => {
+  const t = useSeconds();
+  const {content} = useKit();
+  if (!useFontsLoaded()) return null;
+  const cx = content.x + content.w / 2;
+  const [[mAt], k] = lineTimes(itemTimes, [month], 0, 0.15);
+  const subAt = itemTime(itemTimes, k, 0.77);
+  const pAt = places.map((_, i) => itemTime(itemTimes, k + 1 + i, 1.8 + i * 0.5));
+  const size = posterFit(month, content.w - 160, 270);
+  const my = 560;
+  const ws = places.map(chipW);
+  const gap = 28;
+  let x = cx - (ws.reduce((a, b) => a + b, 0) + gap * (ws.length - 1)) / 2;
+  return (
+    <AbsoluteFill>
+      <Shade side="top" height={1200} strength={0.55} dots />
+      <Row words={words(month)} at={mAt} t={t} size={size} cy={my} />
+      <Ring pose={ringPose(cx, my, posterWidth(month, size), size, -3, 56)} draw={enterAt(t, Math.max(...mAt) + 0.2, K, 0.45)} />
+      <Line text={sub} t={t} at={subAt} cy={820} size={50} />
+      {places.map((p, i) => {
+        const el = <PinChip key={i} label={p} x={x} y={900} w={ws[i]} t={t} at={pAt[i]} rot={i % 2 ? 1.5 : -1.5} />;
+        x += ws[i] + gap;
+        return el;
+      })}
+    </AbsoluteFill>
+  );
+};
+
+/* ---------------- offer: bottom-left stack, huge -35% ringed, "học phí" under it ---------------- */
+/** itemsAt: [...one per small-line word, big word, ...one per sub word]. */
+export const OfferSchema = z.object({lead: text('Dòng nhỏ'), big: text('Số lớn (được khoanh)'), sub: text('Dòng dưới'), ...itemsAtShape});
+export const Offer: React.FC<MotionProps<typeof OfferSchema>> = ({lead, big, sub, itemTimes}) => {
+  const t = useSeconds();
+  const {content} = useKit();
+  if (!useFontsLoaded()) return null;
+  const [[leadAt], k] = lineTimes(itemTimes, [lead], 0, 0.05);
+  const bigAt = itemTime(itemTimes, k, 1.81);
+  const [[subAt]] = lineTimes(itemTimes, [sub], k + 1, 2.64);
+  const L = content.x + 20;
+  const W = content.w - 20;
+  const leadSize = posterFit(lead, W - 20, 84);
+  const bigSize = posterFit(big, W - 140, 300);
+  const subSize = posterFit(sub, W - 20, 124);
+  const by = 922;
+  const bw = posterWidth(big, bigSize);
+  return (
+    <AbsoluteFill>
+      <Shade side="bottom" height={1350} strength={0.6} dots />
+      <Row words={words(lead)} at={leadAt} t={t} size={leadSize} cy={690} x={L} w={W} align="left" />
+      <Row words={[big]} at={[bigAt]} t={t} size={bigSize} cy={by} x={L} w={W} align="left" />
+      <Ring pose={{cx: L + bw / 2, cy: by - bigSize * 0.02, rx: bw / 2 + 56, ry: bigSize * 0.6, rot: -4}} draw={enterAt(t, bigAt + 0.25, K, 0.45)} width={18} />
+      <Row words={words(sub)} at={subAt} t={t} size={subSize} cy={1188} x={L} w={W} align="left" color={C.marker} />
+    </AbsoluteFill>
+  );
+};
+
+/* ---------------- cta: ringing phone badge, huge number underlined, Zalo line, chips, logo plate ---------------- */
+/** itemsAt: [badge word, line word, chips word, logo word]. */
+export const CtaSchema = z.object({phone: text('Số điện thoại'), line: text('Dòng kêu gọi'), places: lines('Nơi khai giảng'), ...itemsAtShape});
+export const Cta: React.FC<MotionProps<typeof CtaSchema>> = ({phone, line, places, itemTimes, brand}) => {
+  const t = useSeconds();
+  const {content} = useKit();
+  if (!useFontsLoaded()) return null;
+  const cx = content.x + content.w / 2;
+  const t0 = itemTime(itemTimes, 0, 0.04);
+  const lineAt = itemTime(itemTimes, 1, 0.3) + 0.25;
+  const chipAt = itemTime(itemTimes, 2, 0.91);
+  const logoAt = itemTime(itemTimes, 3, 1.41);
+  const badge = {cx, cy: 380, r: 120};
+  const parts = words(phone);
+  const numSize = posterFit(phone, content.w - 60, 176);
+  const nw = posterWidth(phone, numSize);
+  const numCy = 645;
+  const cycle = (t - 0.3) / 1.1;
+  const ph = cycle - Math.floor(cycle);
+  const shake = t > 0.3 && ph < 0.4 ? Math.sin(t * 60) * 9 * (1 - ph / 0.4) : 0;
+  const ws = places.map(chipW);
+  const gap = 24;
+  let x = cx - (ws.reduce((a, b) => a + b, 0) + gap * (ws.length - 1)) / 2;
+  const logoS = enterAt(t, logoAt, K, 0.35);
+  return (
+    <AbsoluteFill>
+      <AbsoluteFill style={{background: 'linear-gradient(to bottom, rgba(11,21,48,.62), rgba(11,21,48,.38) 70%, rgba(11,21,48,.5))'}} />
+      {t > 0.3 &&
+        [0, 0.5].map((o) => {
+          const p = (ph + o) % 1;
+          const rr = badge.r + 54 + p * 130;
           return (
-            <div key={i} style={{position: 'absolute', left: geom[i][0], top: rowsTop + i * (150 + 26), ...rise(t, at, {dx: geom[i][2], dy: geom[i][2] === 0 ? 150 : 0, tilt: 10, kind: 'soft'})}}>
-              <FieldRow label={f} kind={kinds[i]} width={geom[i][1]} t={t} sweep={at + 0.1} stage />
-            </div>
+            <div
+              key={o}
+              style={{
+                position: 'absolute',
+                left: badge.cx - rr,
+                top: badge.cy - rr,
+                width: rr * 2,
+                height: rr * 2,
+                borderRadius: '50%',
+                border: `6px solid ${C.chalk}`,
+                boxSizing: 'border-box',
+                opacity: 0.6 * (1 - p),
+              }}
+            />
           );
         })}
-        <div {...auditRole('decorative')} style={{position: 'absolute', left: 0, top: rowsTop + 3 * 150 + 2 * 26 + 38}}>
-          <Words text={note} at={tn} t={t} width={content.w} height={150} max={140} hl={note.split(' ').pop()} role="decorative" shadow={false} />
-        </div>
-      </Content>
-      <CreditSlot src={photo} slot={0} show />
-    </AbsoluteFill>
-  );
-};
-
-/* ---------- stakes: fields stacked right, headline lower-left, all glow together ---------- */
-export const StakesSchema = z.object({
-  title: text('Dòng chính'),
-  fields: z.array(z.string()).length(3).meta({title: 'Ba ô', ui: 'lines'}),
-  ...itemsAtShape,
-});
-export const Stakes: React.FC<MotionProps<typeof StakesSchema>> = ({title, fields, itemTimes}) => {
-  const t = useSeconds();
-  const {content} = useKit();
-  const ta = itemTime(itemTimes, 0, 0.05);
-  const tg = itemTime(itemTimes, 1, 0.7);
-  const kinds = ['people', 'coin', 'trend'] as const;
-  const widths = [770, 735, 770];
-  return (
-    <AbsoluteFill>
-      <Content>
-        {fields.map((f, i) => (
-          <div key={i} style={{position: 'absolute', right: 0, top: i * (140 + 22), ...rise(t, 0.08 + i * 0.09, {dx: 260, dy: 0, tilt: 10})}}>
-            <FieldRow label={f} kind={kinds[i]} width={widths[i]} height={140} t={t} tGlow={tg + i * 0.06} sweep={0.15 + i * 0.09} />
-          </div>
-        ))}
-        <div style={{position: 'absolute', left: 0, bottom: 0}}>
-          <Words text={title} at={ta} t={t} width={content.w} height={420} max={140} hl="khách" role="cta" />
-        </div>
-      </Content>
-    </AbsoluteFill>
-  );
-};
-
-/* ---------- help: course headline on top, AI writes, three fields fill as a lower-third stack ---------- */
-export const HelpSchema = z.object({
-  course: text('Tên lớp'),
-  fields: z.array(z.string()).length(3).meta({title: 'Ba ô (câu hỏi)', ui: 'lines'}),
-  filled: z.array(z.string()).length(3).meta({title: 'Ba ô (đã điền)', ui: 'lines'}),
-  ...itemsAtShape,
-});
-export const Help: React.FC<MotionProps<typeof HelpSchema>> = ({course, fields, filled, itemTimes}) => {
-  const t = useSeconds();
-  const {content} = useKit();
-  const tc = itemTime(itemTimes, 0, 0.4);
-  const tai = itemTime(itemTimes, 1, 3.3);
-  const kinds = ['people', 'coin', 'trend'] as const;
-  const geom = FIELD_GEOM(content.w);
-  const rowH = 150;
-  const gap = 20;
-  const stackH = 3 * rowH + 2 * gap;
-  return (
-    <AbsoluteFill>
-      <Content>
-        <div style={{position: 'absolute', left: 0, top: 0}}>
-          <Words text={course} at={tc} t={t} width={content.w} height={330} max={118} hl="AI" />
-        </div>
-        <div style={{position: 'absolute', left: 0, bottom: stackH + 24, ...rise(t, tai - 0.25, {dy: 80, tilt: 12, kind: 'snap'})}}>
-          <Glass t={t} sweep={tai - 0.2} radius={36} inner={{display: 'flex', alignItems: 'center', gap: 16, padding: '12px 32px 12px 20px'}}>
-            <Sparkle size={44} color={C.yellow} />
-            <span style={{fontFamily, fontSize: 48, fontWeight: 800, color: C.white, letterSpacing: -0.5, lineHeight: 1.2}}>AI viết bài</span>
-          </Glass>
-        </div>
-        {fields.map((f, i) => {
-          const at = itemTime(itemTimes, 2 + i, 4.7 + i);
-          return (
-            <div key={i} style={{position: 'absolute', left: geom[i][0], bottom: (2 - i) * (rowH + gap), ...rise(t, tai - 0.1 + i * 0.1, {dy: 150, tilt: 12})}}>
-              <FieldRow label={f} answer={filled[i]} kind={kinds[i]} width={geom[i][1]} height={rowH} t={t} tFill={at} sweep={tai + i * 0.1} />
-            </div>
-          );
-        })}
-      </Content>
-    </AbsoluteFill>
-  );
-};
-
-/* ---------- practice: headline, "Kèm 1-1" glass badge, post card at the bottom whose photo becomes the student's product ---------- */
-export const PracticeSchema = z.object({
-  photoA: media('Ảnh mẫu'),
-  photoB: media('Ảnh sản phẩm của học viên'),
-  title: text('Dòng chính'),
-  badge: text('Huy hiệu'),
-  ...itemsAtShape,
-});
-export const Practice: React.FC<MotionProps<typeof PracticeSchema>> = ({photoA, photoB, title, badge, itemTimes}) => {
-  const t = useSeconds();
-  const {content} = useKit();
-  const tt = itemTime(itemTimes, 0, 0.05);
-  const tcard = itemTime(itemTimes, 1, 0.6);
-  const tswap = itemTime(itemTimes, 2, 0.9);
-  const tb = itemTime(itemTimes, 3, 2.3);
-  const sw = K.ease(clamp((t - tswap) / 0.5));
-  const cw = content.w - 40;
-  const badgeSize = useFit(badge, 330, 90, 64, {weight: 900, lh: 1.2, wrap: false});
-  const photoNode = (
-    <div style={{position: 'absolute', inset: 0}}>
-      <Footage src={photoB} focus={[0.5, 0.5]} credit="none" />
-      {sw < 1 && (
-        <div style={{position: 'absolute', inset: 0, clipPath: `inset(0 0 0 ${sw * 100}%)`}}>
-          <Footage src={photoA} focus={[0.5, 0.5]} credit="none" />
+      <Badge cx={badge.cx} cy={badge.cy} r={badge.r} t={t} at={t0} fill={C.ink} spin={shake}>
+        <IconPhone size={136} />
+      </Badge>
+      <Ring pose={{cx: badge.cx, cy: badge.cy, rx: badge.r + 44, ry: badge.r + 44, rot: 0}} draw={enterAt(t, t0 + 0.1, K, 0.45)} />
+      <Row words={parts} at={parts.map((_, i) => t0 + 0.15 + i * 0.1)} t={t} size={numSize} cy={numCy} role="cta" />
+      <Mark d={underline(cx - nw / 2, cx + nw / 2, numCy + numSize * 0.62)} draw={enterAt(t, t0 + 0.7, K, 0.5)} width={13} />
+      <Line text={line} t={t} at={lineAt} cy={800} size={48} color={C.marker} role="cta" />
+      {places.map((p, i) => {
+        const el = <PinChip key={i} label={p} x={x} y={872} w={ws[i]} t={t} at={chipAt + i * 0.12} rot={i % 2 ? 1.5 : -1.5} />;
+        x += ws[i] + gap;
+        return el;
+      })}
+      {logoS > 0 && brand.logo && (
+        <div
+          {...auditRole('logo')}
+          style={{
+            position: 'absolute',
+            left: cx - 180,
+            top: 1010,
+            width: 360,
+            height: 185,
+            opacity: Math.min(1, logoS * 2),
+            transform: `translateY(${(1 - logoS) * 32}px) rotate(1deg)`,
+          }}
+        >
+          <Img src={staticFile("brands/demo/sao-viet-marketing.png")} style={{position: 'absolute', left: 0, top: 0, width: 360, height: 178, objectFit: 'contain'}} />
         </div>
       )}
-      {sw > 0 && sw < 1 && <div style={{position: 'absolute', top: 0, bottom: 0, left: `${sw * 100}%`, width: 10, marginLeft: -5, background: C.white, boxShadow: '0 0 40px 14px rgba(255,255,255,.8)'}} />}
-    </div>
-  );
-  return (
-    <AbsoluteFill>
-      <Content>
-        <div style={{position: 'absolute', left: 0, top: 0}}>
-          <Words text={title} at={tt} t={t} width={content.w} height={390} max={130} hl="sản phẩm" />
-        </div>
-        <div style={{position: 'absolute', right: 0, top: 400, ...rise(t, tb, {dy: -50, dx: 60, tilt: 14, kind: 'snap', from: 0.8})}}>
-          <Glass t={t} sweep={tb + 0.1} radius={46} style={{border: `1.5px solid rgba(255,255,255,.55)`}} inner={{display: 'flex', alignItems: 'center', gap: 18, padding: '16px 36px 16px 24px'}}>
-            <div style={{width: 76, height: 76, borderRadius: 38, background: C.yellow, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 8px 22px rgba(255,212,0,.45)'}}>
-              <IconPair size={46} color={C.ink} />
-            </div>
-            <span style={{fontFamily, fontSize: badgeSize, fontWeight: 900, color: C.white, letterSpacing: -1, lineHeight: 1.2, whiteSpace: 'nowrap'}}>{badge}</span>
-          </Glass>
-        </div>
-        <div style={{position: 'absolute', left: 20, bottom: 0, ...rise(t, tcard, {dy: 160, tilt: 12})}}>
-          <PostCard photo={photoA} width={cw} photoH={250} t={t} sweep={tcard + 0.15} collapse={1} collapsedPhotoH={250} photoNode={photoNode} />
-        </div>
-      </Content>
-      <CreditSlot src={photoA} slot={1} show={sw < 0.5} />
-      <CreditSlot src={photoB} slot={1} show={sw >= 0.5} />
-    </AbsoluteFill>
-  );
-};
-
-/* ---------- opening + offer: the post turns into the opening card, the seal lands ---------- */
-const CARD_H = 800;
-const OpeningCard: React.FC<{t: number; width: number; places: string[]; at: number; chipAt: [number, number]; sweep?: number}> = ({t, width, places, at, chipAt, sweep}) => (
-  <Glass t={t} sweep={sweep} radius={52} style={{width, height: CARD_H}} inner={{height: '100%', padding: '36px 44px', display: 'flex', flexDirection: 'column'}}>
-    <div style={{display: 'flex', alignItems: 'center', gap: 14, height: 56}}>
-      <Sparkle size={36} color={C.yellow} />
-      <Words text="Tin Học Sao Việt · Khai giảng" at={at} t={t} width={width - 140} height={56} max={42} weight={800} tracking={-0.5} shadow={false} />
-    </div>
-    <div style={{marginTop: 2}}><Words text="Tháng" at={at + 0.12} t={t} width={width - 88} height={130} max={120} shadow={false} /></div>
-    <div style={{marginTop: 6}}><Words text="12" at={at + 0.24} t={t} width={width - 88} height={310} max={300} color={C.yellow} tracking={-8} shadow={false} /></div>
-    <div style={{display: 'flex', gap: 18, marginTop: 'auto'}}>
-      {places.map((p, i) => (
-        <div key={i} style={rise(t, chipAt[i], {dy: 40, tilt: 18, kind: 'snap', from: 0.8})}>
-          <Chip label={p} t={t} size={52} />
-        </div>
-      ))}
-    </div>
-  </Glass>
-);
-
-export const OpeningSchema = z.object({
-  photo: media('Ảnh trong bài'),
-  title: text('Dòng chính'),
-  places: z.array(z.string()).length(2).meta({title: 'Hai nơi khai giảng', ui: 'lines'}),
-  ...itemsAtShape,
-});
-export const Opening: React.FC<MotionProps<typeof OpeningSchema>> = ({photo, places, itemTimes}) => {
-  const t = useSeconds();
-  const {content} = useKit();
-  const tf = itemTime(itemTimes, 0, 1.1);
-  const f0 = tf - 0.3;
-  const f = K.ease(clamp((t - f0) / 0.55));
-  const rot = f * 180;
-  const front = rot < 90;
-  const cw = content.w - 40;
-  const top = (content.h - CARD_H) / 2 - 20;
-  return (
-    <AbsoluteFill>
-      <Content>
-        <div style={{position: 'absolute', left: 20, top, width: cw, height: CARD_H, ...rise(t, 0.05, {dy: 140, tilt: 12})}}>
-          <div style={{width: cw, height: CARD_H, perspective: 2200}}>
-            <div style={{width: cw, height: CARD_H, transform: `rotateY(${front ? rot : rot - 180}deg) scale(${1 + 0.05 * Math.sin(f * Math.PI)})`, filter: Math.sin(f * Math.PI) * 4 > 0.05 ? `blur(${(Math.sin(f * Math.PI) * 4).toFixed(2)}px)` : undefined}}>
-              {front ? (
-                <PostCard photo={photo} width={cw} photoH={CARD_H - postH(0)} t={t} />
-              ) : (
-                <OpeningCard t={t} width={cw} places={places} at={f0 + 0.35} chipAt={[itemTime(itemTimes, 1, 1.8), itemTime(itemTimes, 2, 2.35)]} />
-              )}
-            </div>
-          </div>
-        </div>
-      </Content>
-      <CreditSlot src={photo} slot={1} show={front} />
-    </AbsoluteFill>
-  );
-};
-
-export const OfferSchema = z.object({
-  title: text('Dòng chính'),
-  places: text('Hai nơi'),
-  stamp: text('Con dấu'),
-  stampSub: text('Con dấu (dòng phụ)'),
-  note: text('Điều kiện'),
-  ...itemsAtShape,
-});
-export const Offer: React.FC<MotionProps<typeof OfferSchema>> = ({places, stamp, stampSub, note, itemTimes}) => {
-  const t = useSeconds();
-  const {content} = useKit();
-  const tn = itemTime(itemTimes, 0, 0.1);
-  const ts = itemTime(itemTimes, 1, 1.8);
-  const cw = content.w - 40;
-  const s = slam(t, ts);
-  const burst = clamp((t - ts - 0.06) / 0.55);
-  const place = places.split('·').map((p) => p.trim());
-  const cardTop = 150;
-  return (
-    <AbsoluteFill>
-      <Content>
-        <div style={{position: 'absolute', left: 20, top: cardTop, width: cw, height: CARD_H, ...rise(t, 0.05, {dy: 120, tilt: 12})}}>
-          <div style={{transform: ts <= t ? `translate(${s.dx * 0.3}px, ${s.dy * 0.3}px)` : undefined}}>
-            <OpeningCard t={t} width={cw} places={place} at={0.1} chipAt={[0.35, 0.45]} sweep={0.25} />
-          </div>
-        </div>
-        <div style={{position: 'absolute', left: 20, top: cardTop + CARD_H + 24, ...rise(t, tn + 0.15, {dy: 60, tilt: 10, kind: 'snap'})}}>
-          <Glass t={t} radius={40} inner={{display: 'flex', alignItems: 'center', gap: 16, padding: '12px 34px 12px 22px'}}>
-            <div style={{width: 54, height: 54, borderRadius: 27, background: C.yellow, display: 'flex', alignItems: 'center', justifyContent: 'center'}}><Check size={34} /></div>
-            <span style={{fontFamily, fontSize: 46, fontWeight: 800, color: C.white, letterSpacing: -0.5, lineHeight: 1.2}}>{note}</span>
-          </Glass>
-        </div>
-        {t >= ts && (
-          <div style={{position: 'absolute', left: 500, top: cardTop + 190, width: 380, height: 380, opacity: s.p, transform: `translate(${s.dx}px, ${s.dy}px) rotate(-8deg) scale(${s.scale})`}}>
-            <Seal size={380} big={stamp} small={stampSub} burst={burst} />
-          </div>
-        )}
-      </Content>
-    </AbsoluteFill>
-  );
-};
-
-/* ---------- cta: centered dark stage ---------- */
-export const CtaSchema = z.object({
-  lead: text('Lời mời'),
-  button: text('Nút'),
-  phone: text('Số Zalo'),
-  place: text('Địa điểm'),
-  ...itemsAtShape,
-});
-export const Cta: React.FC<MotionProps<typeof CtaSchema>> = ({lead, button, phone, place, brand, itemTimes}) => {
-  const t = useSeconds();
-  const {content} = useKit();
-  const tb = itemTime(itemTimes, 0, 0.3);
-  const tp = itemTime(itemTimes, 1, 0.6);
-  const btnW = 640;
-  const btnH = 160;
-  const places = place.split('·').map((p) => p.trim());
-  const shine = (t - tb - 0.5) % 2.6;
-  const shineP = t - tb - 0.5 > 0 ? clamp(shine / 0.8) : 2;
-  return (
-    <AbsoluteFill style={stageBg(t)}>
-      <Content style={{display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 44}}>
-        {brand.logo && (
-          <div {...auditRole('logo')} style={rise(t, 0.05, {dy: -60, tilt: -10})}>
-            <Glass t={t} stage sweep={0.2} radius={44} inner={{padding: '14px 40px'}}>
-              <Img src={staticFile(brand.logo)} style={{display: 'block', height: 120, width: 330, objectFit: 'contain'}} />
-            </Glass>
-          </div>
-        )}
-        <Words text={lead} at={0.2} t={t} width={content.w} height={100} max={80} weight={800} align="center" tracking={-1} shadow={false} />
-        <div style={{position: 'relative', width: btnW, height: btnH, ...rise(t, tb, {dy: 100, tilt: 14, kind: 'snap'})}}>
-          {[0, 1, 2].map((i) => {
-            const ph = ((t - tb - 0.3 + i * 0.6) % 1.8 + 1.8) % 1.8 / 1.8;
-            return t > tb + 0.3 ? <div key={i} style={{position: 'absolute', inset: 0, borderRadius: btnH / 2, border: '5px solid rgba(80,160,255,.75)', transform: `scale(${1 + 0.42 * ph})`, opacity: (1 - ph) * 0.7}} /> : null;
-          })}
-          <div {...auditRole('cta')} style={{position: 'absolute', inset: 0, borderRadius: btnH / 2, overflow: 'hidden', background: `linear-gradient(135deg, #2D8CFF 0%, ${C.zalo} 55%, #0050CC 100%)`, boxShadow: '0 30px 70px rgba(0,104,255,.55), inset 0 2px 0 rgba(255,255,255,.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 26}}>
-            <Chat size={92} />
-            <span style={{fontFamily, fontSize: 86, fontWeight: 900, color: C.white, letterSpacing: -1.5}}>{button}</span>
-            {shineP >= 0 && shineP <= 1 && <div style={{position: 'absolute', top: '-30%', bottom: '-30%', width: '22%', left: `${-30 + shineP * 160}%`, transform: 'skewX(-22deg)', background: 'linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.65), rgba(255,255,255,0))'}} />}
-          </div>
-        </div>
-        <div {...auditRole('cta')} style={{filter: `drop-shadow(0 0 ${18 + 14 * pulse(t, 1.6)}px rgba(255,212,0,.35))`}}>
-          <Odometer text={phone} at={tp} t={t} width={content.w - 6} max={170} color={C.yellow} />
-        </div>
-        <div style={{display: 'flex', gap: 20}}>
-          {places.map((p, i) => (
-            <div key={i} style={rise(t, tp + 0.5 + i * 0.1, {dy: 40, tilt: 16, kind: 'snap', from: 0.85})}>
-              <Chip label={p} t={t} size={52} />
-            </div>
-          ))}
-        </div>
-      </Content>
     </AbsoluteFill>
   );
 };

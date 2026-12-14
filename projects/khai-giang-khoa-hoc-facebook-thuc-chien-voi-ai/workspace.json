@@ -3,7 +3,22 @@
   "framesApproved": "",
   "paused": false,
   "style": "",
-  "notes": [],
+  "notes": [
+    {
+      "id": "398547da-768e-4319-91cb-46f9b5a65267",
+      "label": "Cảnh hook · 00:01,5",
+      "text": "Sao tôi vẫn thấy logo nhỏ nè",
+      "scene": "hook",
+      "context": "[cảnh hook · 0:01.5 · khung 45] Toạ độ (x, y) tính từ góc trên trái. 1. Ghim (15.99%, 7.04%)",
+      "at": 1.5,
+      "imageName": "398547da-768e-4319-91cb-46f9b5a65267.jpg",
+      "sent": {
+        "chatId": "fbe95127-fed4-49b8-8442-8a4c2219d1ba",
+        "engine": "codex",
+        "at": 1797169009754
+      }
+    }
+  ],
   "decisions": [],
   "proposals": [],
   "answers": {},

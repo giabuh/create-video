@@ -67,6 +67,90 @@
       "title": "Làm lại card, thẻ và hiệu ứng",
       "why": "Chủ video chê card và thẻ quá xấu, hiệu ứng chưa tốt.",
       "note": "Làm lại toàn bộ card bằng kính mờ, chữ to; thêm hiệu ứng chữ hiện từng từ, vệt bút vàng, lật thẻ 3D, dấu -35% đập vào, số điện thoại cuộn. Kiểm tra: 0 lỗi, 0 cảnh báo."
+    },
+    {
+      "id": "redesign-aplus",
+      "stage": 4,
+      "state": "doing",
+      "by": "claude",
+      "revision": "f60c92d8673d01d169d28549fe73cdc3cf276c5d52bc0ba7ed94b759b24f1994",
+      "script": "1f2869c568668eacaa5a00147df044a3df71ccad2cd78b712349752e1ff09901",
+      "title": "Làm lại hình theo lối A+",
+      "why": "Chủ video chê card lần hai; chọn chữ poster trên footage sáng như bản A+ đã chốt."
+    },
+    {
+      "id": "logo-size",
+      "stage": 4,
+      "state": "done",
+      "by": "codex",
+      "revision": "b2a1b0c43a1492a9afc7df3cab7b2e3aa7c164a620d107e422a729eeef98255e",
+      "script": "1f2869c568668eacaa5a00147df044a3df71ccad2cd78b712349752e1ff09901",
+      "title": "Phóng to logo Sao Việt",
+      "why": "Giúp người xem nhận ra thương hiệu trong cả video",
+      "note": "Tăng logo góc trái từ 160 lên 240 px suốt 9 cảnh, giữ logo giữa cảnh cuối."
+    },
+    {
+      "id": "logo-check",
+      "stage": 5,
+      "state": "done",
+      "by": "codex",
+      "revision": "b2a1b0c43a1492a9afc7df3cab7b2e3aa7c164a620d107e422a729eeef98255e",
+      "script": "1f2869c568668eacaa5a00147df044a3df71ccad2cd78b712349752e1ff09901",
+      "title": "Kiểm tra logo trên 9 cảnh",
+      "why": "Tránh che chữ và hình ảnh chính",
+      "note": "Đã xem 9 cảnh và kiểm tra khi phát qua nền xanh. 0 lỗi, 0 cảnh báo, 6 miễn liên quan ghi nguồn.",
+      "scene": "truth"
+    },
+    {
+      "id": "logo360",
+      "stage": 4,
+      "state": "done",
+      "by": "codex",
+      "revision": "c02706149744e94c01610600477f28be18b97b7e44758610723c0001d5fd5f01",
+      "script": "1f2869c568668eacaa5a00147df044a3df71ccad2cd78b712349752e1ff09901",
+      "title": "Tăng logo góc trái lên 360 px",
+      "why": "Để logo rõ hơn ở khung 45 và cả 9 cảnh",
+      "scene": "hook",
+      "note": "Logo rộng 360 px, nâng 40 px để chừa khoảng cách với nhãn Hiểu lầm."
+    },
+    {
+      "id": "check360",
+      "stage": 5,
+      "state": "done",
+      "by": "codex",
+      "revision": "c02706149744e94c01610600477f28be18b97b7e44758610723c0001d5fd5f01",
+      "script": "1f2869c568668eacaa5a00147df044a3df71ccad2cd78b712349752e1ff09901",
+      "title": "Kiểm tra logo trên bản nháp",
+      "why": "Kiểm tra khung 45 và khoảng cách với chữ qua các cảnh",
+      "note": "Đã xem khung 45, 9 cảnh và phát 6 giây đầu trong Editor. Logo 360 px. 0 lỗi, 0 cảnh báo, 6 miễn do ghi nguồn.",
+      "scene": "hook"
+    },
+    {
+      "id": "logo-vector",
+      "stage": 4,
+      "state": "done",
+      "by": "codex",
+      "revision": "1f33562a6a294d91e47c11379e94141ec044f5876fb7173b133245d325e108d1",
+      "script": "1f2869c568668eacaa5a00147df044a3df71ccad2cd78b712349752e1ff09901",
+      "title": "Tạo logo Sao Việt nền trong suốt dùng lại",
+      "why": "Loại bỏ viền trắng ở mọi kích thước",
+      "note": "Đã dựng lại SVG và PNG trong suốt 2740 × 1352, thay logo góc và bỏ nền trắng cảnh cuối."
+    },
+    {
+      "id": "logo-alpha-check",
+      "stage": 5,
+      "state": "done",
+      "by": "codex",
+      "revision": "1f33562a6a294d91e47c11379e94141ec044f5876fb7173b133245d325e108d1",
+      "script": "1f2869c568668eacaa5a00147df044a3df71ccad2cd78b712349752e1ff09901",
+      "title": "Kiểm tra độ trong suốt của logo",
+      "why": "Kiểm tra trên nền tối, sáng và cảnh cuối",
+      "note": "PNG không còn điểm ảnh trắng, kiểm tra nền sáng và tối, 9 cảnh và phát đầu video. 0 lỗi, 0 cảnh báo, 6 miễn về ghi nguồn."
     }
-  ]
+  ],
+  "exports": {
+    "reel-v1": "0648ddda9a00eba63f7a0e4d9c2c0c07dc54e50ebc29458bf38a53c5f0aebc1a",
+    "reel-v2": "57da821e1532a05472a16d143c5a54b12504e62a92922e1e4d0edd896157ee04",
+    "reel-v3": "6be3b433de7f533a03066998ca79767ef3458bda9e2ba7d679cb26d299aaeaa0"
+  }
 }

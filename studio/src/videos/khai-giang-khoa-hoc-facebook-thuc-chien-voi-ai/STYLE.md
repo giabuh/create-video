@@ -1,9 +1,22 @@
-# App UI native, premium glass: AI chat, Facebook post, three signature fields
-Overlays look like polished product UI from a motion designer's Reels ad: frosted glass panels over footage, rich navy gradient stages for full-stage scenes, big heavy headlines with ONE yellow marker-swiped key word. Signature: the AI-drafted post and three tall glass fields ("Ai xem?", "Chi bao nhiêu?", "Khi nào chỉnh?") that glow, fill yellow with a check on the spoken words, then the post turns (3D flip) into the opening card, a "-35%" seal slams on it, and everything ends as a Zalo button.
-- Type: Be Vietnam Pro (project font), weight 800-900. Headlines 110-150px (fit to the box, tracking -1 to -2px, one key word on a yellow marker), huge numerals/words up to 340px, field labels 54-58px, UI text never below 34px (kit floor 28px). No small grey text. All text through FitText / fit helpers.
-- Palette: deep navy #0B1530 and Sao Viet blue #1E3A8A gradients with soft light blooms; white text; Zalo #0068FF only on the button; yellow #FFD400 only as accent (marker swipe, check marks, caret, glow outline, stamp, phone number).
-- Surfaces: frosted glass (backdrop blur 28px, rgba(255,255,255,.12-.20) fill, 1.5px rgba(255,255,255,.45) border, radius 40-48, big soft shadow, inner top highlight, one diagonal light sweep on entrance). Over footage the glass also darkens the backdrop a little (brightness .65) so white text reads. Texture: smooth gradient + blooms (no dot grid).
-- Motion system (style.ts): `rise` = spring with slight overshoot + blur 14px to sharp + 10deg rotateX tilt settling to 0, exit <= 0.2s scale .96 + blur + fade; `Words` = per-word mask reveal (clip-path, stagger .05s) timed on itemsAt, then marker swipe; `Typed` for typing; glass `sweep`; `slam` (scale 1.8 to 1 overshoot + 3-frame shake + radial burst); `pulse` rings; odometer digits. Footage: slow push-in 1.0 to 1.08 per shot, 5-frame zoom-blur whip on every shot cut. Reveals always use itemTimes from the voice.
-- Captions: template captions, 50px, boxed, safe (bottom band). All UI stays above in the content zone; mandatory photo credits sit in two fixed slots just above the captions.
-- Sound: upbeat music chosen by the owner; soft click on field pops, whoosh on the card flip, thud on the -35% seal.
-- Placement varies per scene: hook chat glass bottom third; myth post card centered with button press; stakes headline lower-left + fields right; help fields as lower-third stack; practice badge top-right + post bottom; opening big centered card; offer seal over card corner; cta centered dark stage.
+# A+ poster on bright footage (khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai)
+
+Same craft as the approved A+ ad (`2026-11-29-facebook-thuc-chien-aplus`): no mock UI, no cards, no glass. Big condensed
+poster caps set straight on bright, un-blurred classroom/product footage; one yellow marker gesture per idea.
+
+- Type: Barlow Condensed 900 UPPERCASE 110–330 px, chalk `#EEF3FF` fill, ink stroke 6.5% + hard ink shadow
+  (`posterStyle`). Body lines Be Vietnam Pro 800 46–50 px with ink stroke (`Line`). Sizes fitted with `posterFit` / `FitText`.
+- Palette: ink `#0B1530`, royal `#1E3A8A`, chalk `#EEF3FF`, marker `#FFD400` (strokes, ring, ticks, ticked labels,
+  "-35% / học phí" accent, Zalo line), mist `#B9C8F0` (icons).
+- Marker vocabulary (`parts.tsx`): `Ring` loop drawn on via stroke-dashoffset around one keyword; `Mark` for arrows,
+  underlines and the strike; `Box` chalk checkbox ticked in marker; `PinChip` chalk location plate; `Tag` small yellow
+  label; `Badge` round chalk/ink icon badge (sparkle, two people, handset).
+- Footage (`Shot`): full-bleed cover, hard cut on the spoken word, 6-frame punch 1.05→1 and slow push 1→1.06. No scrim,
+  no blur. Legibility only from a light one-edge ink gradient (`Shade`, optional A+ halftone dots). CTA keeps a moderate
+  ink veil like A+.
+- Motion tokens: `K = makeTokens({enter: .45, stagger: .07, spring: {damping 13, stiffness 210, mass .6}})`; words punch in
+  (spring rise + tilt) on their voice time from `itemsAt`.
+- Placement varies: hook centre-low stack, myth top-left staircase with arrows, truth full blueprint sheet, stakes
+  checklist top-left + poster bottom, help title top then centre checklist, practice bottom poster + badge top-right,
+  opening centre month ring + chips, offer lower-centre -35%, cta centred A+ end card.
+- Captions: template `fast-cut` boxed safe captions; all graphics inside `useKit().content`; credits via kit `<Credit>` at
+  the content bottom edge.

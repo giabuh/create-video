@@ -1,0 +1,13 @@
+{
+  "approved": null,
+  "renders": {
+    "reel-v3": {
+      "kind": "final",
+      "at": "2026-12-13T14:00:57.961Z",
+      "startedAt": 1797170408201,
+      "endedAt": 1797170457961,
+      "bundleMs": 9,
+      "renderMs": 49589
+    }
+  }
+}

@@ -42,5 +42,6 @@ Never ship these patterns (append to this list whenever the user rejects a visua
 - Everything fading up identically.
 - A letterboxed landscape clip floating in a vertical 9:16 frame (use `fit: "cover"` with a checked `focus`, or place the clip inside a designed layout with `<Footage>`).
 - Small flat white UI cards with small grey text and placeholder grey bars, animated only by pop/fade/slide (rejected 2026-12-13 as "quá xấu, hiệu ứng chưa tốt").
+- Fake app-UI mock cards (post card, glass panels, input rows) stacked over darkened or blurred footage (rejected 2026-12-13 as "quá xấu, không thể xem nổi").
 - Treating A+ or any earlier video as a house layout. The owner also rejected the previously selected A+ on 2026-12-13. Research fresh visual references and design original cards and motion for the current content.
 - Dark card fills, arbitrary placement or a repeated entrance applied to every scene. Keep card backgrounds light or transparent. Vary color, composition, placement and entrance according to the focal subject, available space and spoken cue. Keep the subject visible and the text readable throughout the shot.

@@ -35,7 +35,6 @@ export const VIDEO_MOTION: Record<string, MotionDef> = {
   'audit-fixture/Cases': v4.Cases,
   'audit-fixture/KitCases': v4.KitCases,
   'khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Shot': v5.Shot,
-  'khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Frame': v5.Frame,
   'khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Hook': v5.Hook,
   'khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Myth': v5.Myth,
   'khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Truth': v5.Truth,

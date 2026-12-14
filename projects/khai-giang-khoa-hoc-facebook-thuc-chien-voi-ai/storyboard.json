@@ -14,7 +14,6 @@
             "src": "b-roll-chup-anh-kien-hang.mp4",
             "from": 1.5,
             "focus": 0.5,
-            "scrim": 0.05,
             "itemsAt": [
               "cần"
             ]
@@ -30,8 +29,7 @@
           "props": {
             "src": "b-roll-chup-san-pham-bang-dien-thoai.mp4",
             "from": 8.5,
-            "focus": 0.5,
-            "scrim": 0.05
+            "focus": 0.5
           },
           "position": "full",
           "enter": "none",
@@ -43,11 +41,19 @@
         {
           "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Hook",
           "props": {
-            "photo": "cosmetic-jar-hands.jpg",
-            "prompt": "Có AI rồi, còn cần học quảng cáo?",
+            "lines": [
+              "Có AI rồi,",
+              "còn cần học",
+              "quảng cáo?"
+            ],
             "itemsAt": [
+              "Có",
               "Ây",
+              "rồi",
+              "còn",
+              "cần",
               "học",
+              "quảng",
               "cáo"
             ]
           },
@@ -75,7 +81,6 @@
             "src": "b-roll-dan-bang-keo-dong-don.mp4",
             "from": 0.4,
             "focus": 0.5,
-            "scrim": 0.2,
             "itemsAt": [
               "Cứ"
             ]
@@ -91,8 +96,7 @@
           "props": {
             "src": "phone-photo-table.jpg",
             "from": 0,
-            "focus": 0.5,
-            "scrim": 0.3
+            "focus": 0.5
           },
           "position": "full",
           "enter": "none",
@@ -104,13 +108,22 @@
         {
           "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Myth",
           "props": {
-            "photo": "cosmetic-jar-hands.jpg",
-            "flow": "AI viết bài →\nbấm quảng cáo →\ncó khách?",
             "label": "Hiểu lầm",
+            "steps": [
+              "AI viết bài",
+              "bấm quảng cáo",
+              "có khách?"
+            ],
             "itemsAt": [
-              "Nhiều",
+              "nghĩ",
+              "Ây",
+              "viết",
+              "bài",
               "bấm",
+              "quảng",
+              "cáo",
               "có",
+              "khách",
               "khách"
             ]
           },
@@ -121,7 +134,7 @@
           "sfx": "pop-message-pop-alert.mp3"
         }
       ],
-      "pauseAfter": 0.3,
+      "pauseAfter": 0.55,
       "mediaTransition": "cut"
     },
     {
@@ -133,19 +146,41 @@
       "media": [],
       "motion": [
         {
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Shot",
+          "props": {
+            "src": "b-roll-nhan-tin-dien-thoai.mp4",
+            "from": 2,
+            "focus": 0.5,
+            "itemsAt": [
+              "Nhưng"
+            ]
+          },
+          "position": "full",
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none"
+        },
+        {
           "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Truth",
           "props": {
-            "photo": "cosmetic-jar-hands.jpg",
-            "fields": [
+            "questions": [
               "Ai xem?",
               "Chi bao nhiêu?",
               "Khi nào chỉnh?"
             ],
-            "note": "Bạn quyết",
+            "verdict": "Bạn quyết",
             "itemsAt": [
+              "Nhưng",
+              "xem",
               "xem",
               "chi",
+              "bao",
+              "nhiêu",
               "khi",
+              "nào",
+              "chỉnh",
+              "bạn",
               "quyết"
             ]
           },
@@ -156,7 +191,7 @@
           "sfx": "pop-dry-pop-up.mp3"
         }
       ],
-      "pauseAfter": 0.6,
+      "pauseAfter": 0.8,
       "mediaTransition": "cut"
     },
     {
@@ -173,7 +208,6 @@
             "src": "hook-woman-stressed-laptop.jpg",
             "from": 0,
             "focus": 0.5,
-            "scrim": 0.1,
             "itemsAt": [
               "quyết"
             ]
@@ -189,8 +223,7 @@
           "props": {
             "src": "b-roll-phan-tich-bieu-do-tren-ban.mp4",
             "from": 0.7,
-            "focus": 0.5,
-            "scrim": 0.3
+            "focus": 0.5
           },
           "position": "full",
           "enter": "none",
@@ -202,15 +235,25 @@
         {
           "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Stakes",
           "props": {
-            "title": "3 việc quyết định tiền có ra khách",
             "fields": [
               "Ai xem?",
               "Chi bao nhiêu?",
               "Khi nào chỉnh?"
             ],
+            "title": [
+              "3 việc quyết định",
+              "tiền có ra khách"
+            ],
             "itemsAt": [
               "Mà",
-              "quyết"
+              "ba",
+              "việc",
+              "quyết",
+              "định",
+              "tiền",
+              "có",
+              "ra",
+              "khách"
             ]
           },
           "position": "full",
@@ -237,7 +280,6 @@
             "src": "video-doc-lop-hoc-dong-hoc-vien-tai-phong-may.mp4",
             "from": 3,
             "focus": 0.5,
-            "scrim": 0.05,
             "itemsAt": [
               "thực"
             ]
@@ -254,7 +296,6 @@
             "src": "video-doc-nhieu-hoc-vien-thuc-hanh-tin-hoc-van-phong.mp4",
             "from": 4,
             "focus": 0.5,
-            "scrim": 0.05,
             "itemsAt": [
               "viết"
             ]
@@ -272,7 +313,6 @@
             "src": "video-doc-hoc-vien-nu-deo-khau-trang-thuc-hanh-word-excel.mp4",
             "from": 2,
             "focus": 0.5,
-            "scrim": 0.05,
             "itemsAt": [
               "đặt"
             ]
@@ -289,8 +329,7 @@
           "props": {
             "src": "video-doc-hoc-vien-nu-thuc-hanh-excel-tren-laptop.mp4",
             "from": 2,
-            "focus": 0.5,
-            "scrim": 0.05
+            "focus": 0.5
           },
           "position": "full",
           "enter": "none",
@@ -302,20 +341,25 @@
         {
           "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Help",
           "props": {
-            "course": "Quảng cáo Facebook thực chiến với AI",
-            "fields": [
-              "Ai xem?",
-              "Chi bao nhiêu?",
-              "Khi nào chỉnh?"
+            "course": [
+              "Quảng cáo Facebook",
+              "thực chiến với",
+              "AI"
             ],
-            "filled": [
+            "answers": [
               "Chọn khách",
               "Đặt ngân sách",
               "Đọc số"
             ],
             "itemsAt": [
               "Quảng",
-              "viết",
+              "cáo",
+              "Phây",
+              "thực",
+              "chiến",
+              "với",
+              "Ây",
+              "còn",
               "chọn",
               "ngân",
               "đọc"
@@ -345,7 +389,6 @@
             "src": "video-doc-hoc-vien-nu-hoc-tren-laptop-ghi-chep.mp4",
             "from": 0.5,
             "focus": 0.5,
-            "scrim": 0.1,
             "itemsAt": [
               "giảng"
             ]
@@ -357,16 +400,11 @@
           "sfx": "none"
         },
         {
-          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Frame",
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Shot",
           "props": {
-            "src": "video-ngang-giang-vien-kem-hoc-vien-autocad.mp4",
-            "from": 2,
-            "focus": 0.35,
-            "top": 430,
-            "height": 230,
-            "scrim": 0.55,
-            "bg": "video-doc-hoc-vien-nam-thuc-hanh-excel.mp4",
-            "bgFrom": 2,
+            "src": "13-khoa-hoc-autocad-tai-tphcm-tin-hoc-sao-viet.jpg",
+            "from": 0,
+            "focus": 0.12,
             "itemsAt": [
               "Chưa"
             ]
@@ -383,8 +421,7 @@
           "props": {
             "src": "video-doc-hoc-vien-nu-thuc-hanh-tin-hoc-van-phong.mp4",
             "from": 0.5,
-            "focus": 0.5,
-            "scrim": 0.1
+            "focus": 0.5
           },
           "position": "full",
           "enter": "none",
@@ -396,15 +433,25 @@
         {
           "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Practice",
           "props": {
-            "photoA": "cosmetic-jar-hands.jpg",
-            "photoB": "phone-photo-table.jpg",
-            "title": "Thực hành\ntrên sản phẩm\ncủa bạn",
+            "title": [
+              "Thực hành",
+              "trên sản phẩm",
+              "của bạn"
+            ],
             "badge": "Kèm 1-1",
+            "line2": "Học từ đầu",
             "itemsAt": [
               "Bạn",
-              "chính",
+              "làm",
+              "trên",
               "sản",
-              "kèm"
+              "phẩm",
+              "mình",
+              "bán",
+              "kèm",
+              "một",
+              "Chưa",
+              "từ"
             ]
           },
           "position": "full",
@@ -431,7 +478,6 @@
             "src": "video-doc-hoc-vien-thuc-hanh-tai-phong-may-tuong-xanh.mp4",
             "from": 1,
             "focus": 0.5,
-            "scrim": 0.15,
             "itemsAt": [
               "Thuận"
             ]
@@ -447,8 +493,7 @@
           "props": {
             "src": "video-doc-hoc-vien-tre-thuc-hanh-lap-trinh-va-van-phong.mp4",
             "from": 5,
-            "focus": 0.5,
-            "scrim": 0.15
+            "focus": 0.5
           },
           "position": "full",
           "enter": "none",
@@ -460,14 +505,16 @@
         {
           "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Opening",
           "props": {
-            "photo": "cosmetic-jar-hands.jpg",
-            "title": "Khai giảng\ntháng 12",
+            "month": "Tháng 12",
+            "sub": "Tin Học Sao Việt khai giảng",
             "places": [
               "Thuận An",
               "Dĩ An"
             ],
             "itemsAt": [
-              "khai",
+              "tháng",
+              "mười",
+              "Sao",
               "Thuận",
               "Dĩ"
             ]
@@ -496,7 +543,6 @@
             "src": "video-doc-nhieu-hoc-vien-thuc-hanh-tin-hoc-van-phong.mp4",
             "from": 14,
             "focus": 0.5,
-            "scrim": 0.15,
             "itemsAt": [
               "giảm"
             ]
@@ -512,8 +558,7 @@
           "props": {
             "src": "video-doc-hoc-vien-nam-thuc-hanh-excel.mp4",
             "from": 3,
-            "focus": 0.5,
-            "scrim": 0.15
+            "focus": 0.5
           },
           "position": "full",
           "enter": "none",
@@ -525,14 +570,18 @@
         {
           "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Offer",
           "props": {
-            "title": "Khai giảng tháng 12",
-            "places": "Thuận An · Dĩ An",
-            "stamp": "-35%",
-            "stampSub": "học phí",
-            "note": "Đăng ký trong tháng 12",
+            "lead": "Đăng ký trong tháng 12",
+            "big": "-35%",
+            "sub": "học phí",
             "itemsAt": [
               "Đăng",
-              "giảm"
+              "ký",
+              "trong",
+              "tháng",
+              "mười",
+              "giảm",
+              "học",
+              "phí"
             ]
           },
           "position": "full",
@@ -554,15 +603,32 @@
       "media": [],
       "motion": [
         {
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Shot",
+          "props": {
+            "src": "video-doc-lop-hoc-dong-hoc-vien-tai-phong-may.mp4",
+            "from": 12,
+            "focus": 0.5
+          },
+          "position": "full",
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none"
+        },
+        {
           "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Cta",
           "props": {
-            "lead": "Tư vấn chi tiết qua",
-            "button": "Nhắn Zalo",
             "phone": "0876 929 145",
-            "place": "Thuận An · Dĩ An",
+            "line": "Nhắn Zalo để được tư vấn",
+            "places": [
+              "Thuận An",
+              "Dĩ An"
+            ],
             "itemsAt": [
+              "Nhắn",
               "Za",
-              "ngay"
+              "Sao",
+              "tư"
             ]
           },
           "position": "full",
@@ -607,39 +673,14 @@
   "audit": {
     "allow": [
       {
-        "rule": "text_load",
-        "match": "non-caption words",
-        "reason": "Số từ đếm cả dòng ghi nguồn ảnh bắt buộc (2 dòng) và chữ giao diện giả của bài mẫu (Shop của bạn, Được tài trợ, dòng nội dung mẫu, nút Quảng cáo bài viết); chữ cần đọc mỗi cảnh chỉ là một dòng chính hoặc ba nhãn lớn."
-      },
-      {
         "rule": "line_unread",
         "match": "Ảnh:",
-        "reason": "Dòng ghi nguồn ảnh bắt buộc đi theo cảnh quay/ảnh ngắn; không phải chữ cần đọc."
+        "reason": "Dòng ghi nguồn ảnh bắt buộc đi theo từng cảnh quay ngắn (cắt theo lời đọc); không phải chữ cần đọc."
       },
       {
-        "rule": "line_unread",
-        "match": "Có AI rồi",
-        "reason": "Cảnh mở đầu chỉ dài 2,5 giây; câu hỏi được gõ đúng lúc đọc, chính là câu đang nói và nằm trong phụ đề."
-      },
-      {
-        "rule": "line_unread",
-        "match": "Hàng mới về",
-        "reason": "Dòng nội dung mẫu của bài quảng cáo giả (không có giá, số liệu hay cam kết), chỉ là chữ giao diện quen thuộc; bài hiện dưới 1 giây ở cảnh mở đầu và đang lật thành thẻ ở cảnh khai giảng."
-      },
-      {
-        "rule": "line_unread",
-        "match": "Quảng cáo bài viết",
-        "reason": "Nhãn nút giao diện giả trên bài mẫu hiện ngắn (cảnh mở đầu) hoặc đang lật thành thẻ khai giảng; không phải thông tin cần đọc."
-      },
-      {
-        "rule": "line_unread",
-        "match": "Shop của bạn",
-        "reason": "Tên shop giả trong bài mẫu, chỉ là nhãn giao diện quen thuộc."
-      },
-      {
-        "rule": "line_unread",
-        "match": "Được tài trợ",
-        "reason": "Nhãn giao diện quen thuộc của bài quảng cáo, không phải thông tin cần đọc."
+        "rule": "text_load",
+        "match": "22 words",
+        "reason": "Cảnh stakes: chữ cần đọc là 16 từ (ba câu hỏi nhỏ + hai dòng poster); 6 từ còn lại là dòng ghi nguồn ảnh bắt buộc của cảnh quay Pexels."
       }
     ]
   }

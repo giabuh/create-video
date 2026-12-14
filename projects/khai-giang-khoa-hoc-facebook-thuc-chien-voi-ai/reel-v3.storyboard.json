@@ -1,0 +1,687 @@
+{
+  "scenes": [
+    {
+      "id": "hook",
+      "say": "Có Ây Ai rồi, còn cần học quảng cáo?",
+      "caption": "Có AI rồi, còn cần học quảng cáo?",
+      "notes": "Footage tay gõ trên điện thoại/laptop; ô chat AI gõ ra câu hỏi, một bài quảng cáo nháp bật lên trên màn hình.",
+      "transition": "cut",
+      "media": [],
+      "motion": [
+        {
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Shot",
+          "props": {
+            "src": "b-roll-chup-anh-kien-hang.mp4",
+            "from": 1.5,
+            "focus": 0.5,
+            "itemsAt": [
+              "cần"
+            ]
+          },
+          "position": "full",
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Shot",
+          "props": {
+            "src": "b-roll-chup-san-pham-bang-dien-thoai.mp4",
+            "from": 8.5,
+            "focus": 0.5
+          },
+          "position": "full",
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none",
+          "at": "cần"
+        },
+        {
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Hook",
+          "props": {
+            "lines": [
+              "Có AI rồi,",
+              "còn cần học",
+              "quảng cáo?"
+            ],
+            "itemsAt": [
+              "Có",
+              "Ây",
+              "rồi",
+              "còn",
+              "cần",
+              "học",
+              "quảng",
+              "cáo"
+            ]
+          },
+          "position": "full",
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "click-select-click.mp3"
+        }
+      ],
+      "pauseAfter": 0.4,
+      "mediaTransition": "cut"
+    },
+    {
+      "id": "myth",
+      "say": "Nhiều người nghĩ là không. Cứ nhờ Ây Ai viết bài, bấm quảng cáo là có khách.",
+      "caption": "Nhiều người nghĩ là không. Cứ nhờ AI viết bài, bấm quảng cáo là có khách.",
+      "notes": "Cùng bài quảng cáo đó, ngón tay bấm nút “Quảng cáo bài viết”; vài bong bóng tin nhắn định hiện ra rồi dừng lại, gắn nhãn “Hiểu lầm”.",
+      "transition": "cut",
+      "media": [],
+      "motion": [
+        {
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Shot",
+          "props": {
+            "src": "b-roll-dan-bang-keo-dong-don.mp4",
+            "from": 0.4,
+            "focus": 0.5,
+            "itemsAt": [
+              "Cứ"
+            ]
+          },
+          "position": "full",
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Shot",
+          "props": {
+            "src": "phone-photo-table.jpg",
+            "from": 0,
+            "focus": 0.5
+          },
+          "position": "full",
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none",
+          "at": "Cứ"
+        },
+        {
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Myth",
+          "props": {
+            "label": "Hiểu lầm",
+            "steps": [
+              "AI viết bài",
+              "bấm quảng cáo",
+              "có khách?"
+            ],
+            "itemsAt": [
+              "nghĩ",
+              "Ây",
+              "viết",
+              "bài",
+              "bấm",
+              "quảng",
+              "cáo",
+              "có",
+              "khách",
+              "khách"
+            ]
+          },
+          "position": "full",
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "pop-message-pop-alert.mp3"
+        }
+      ],
+      "pauseAfter": 0.55,
+      "mediaTransition": "cut"
+    },
+    {
+      "id": "truth",
+      "say": "Ây Ai viết nháp nhanh thật. Nhưng ai xem, chi bao nhiêu, khi nào chỉnh thì vẫn là bạn quyết.",
+      "caption": "AI viết nháp nhanh thật. Nhưng ai xem, chi bao nhiêu, khi nào chỉnh thì vẫn là bạn quyết.",
+      "notes": "Bài quảng cáo thu nhỏ sang một bên, ba ô trống lần lượt bật ra đúng lúc đọc từng cụm; con trỏ nhấp nháy trong ô trống.",
+      "transition": "cut",
+      "media": [],
+      "motion": [
+        {
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Shot",
+          "props": {
+            "src": "b-roll-nhan-tin-dien-thoai.mp4",
+            "from": 2,
+            "focus": 0.5,
+            "itemsAt": [
+              "Nhưng"
+            ]
+          },
+          "position": "full",
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Truth",
+          "props": {
+            "questions": [
+              "Ai xem?",
+              "Chi bao nhiêu?",
+              "Khi nào chỉnh?"
+            ],
+            "verdict": "Bạn quyết",
+            "itemsAt": [
+              "Nhưng",
+              "xem",
+              "xem",
+              "chi",
+              "bao",
+              "nhiêu",
+              "khi",
+              "nào",
+              "chỉnh",
+              "bạn",
+              "quyết"
+            ]
+          },
+          "position": "full",
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "pop-dry-pop-up.mp3"
+        }
+      ],
+      "pauseAfter": 0.8,
+      "mediaTransition": "cut"
+    },
+    {
+      "id": "stakes",
+      "say": "Mà ba việc đó mới quyết định tiền quảng cáo có ra khách.",
+      "caption": "Mà ba việc đó mới quyết định tiền quảng cáo có ra khách.",
+      "notes": "Footage người bán ngồi xem điện thoại, nét mặt đắn đo; ba ô trống trên bài quảng cáo sáng lên cùng lúc.",
+      "transition": "cut",
+      "media": [],
+      "motion": [
+        {
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Shot",
+          "props": {
+            "src": "hook-woman-stressed-laptop.jpg",
+            "from": 0,
+            "focus": 0.5,
+            "itemsAt": [
+              "quyết"
+            ]
+          },
+          "position": "full",
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Shot",
+          "props": {
+            "src": "b-roll-phan-tich-bieu-do-tren-ban.mp4",
+            "from": 0.7,
+            "focus": 0.5
+          },
+          "position": "full",
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none",
+          "at": "quyết"
+        },
+        {
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Stakes",
+          "props": {
+            "fields": [
+              "Ai xem?",
+              "Chi bao nhiêu?",
+              "Khi nào chỉnh?"
+            ],
+            "title": [
+              "3 việc quyết định",
+              "tiền có ra khách"
+            ],
+            "itemsAt": [
+              "Mà",
+              "ba",
+              "việc",
+              "quyết",
+              "định",
+              "tiền",
+              "có",
+              "ra",
+              "khách"
+            ]
+          },
+          "position": "full",
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none"
+        }
+      ],
+      "pauseAfter": 0.95,
+      "mediaTransition": "cut"
+    },
+    {
+      "id": "help",
+      "say": "Thế nên lớp Quảng cáo Phây Búc thực chiến với Ây Ai dạy bạn cả hai. Ây Ai viết bài, còn bạn tự chọn khách, đặt ngân sách, đọc số.",
+      "caption": "Thế nên lớp Quảng cáo Facebook thực chiến với AI dạy bạn cả hai. AI viết bài, còn bạn tự chọn khách, đặt ngân sách, đọc số.",
+      "notes": "Cắt nhanh footage lớp học Sao Việt; bài quảng cáo đặt trong khung: AI viết phần chữ, rồi ba ô được điền dần đúng lúc đọc “chọn khách”, “ngân sách”, “số liệu”.",
+      "transition": "cut",
+      "media": [],
+      "motion": [
+        {
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Shot",
+          "props": {
+            "src": "video-doc-lop-hoc-dong-hoc-vien-tai-phong-may.mp4",
+            "from": 3,
+            "focus": 0.5,
+            "itemsAt": [
+              "thực"
+            ]
+          },
+          "position": "full",
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Shot",
+          "props": {
+            "src": "video-doc-nhieu-hoc-vien-thuc-hanh-tin-hoc-van-phong.mp4",
+            "from": 4,
+            "focus": 0.5,
+            "itemsAt": [
+              "viết"
+            ]
+          },
+          "position": "full",
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none",
+          "at": "thực"
+        },
+        {
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Shot",
+          "props": {
+            "src": "video-doc-hoc-vien-nu-deo-khau-trang-thuc-hanh-word-excel.mp4",
+            "from": 2,
+            "focus": 0.5,
+            "itemsAt": [
+              "đặt"
+            ]
+          },
+          "position": "full",
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none",
+          "at": "viết"
+        },
+        {
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Shot",
+          "props": {
+            "src": "video-doc-hoc-vien-nu-thuc-hanh-excel-tren-laptop.mp4",
+            "from": 2,
+            "focus": 0.5
+          },
+          "position": "full",
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none",
+          "at": "đặt"
+        },
+        {
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Help",
+          "props": {
+            "course": [
+              "Quảng cáo Facebook",
+              "thực chiến với",
+              "AI"
+            ],
+            "answers": [
+              "Chọn khách",
+              "Đặt ngân sách",
+              "Đọc số"
+            ],
+            "itemsAt": [
+              "Quảng",
+              "cáo",
+              "Phây",
+              "thực",
+              "chiến",
+              "với",
+              "Ây",
+              "còn",
+              "chọn",
+              "ngân",
+              "đọc"
+            ]
+          },
+          "position": "full",
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "pop-bubble-pop-up-alert.mp3"
+        }
+      ],
+      "pauseAfter": 0.5,
+      "mediaTransition": "cut"
+    },
+    {
+      "id": "practice",
+      "say": "Bạn làm trên chính sản phẩm mình bán, giảng viên kèm một kèm một. Chưa chạy quảng cáo bao giờ vẫn học được từ đầu.",
+      "caption": "Bạn làm trên chính sản phẩm mình bán, giảng viên kèm 1-1. Chưa chạy quảng cáo bao giờ vẫn học được từ đầu.",
+      "notes": "Footage giảng viên cúi xuống chỉ màn hình cạnh học viên; ảnh trong bài quảng cáo đổi thành sản phẩm của học viên.",
+      "transition": "cut",
+      "media": [],
+      "motion": [
+        {
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Shot",
+          "props": {
+            "src": "video-doc-hoc-vien-nu-hoc-tren-laptop-ghi-chep.mp4",
+            "from": 0.5,
+            "focus": 0.5,
+            "itemsAt": [
+              "giảng"
+            ]
+          },
+          "position": "full",
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Shot",
+          "props": {
+            "src": "13-khoa-hoc-autocad-tai-tphcm-tin-hoc-sao-viet.jpg",
+            "from": 0,
+            "focus": 0.12,
+            "itemsAt": [
+              "Chưa"
+            ]
+          },
+          "position": "full",
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none",
+          "at": "giảng"
+        },
+        {
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Shot",
+          "props": {
+            "src": "video-doc-hoc-vien-nu-thuc-hanh-tin-hoc-van-phong.mp4",
+            "from": 0.5,
+            "focus": 0.5
+          },
+          "position": "full",
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none",
+          "at": "Chưa"
+        },
+        {
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Practice",
+          "props": {
+            "title": [
+              "Thực hành",
+              "trên sản phẩm",
+              "của bạn"
+            ],
+            "badge": "Kèm 1-1",
+            "line2": "Học từ đầu",
+            "itemsAt": [
+              "Bạn",
+              "làm",
+              "trên",
+              "sản",
+              "phẩm",
+              "mình",
+              "bán",
+              "kèm",
+              "một",
+              "Chưa",
+              "từ"
+            ]
+          },
+          "position": "full",
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none"
+        }
+      ],
+      "pauseAfter": 0.5,
+      "mediaTransition": "cut"
+    },
+    {
+      "id": "opening",
+      "say": "Và tháng mười hai, Sao Việt khai giảng tại Thuận An và Dĩ An.",
+      "caption": "Và tháng 12, Sao Việt khai giảng tại Thuận An và Dĩ An.",
+      "notes": "Bài quảng cáo lật thành thẻ khai giảng trên nền footage lớp học/không gian trung tâm.",
+      "transition": "cut",
+      "media": [],
+      "motion": [
+        {
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Shot",
+          "props": {
+            "src": "video-doc-hoc-vien-thuc-hanh-tai-phong-may-tuong-xanh.mp4",
+            "from": 1,
+            "focus": 0.5,
+            "itemsAt": [
+              "Thuận"
+            ]
+          },
+          "position": "full",
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Shot",
+          "props": {
+            "src": "video-doc-hoc-vien-tre-thuc-hanh-lap-trinh-va-van-phong.mp4",
+            "from": 5,
+            "focus": 0.5
+          },
+          "position": "full",
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none",
+          "at": "Thuận"
+        },
+        {
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Opening",
+          "props": {
+            "month": "Tháng 12",
+            "sub": "Tin Học Sao Việt khai giảng",
+            "places": [
+              "Thuận An",
+              "Dĩ An"
+            ],
+            "itemsAt": [
+              "tháng",
+              "mười",
+              "Sao",
+              "Thuận",
+              "Dĩ"
+            ]
+          },
+          "position": "full",
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "whoosh-fast-small-sweep-transition.mp3"
+        }
+      ],
+      "pauseAfter": 0.8,
+      "mediaTransition": "cut"
+    },
+    {
+      "id": "offer",
+      "say": "Đăng ký trong tháng mười hai, bạn được giảm ba mươi lăm phần trăm học phí.",
+      "caption": "Đăng ký trong tháng 12, bạn được giảm 35% học phí.",
+      "notes": "Con dấu “-35% học phí” đóng lên thẻ khai giảng.",
+      "transition": "cut",
+      "media": [],
+      "motion": [
+        {
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Shot",
+          "props": {
+            "src": "video-doc-nhieu-hoc-vien-thuc-hanh-tin-hoc-van-phong.mp4",
+            "from": 14,
+            "focus": 0.5,
+            "itemsAt": [
+              "giảm"
+            ]
+          },
+          "position": "full",
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Shot",
+          "props": {
+            "src": "video-doc-hoc-vien-nam-thuc-hanh-excel.mp4",
+            "from": 3,
+            "focus": 0.5
+          },
+          "position": "full",
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none",
+          "at": "giảm"
+        },
+        {
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Offer",
+          "props": {
+            "lead": "Đăng ký trong tháng 12",
+            "big": "-35%",
+            "sub": "học phí",
+            "itemsAt": [
+              "Đăng",
+              "ký",
+              "trong",
+              "tháng",
+              "mười",
+              "giảm",
+              "học",
+              "phí"
+            ]
+          },
+          "position": "full",
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "pop-hard-pop-click.mp3"
+        }
+      ],
+      "pauseAfter": 0.8,
+      "mediaTransition": "cut"
+    },
+    {
+      "id": "cta",
+      "say": "Nhắn Za lô ngay để Sao Việt tư vấn chi tiết cho bạn nhé.",
+      "caption": "Nhắn Zalo ngay để Sao Việt tư vấn chi tiết cho bạn nhé.",
+      "notes": "Cảnh cuối: nút Zalo và số 0876 929 145 nổi bật, thẻ khai giảng mờ phía sau, logo Sao Việt.",
+      "transition": "cut",
+      "media": [],
+      "motion": [
+        {
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Shot",
+          "props": {
+            "src": "video-doc-lop-hoc-dong-hoc-vien-tai-phong-may.mp4",
+            "from": 12,
+            "focus": 0.5
+          },
+          "position": "full",
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "none"
+        },
+        {
+          "component": "khai-giang-khoa-hoc-facebook-thuc-chien-voi-ai/Cta",
+          "props": {
+            "phone": "0876 929 145",
+            "line": "Nhắn Zalo để được tư vấn",
+            "places": [
+              "Thuận An",
+              "Dĩ An"
+            ],
+            "itemsAt": [
+              "Nhắn",
+              "Za",
+              "Sao",
+              "tư"
+            ]
+          },
+          "position": "full",
+          "enter": "none",
+          "exit": "none",
+          "backdrop": "none",
+          "sfx": "ting-confirmation-tone.mp3"
+        }
+      ],
+      "pauseAfter": 2.6,
+      "mediaTransition": "cut"
+    }
+  ],
+  "template": "fast-cut",
+  "brand": "demo",
+  "voice": "phuong",
+  "music": {
+    "file": "Close Up - Michael Ramir C.mp3",
+    "duckTo": 0.33,
+    "volume": 0.77
+  },
+  "targetSeconds": 43,
+  "tts": {
+    "speed": 1.06,
+    "pauseAfter": 0.18
+  },
+  "captions": {
+    "size": 50,
+    "maxWords": 5,
+    "box": true,
+    "safe": true
+  },
+  "transition": {
+    "scene": "cut",
+    "media": "cut",
+    "duration": 0.2
+  },
+  "sfx": {
+    "volume": 0.22,
+    "minGap": 0.5
+  },
+  "audit": {
+    "allow": [
+      {
+        "rule": "line_unread",
+        "match": "Ảnh:",
+        "reason": "Dòng ghi nguồn ảnh bắt buộc đi theo từng cảnh quay ngắn (cắt theo lời đọc); không phải chữ cần đọc."
+      },
+      {
+        "rule": "text_load",
+        "match": "22 words",
+        "reason": "Cảnh stakes: chữ cần đọc là 16 từ (ba câu hỏi nhỏ + hai dòng poster); 6 từ còn lại là dòng ghi nguồn ảnh bắt buộc của cảnh quay Pexels."
+      }
+    ]
+  }
+}
