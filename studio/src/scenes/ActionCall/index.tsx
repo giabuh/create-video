@@ -29,7 +29,7 @@ const Arrow: React.FC<{color: string; drawn: number; style?: React.CSSProperties
   </svg>
 );
 
-const DISC = 1.25, PAD_L = 0.55, GAP = 0.3, PAD_R = 0.24, PAD_Y = 0.24, DOT = 0.85; // pill: arrow disc, paddings and the first dot's radius, in em
+const DISC = 1.25, PAD_L = 0.55, GAP = 0.3, PAD_R = 0.24, PAD_Y = 0.16, DOT = 0.85; // pill: arrow disc, paddings and the first dot's radius, in em
 const DOT_AT = 0.3, OPEN_AT = 0.52;
 
 const Pill: React.FC<P> = ({text, mark, layerSeconds, area, src, from, focusX, focusY}) => {
@@ -41,7 +41,7 @@ const Pill: React.FC<P> = ({text, mark, layerSeconds, area, src, from, focusX, f
   const wide = area.width > area.height;
   // vertical: the strip between the heads and the caption band; landscape: the lower right, where the frame is usually calm
   const boxW = wide ? content.w * 0.8 : content.w;
-  const {size, shown, oneRow} = useFitLines([text], boxW, content.h * (wide ? 0.3 : 0.26), short * 0.1, {padX: (DISC + PAD_L + GAP + PAD_R) / 2});
+  const {size, shown, oneRow} = useFitLines([text], boxW, content.h * (wide ? 0.3 : 0.22), short * (wide ? 0.1 : 0.092), {padX: (DISC + PAD_L + GAP + PAD_R) / 2});
   const open = enterAt(t, OPEN_AT, K, K.enter);
   const lettered = enterAt(t, OPEN_AT + K.enter * 0.5, K, K.enter * 0.8);
   const disc = pop(OPEN_AT + K.enter * 0.8);
@@ -55,8 +55,8 @@ const Pill: React.FC<P> = ({text, mark, layerSeconds, area, src, from, focusX, f
   const shut = `calc((50% - ${DOT}em) * ${1 - open})`;
   return (
     <AbsoluteFill style={{background: s.color.ground}}>
-      {/* slow push in around the bottom edge, which lifts heads away from the pill */}
-      <Backdrop src={src} from={from} focus={[focusX, focusY]} origin={[focusX, 1]} scale={1.08 + 0.06 * k} />
+      {/* push in around the bottom edge, which lifts heads away from the pill; vertical starts closer because the pill is taller there */}
+      <Backdrop src={src} from={from} focus={[focusX, focusY]} origin={[focusX, 1]} scale={(wide ? 1.08 : 1.14) + 0.05 * k} />
       <MediaCredit src={src} at="top" />
       <Content style={{display: 'flex', alignItems: 'flex-end', justifyContent: wide ? 'flex-end' : 'flex-start', color: s.color.ink, ...displayType(s, size)}}>
         <div style={{position: 'relative', width: oneRow ? undefined : boxW, maxWidth: boxW, opacity: out, transform: `scale(${pop(DOT_AT) * (1 - 0.045 * press) * (0.92 + 0.08 * out)})`}}>

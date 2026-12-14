@@ -71,7 +71,7 @@ const Typed: React.FC<P> = ({text, mark, layerSeconds, area, src, from, focusX, 
   const pad = short * 0.045, arm = short * 0.07, thick = s.shape.stroke * 0.75;
   // vertical: the strip between the heads and the caption band; landscape: the lower right, where the frame is usually calm
   const boxW = (wide ? content.w * 0.72 : content.w) - 2 * pad;
-  const {size, shown, oneRow} = useFitLines([text], boxW, content.h * (wide ? 0.3 : 0.26) - pad * 1.3, short * 0.1);
+  const {size, shown, oneRow} = useFitLines([text], boxW, content.h * (wide ? 0.3 : 0.22) - pad, short * (wide ? 0.1 : 0.09));
   const line = shown[0].normalize('NFC');
   const parts = splitMark(line, mark?.normalize('NFC')) ?? [line, '', ''];
   const total = line.length;
@@ -103,8 +103,8 @@ const Typed: React.FC<P> = ({text, mark, layerSeconds, area, src, from, focusX, 
   const corners: [boolean, boolean][] = [[false, false], [true, false], [true, true], [false, true]]; // [right, bottom], clockwise from the top left
   return (
     <AbsoluteFill style={{background: s.color.ground}}>
-      {/* slow push in around the bottom edge, which lifts heads away from the text */}
-      <Backdrop src={src} from={from} focus={[focusX, focusY]} origin={[focusX, 1]} scale={1.05 + 0.05 * k} />
+      {/* push in around the bottom edge, which lifts heads away from the text; vertical starts closer because the text sits mid-frame there */}
+      <Backdrop src={src} from={from} focus={[focusX, focusY]} origin={[focusX, 1]} scale={(wide ? 1.05 : 1.12) + 0.05 * k} />
       <MediaCredit src={src} at="top" style={{top: content.y + pad, width: content.w - pad}} />
       <Content style={{opacity: out}}>
         {corners.map(([right, bottom], i) => {
@@ -118,7 +118,7 @@ const Typed: React.FC<P> = ({text, mark, layerSeconds, area, src, from, focusX, 
             </div>
           );
         })}
-        <div style={{position: 'absolute', bottom: pad * 1.3, [wide ? 'right' : 'left']: pad, width: boxW, textAlign: wide ? 'right' : 'left', whiteSpace: oneRow ? 'nowrap' : undefined,
+        <div style={{position: 'absolute', bottom: pad, [wide ? 'right' : 'left']: pad, width: boxW, textAlign: wide ? 'right' : 'left', whiteSpace: oneRow ? 'nowrap' : undefined,
           color: s.color.inkOnMedia, textShadow: `0 0.03em 0.08em ${s.color.scrim}, 0 0.06em 0.4em ${s.color.scrim}`, /* no shade over the footage: the shadow carries the text */ ...displayType(s, size)}}>
           {seg(parts[0], 0, !parts[1] && !parts[2])}
           {parts[1] ? <span style={{color: s.color.accentOnMedia, ...emphasisType(s)}}>{seg(parts[1], parts[0].length, !parts[2], true)}</span> : null}
