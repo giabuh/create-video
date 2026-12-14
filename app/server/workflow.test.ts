@@ -9,23 +9,30 @@ const meta = {
   layouts: [{id: 'low', title: 'Thấp'}], example: {layout: 'low'},
 };
 
-test('acceptUsed accepts the pending scene templates of the project, in the project\'s own repo', async () => {
+const board = (...ids: string[]) => JSON.stringify({scenes: [{id: 's1', duration: 2, motion: ids.map(id => ({component: `scene/${id}`}))}]});
+
+test('acceptUsed accepts the pending scene templates of the rendered storyboard, in the project\'s own repo', async () => {
   const root = await makeTestRoot();
-  const project = path.join(root, 'projects/p1');
-  expect(await acceptUsed(project)).toContain('Không có'); // no scene template in use, no studio/ folder needed
-  await mkdir(path.join(root, 'studio/src/scenes/Alpha'), {recursive: true});
-  await writeFile(path.join(root, 'studio/src/scenes/Alpha/meta.json'), JSON.stringify(meta));
-  await writeFile(path.join(root, 'studio/src/scenes/Alpha/index.tsx'), 'export default {};\n');
-  await writeFile(path.join(project, 'storyboard.json'), JSON.stringify({scenes: [{id: 's1', duration: 2, motion: [{component: 'scene/Alpha'}]}]}));
-  expect(await acceptUsed(project)).toContain('Alpha');
+  const project = path.join(root, 'projects/p1'), live = path.join(project, 'storyboard.json'), snapshot = path.join(project, 'reel-v1.storyboard.json');
+  expect(await acceptUsed(project, live)).toContain('Không có'); // no scene template in use, no studio/ folder needed
+  for (const id of ['Alpha', 'Beta']) {
+    await mkdir(path.join(root, 'studio/src/scenes', id), {recursive: true});
+    await writeFile(path.join(root, 'studio/src/scenes', id, 'meta.json'), JSON.stringify({...meta, id}));
+    await writeFile(path.join(root, 'studio/src/scenes', id, 'index.tsx'), 'export default {};\n');
+  }
+  await writeFile(snapshot, board('Alpha'));
+  await writeFile(live, board('Alpha', 'Beta')); // Beta was added while the render ran
+  expect(await acceptUsed(project, snapshot)).toContain('Alpha');
   const state = JSON.parse(await readFile(path.join(root, 'scene-library.json'), 'utf8'));
   expect(state.templates.Alpha).toMatchObject({status: 'accepted', origin: 'seed'});
+  expect(state.templates.Beta).toBeUndefined();
 });
 
 test('acceptUsed never fails an export that is already final', async () => {
   const root = await makeTestRoot();
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-  expect(await acceptUsed(path.join(root, 'projects/ghost'))).toBe('');
+  expect(await acceptUsed(path.join(root, 'projects/ghost'), path.join(root, 'projects/ghost/storyboard.json'))).toBe('');
+  expect(await acceptUsed(path.join(root, 'projects/p1'), path.join(root, 'projects/p1/reel-v9.storyboard.json'))).toBe('');
   expect(log).toHaveBeenCalled();
   log.mockRestore();
 });

@@ -7,7 +7,9 @@ Usage: python3 tools/scenes.py <command> [options] [--json]
   new <Id> --project <slug> --idea T [...]  scaffold studio/src/scenes/<Id>/ as pending, owned by that project's root
   accept <Id> | reject <Id> [--reason "..."] | restore <Id>   creator decisions (restore: rejected -> pending)
   like <recipeId> | unlike <recipeId>       liked scene recipes
-  accept-used projects/<slug>               accept the pending scene templates this project's storyboard uses (after a full render)
+  accept-used projects/<slug> [--storyboard FILE]
+                                            after a full render: accept the pending scene templates the rendered storyboard
+                                            uses (FILE = the storyboard as rendered; default: the project's storyboard.json)
 Creator state lives in scene-library.json at the repo root; meta.json holds design facts only.
 find and accept-used work on the repo that holds the project; the other commands take --root (default: this repo).
 Exit codes: 0 ok, 1 failed, 2 usage.
@@ -17,6 +19,7 @@ import fcntl
 import json
 import os
 import re
+import shutil
 import sys
 from datetime import date
 from pathlib import Path
@@ -200,6 +203,9 @@ def _library(root: Path) -> tuple[list[dict], dict]:
 # ---- commands ---------------------------------------------------------------------------------------------------
 
 def list_templates(root: Path, status: str | None = None, idea: str | None = None) -> dict:
+    known = [t["id"] for t in S.idea_types(root)]
+    if idea and idea not in known:
+        raise Fail(f"Kiểu ý không hợp lệ: {idea} (danh sách: {', '.join(known) or 'không đọc được'}).")
     scenes, state = _library(root)
     used = _used_by(_storyboards(root))
     rows = []
@@ -286,25 +292,34 @@ def new(root: Path, name: str, project: str, ideas: list[str]) -> dict:
         raise Fail(f"Kiểu ý không hợp lệ: {', '.join(unknown) or '-'} (danh sách: {', '.join(known) or 'không đọc được'}).")
     entry = {"status": "pending", "origin": root_slug(proj), "reason": "", "at": _today()}
 
+    folder = scenes_dir / name
+
     def change(raw):
-        folder = scenes_dir / name
         folder.mkdir()
         write_json(folder / "meta.json", _meta_skeleton(name, list(dict.fromkeys(ideas))))
         (folder / "index.tsx").write_text(SKELETON.replace("__ID__", name), encoding="utf-8")
         raw["templates"][name] = entry
         return None, True
 
-    _mutate(root, change)
+    try:
+        _mutate(root, change)
+    except BaseException:
+        # without its state entry the folder would count as pending/seed, usable by every project
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
     write_scenes_index(root)
     return {"template": {"id": name, **entry}, "folder": f"studio/src/scenes/{name}"}
 
 
-def accept_used(proj: Path) -> dict:
+def accept_used(proj: Path, storyboard: Path | None = None) -> dict:
+    """`storyboard` is the storyboard as it was rendered (the app's reel-vN.storyboard.json snapshot): the project's
+    live storyboard.json may have been edited during the render, and what was never exported must not be accepted."""
     root = proj.parent.parent
+    src = storyboard or proj / "storyboard.json"
     try:
-        sb = load_json(proj / "storyboard.json")
+        sb = load_json(src)
     except (OSError, ValueError) as e:
-        raise Fail(f"storyboard.json không đọc được: {e}") from e
+        raise Fail(f"{src.name} không đọc được: {e}") from e
     names = sorted(used_ids(sb)) if isinstance(sb, dict) else []
     if not names:  # also: a repo without studio/src/scenes
         return {"accepted": []}
@@ -324,28 +339,29 @@ def accept_used(proj: Path) -> dict:
 def _print_list(out: dict) -> None:
     for t in out["templates"]:
         print(f"{t['status']}\t{t['id']}\t{','.join(t['ideaTypes'])}\t{','.join(t['formats'])}\t{t['title']}"
-              f"\torigin {t['origin']}\tlast used {t['lastUsed'] or '-'}" + (f"\treason: {t['reason']}" if t["reason"] else ""))
+              f"\tnguồn {t['origin']}\tdùng gần nhất {t['lastUsed'] or '-'}" + (f"\tlý do: {t['reason']}" if t["reason"] else ""))
     if not out["templates"]:
-        print("(no scene templates)")
+        print("(không có mẫu cảnh nào)")
 
 
 def _print_find(out: dict) -> None:
-    print(f"{out['project']} | kind {out['kind']} | format {out['format']}")
-    print("Beats (beat idea: fitting scene templates)")
+    print(f"{out['project']} | loại {out['kind']} | khổ {out['format']}")
+    print("Câu (mã câu, kiểu ý: các mẫu cảnh hợp)")
     shown: dict[str, dict] = {}
     for b in out["beats"]:
         names = [t["id"] for t in b["templates"]]
         shown.update((t["id"], t) for t in b["templates"])
-        hint = f"none fits -> python3 tools/scenes.py new <Id> --project {out['project']} --idea {b['idea']}"
+        hint = f"chưa có mẫu hợp -> python3 tools/scenes.py new <Id> --project {out['project']} --idea {b['idea']}"
         print(f"  {b['id']} {b['idea']}: {', '.join(names) or hint}")
-    print('Scene templates (motion layer "component": "scene/<Id>", props.layout)')
+    print('Mẫu cảnh (lớp motion "component": "scene/<Id>", props.layout)')
     for t in shown.values():
         layouts = ", ".join(f"{x['id']} ({x['title']})" for x in t["layouts"])
-        pending = " [pending: check its frames by eye]" if t["status"] == "pending" else ""
-        print(f"  {t['id']}{pending}: {t['title']} | layouts: {layouts} | needs: {', '.join(t['needs'])} | last used: {t['lastUsed'] or '-'}")
-        print(f"    use: {t['useWhen']}")
-        print(f"    avoid: {t['avoidWhen']}")
-    print(f"Video styles (* = default for {out['kind']}; last style of this brand: {out['lastStyle'] or '-'})")
+        pending = " [đang chờ duyệt: cần xem khung hình bằng mắt]" if t["status"] == "pending" else ""
+        print(f"  {t['id']}{pending}: {t['title']} | bố cục: {layouts} | cần: {', '.join(t['needs'])} | dùng gần nhất: {t['lastUsed'] or '-'}")
+        print(f"    dùng khi: {t['useWhen']}")
+        print(f"    tránh khi: {t['avoidWhen']}")
+    print(f"Phong cách video (ghi mã đã chọn vào storyboard.videoStyle; * = mặc định cho loại {out['kind']};"
+          f" video gần nhất của thương hiệu này dùng: {out['lastStyle'] or '-'})")
     for st in out["styles"]:
         print(f"  {st['id']}{'*' if st['default'] else ''}: {st['title']}. {st['description']}")
 
@@ -353,7 +369,7 @@ def _print_find(out: dict) -> None:
 def _project(arg: str) -> Path:
     proj = (Path(arg) if Path(arg).is_absolute() else Path.cwd() / arg).resolve()
     if not proj.is_dir():
-        raise Fail(f"Không có project: {proj}")
+        raise Fail(f"Không có project: {proj} (truyền đường dẫn, ví dụ projects/<slug>).")
     return proj
 
 
@@ -375,6 +391,7 @@ def main(argv: list[str]) -> int:
     p["new"].add_argument("--project", required=True)
     p["new"].add_argument("--idea", action="append", required=True)
     p["reject"].add_argument("--reason", default="")
+    p["accept-used"].add_argument("--storyboard", type=Path)
     args = ap.parse_args(argv[1:])
     root = args.root.resolve() if hasattr(args, "root") else None
     try:
@@ -389,7 +406,7 @@ def main(argv: list[str]) -> int:
         elif args.cmd in ("like", "unlike"):
             out = set_like(root, args.id, args.cmd == "like")
         else:
-            out = accept_used(_project(args.project))
+            out = accept_used(_project(args.project), args.storyboard)
     except (Fail, OSError) as e:
         if args.json:
             print(json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False))
@@ -404,13 +421,13 @@ def main(argv: list[str]) -> int:
         _print_find(out)
     elif args.cmd == "new":
         t = out["template"]
-        print(f"{out['folder']}/ created (pending, origin {t['origin']}). Next: read studio/src/scenes/README.md, design index.tsx,"
-              f" fill meta.json, then preview with: node tools/samples.mjs --only scene/{t['id']}")
+        print(f"Đã tạo {out['folder']}/ (đang chờ duyệt, nguồn {t['origin']}). Tiếp theo: đọc studio/src/scenes/README.md,"
+              f" thiết kế index.tsx, điền meta.json, rồi xem thử bằng: node tools/samples.mjs --only scene/{t['id']}")
     elif args.cmd in ("accept", "reject", "restore"):
         t = out["template"]
         print(f"{t['id']}: {t['status']}" + ("" if out["changed"] else " (không đổi)"))
     elif args.cmd in ("like", "unlike"):
-        print("liked: " + (", ".join(out["likedRecipes"]) or "-"))
+        print("Công thức đã thích: " + (", ".join(out["likedRecipes"]) or "-"))
     else:
         print("Đã chấp nhận mẫu cảnh: " + ", ".join(out["accepted"]) if out["accepted"]
               else "Không có mẫu cảnh chờ duyệt nào trong video này.")

@@ -107,6 +107,8 @@ def test_list_filters_and_text(root, capsys):
     assert cli.main(["scenes.py", "list", "--root", str(root)]) == 0
     text = capsys.readouterr().out
     assert "pending\tAlpha" in text and "accepted\tBeta" in text
+    code, out = run(capsys, root, "list", "--idea", "openning")  # a typo is an error, not an empty library
+    assert code == 1 and "openning" in out["error"]
 
 
 def test_list_reports_a_broken_meta(root, capsys):
@@ -214,6 +216,21 @@ def test_new_refuses(root, capsys, args, needle):
     assert not (root / "studio/src/scenes/PriceTag").exists() and not (root / "scene-library.json").exists()
 
 
+def test_new_leaves_no_folder_when_the_state_write_fails(root, capsys, monkeypatch):
+    project(root, "main")
+    real = cli.write_json
+
+    def failing(path, data):
+        if path.name == "scene-library.json":
+            raise OSError("disk full")
+        real(path, data)
+
+    monkeypatch.setattr(cli, "write_json", failing)
+    code, out = run(capsys, root, "new", "PriceTag", "--project", "main", "--idea", "offer")
+    assert code == 1 and "disk full" in out["error"]
+    assert not (root / "studio/src/scenes/PriceTag").exists() and not (root / "scene-library.json").exists()
+
+
 # ---- find -------------------------------------------------------------------------------------------------------
 
 def test_find_offers_usable_templates_per_beat(root, capsys):
@@ -266,8 +283,8 @@ def test_find_text_is_compact(root, capsys):
     assert cli.main(["scenes.py", "find", str(proj)]) == 0
     text = capsys.readouterr().out
     assert "b1 opening: Alpha" in text and "b3 statement: Alpha" in text and "--idea cta" in text
-    assert text.count("use: Một câu ngắn.") == 1  # a template is described once, however many beats it fits
-    assert "bold*" in text and len(text.splitlines()) < 16
+    assert text.count("dùng khi: Một câu ngắn.") == 1  # a template is described once, however many beats it fits
+    assert "bold*" in text and "storyboard.videoStyle" in text and len(text.splitlines()) < 16
 
 
 def test_find_needs_an_approved_script(root, capsys):
@@ -332,6 +349,27 @@ def test_accept_used_accepts_the_pending_templates_of_the_storyboard(root, capsy
     before = (root / "scene-library.json").read_bytes()
     assert cli.main(["scenes.py", "accept-used", str(proj)]) == 0  # a second export changes nothing
     assert "Không có" in capsys.readouterr().out and (root / "scene-library.json").read_bytes() == before
+
+
+def test_accept_used_reads_the_rendered_storyboard_not_the_live_one(root, capsys):
+    scene(root, "Alpha")
+    scene(root, "Beta")
+    proj = project(root, "p1", layers=["scene/Alpha", "scene/Beta"])  # live file: Beta was added during the render
+    snapshot = proj / "reel-v1.storyboard.json"
+    dump(snapshot, {"scenes": [{"id": "s1", "duration": 2, "motion": [{"component": "scene/Alpha"}]}]})
+    code, out = run_project(capsys, "accept-used", str(proj), "--storyboard", str(snapshot))
+    assert code == 0 and out["accepted"] == ["Alpha"]
+    assert list(state(root)["templates"]) == ["Alpha"]  # Beta was never exported: it stays pending
+    code, out = run_project(capsys, "accept-used", str(proj), "--storyboard", str(proj / "ghost.json"))
+    assert code == 1 and "ghost.json" in out["error"]
+
+
+def test_bare_slug_gets_a_hint(root, capsys, monkeypatch):
+    project(root, "p1")
+    monkeypatch.chdir(root)
+    code, out = run_project(capsys, "accept-used", "p1")
+    assert code == 1 and "projects/<slug>" in out["error"]
+    assert run_project(capsys, "accept-used", "projects/p1")[0] == 0
 
 
 def test_accept_used_prints_what_it_accepted(root, capsys):
