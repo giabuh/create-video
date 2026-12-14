@@ -36,7 +36,8 @@ const useFitItems = (items: string[], width: number, height: number, max: number
   const whole = fit(false);
   if (whole >= max * keep) return {size: whole, shown, oneRow: true};
   const wrapped = fit(true);
-  return {size: Math.max(whole, wrapped), shown, oneRow: whole >= wrapped};
+  // a wrapped size too tall for two rows in the box means the text still sits on one row
+  return {size: Math.max(whole, wrapped), shown, oneRow: whole >= wrapped || 2 * wrapped * LH > height + 0.5};
 };
 
 /** An item with its emphasised phrase (if it has one): the stroke under the phrase is a background, so the phrase can wrap like any other text. */
@@ -122,15 +123,15 @@ const Path: React.FC<P> = ({items, mark, itemTimes, layerSeconds, area, src, fro
   const pop = useSpringAt();
   const wide = area.width > area.height;
   const pad = short * 0.05, gutter = short * 0.04, line = s.shape.stroke;
-  const max = short * 0.08;
   const n = items.length;
+  const base = short * 0.08, max = wide && n < 3 ? short * 0.1 : base; // two wide columns carry larger type on one row
   // vertical: the steps are rows on a rail down the left; landscape: columns on a rail across the width, each step on up to two rows
   const colW = wide ? (content.w - (n - 1) * gutter) / n : content.w;
   const boxH = content.h * 0.42;
   const rows = useFitLines(items, colW, boxH - (n - 1) * ROW * max, max, {padX: (STOP + GAP) / 2});
-  const cols = useFitItems(items, colW, 2 * max * LH, max, 0, 1);
+  const cols = useFitItems(items, colW, 2 * base * LH, max, 0, 0.85);
   const {size, shown, oneRow} = wide ? cols : rows;
-  const textH = wide ? (STOP + 0.3) * size + (oneRow ? size * LH : 2 * max * LH) : oneRow ? (n * LH + (n - 1) * ROW) * size : boxH;
+  const textH = wide ? (STOP + 0.3) * size + (oneRow ? size * LH : 2 * base * LH) : oneRow ? (n * LH + (n - 1) * ROW) * size : boxH;
   const step = Math.min(1.4, Math.max(0.4, (layerSeconds - 1.2) / n));
   const at = (i: number) => itemTime(itemTimes, i, 0.4 + i * step);
   const out = exitAt(t, layerSeconds, K);

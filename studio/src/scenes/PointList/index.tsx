@@ -36,7 +36,8 @@ const useFitItems = (items: string[], width: number, height: number, max: number
   const whole = fit(false);
   if (whole >= max * keep) return {size: whole, shown, oneRow: true};
   const wrapped = fit(true);
-  return {size: Math.max(whole, wrapped), shown, oneRow: whole >= wrapped};
+  // a wrapped size too tall for two rows in the box means the text still sits on one row
+  return {size: Math.max(whole, wrapped), shown, oneRow: whole >= wrapped || 2 * wrapped * LH > height + 0.5};
 };
 
 /** An item with its emphasised phrase (if it has one): the stroke under the phrase is a background, so the phrase can wrap like any other text. */
@@ -74,13 +75,13 @@ const Deal: React.FC<P> = ({items, mark, itemTimes, layerSeconds, area, src, fro
   const t = useSeconds();
   const pop = useSpringAt();
   const wide = area.width > area.height;
-  const max = short * 0.08;
   const n = items.length;
+  const base = short * 0.08, max = wide && n < 3 ? short * 0.1 : base; // two wide columns carry larger type on one row
   const gutter = short * 0.03;
   // vertical: a column of cards down the top of the frame; landscape: one row of cards across the width, each point on up to two rows
   const colW = wide ? (content.w - (n - 1) * gutter) / n : content.w;
   const rows = useFitLines(items, colW, content.h * 0.5 - (n * 0.4 + (n - 1) * GAP) * max, max, {padX: TAB / 2 + PAD});
-  const cols = useFitItems(items, colW, 2 * max * LH, max, TAB + 2 * PAD, 1);
+  const cols = useFitItems(items, colW, 2 * base * LH, max, TAB + 2 * PAD, 0.85);
   const {size, shown, oneRow} = wide ? cols : rows;
   const at = useTimes(n, itemTimes, layerSeconds);
   const out = exitAt(t, layerSeconds, K, K.enter * 0.6);
@@ -118,14 +119,14 @@ const Ticks: React.FC<P> = ({items, mark, itemTimes, layerSeconds, area, src, fr
   const pop = useSpringAt();
   const wide = area.width > area.height;
   const pad = short * 0.05, gutter = short * 0.04;
-  const max = short * 0.08;
   const n = items.length;
+  const base = short * 0.08, max = wide && n < 3 ? short * 0.1 : base; // two wide columns carry larger type on one row
   const colW = wide ? (content.w - (n - 1) * gutter) / n : content.w;
   const boxH = content.h * 0.42;
   const rows = useFitLines(items, colW, boxH - (n - 1) * ROW * max, max, {padX: (BOX + 0.36) / 2});
-  const cols = useFitItems(items, colW, 2 * max * LH, max, BOX + 0.36, 1);
+  const cols = useFitItems(items, colW, 2 * base * LH, max, BOX + 0.36, 0.85);
   const {size, shown, oneRow} = wide ? cols : rows;
-  const textH = wide ? (oneRow ? size * LH : 2 * max * LH) : oneRow ? (n * LH + (n - 1) * ROW) * size : boxH;
+  const textH = wide ? (oneRow ? size * LH : 2 * base * LH) : oneRow ? (n * LH + (n - 1) * ROW) * size : boxH;
   const at = useTimes(n, itemTimes, layerSeconds);
   const out = exitAt(t, layerSeconds, K);
   const k = Math.min(1, t / Math.max(0.1, layerSeconds));
