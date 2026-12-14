@@ -47,25 +47,28 @@ const twoRowWidth = (line: string, size: number, weight: number, family: string)
 
 const SRC_GAP = 0.4, DASH = 0.9; // source line: room above it and dash length, in em of the quote
 
-/** Size of the source line (body face, one row while it fits above the size floor) and the height it takes under a quote set at size px. */
+/** Size of the source line (body face, one row while it fits above the size floor; a longer one wraps to a second row) and the height it takes
+ *  under a quote set at size px. */
 const useSource = (source: string, width: number, size: number) => {
   const s = useStyle();
   const {short, floor} = useKit();
-  const px = fitFontSize({text: source, maxSize: Math.round(short * 0.042), minSize: Math.ceil(floor), width: width - (DASH + 0.3) * size, height: short,
+  const room = width - (DASH + 0.3) * size;
+  const px = fitFontSize({text: source, maxSize: Math.round(short * 0.042), minSize: Math.ceil(floor), width: room, height: short,
     weight: s.font.bodyWeight, family: s.font.body, lineHeight: LH, wrap: false});
-  return {px, h: SRC_GAP * size + px * LH};
+  return {px, h: SRC_GAP * size + px * LH * (widthOf(source, px, s.font.bodyWeight, s.font.body) > room ? 2 : 1)};
 };
 
-/** The source under the quote: a short accent dash is drawn, then the line comes out of it. */
-const Source: React.FC<{source: string; px: number; at: number}> = ({source, px, at}) => {
+/** The source under the quote: a short accent dash is drawn, then the line comes out of it. side: beside the quote instead, behind an upright rule. */
+const Source: React.FC<{source: string; px: number; at: number; side?: boolean}> = ({source, px, at, side}) => {
   const s = useStyle();
   const t = useSeconds();
   const K = s.motion;
   const p = enterAt(t, at + K.enter * 0.5, K, K.enter * 1.2);
   return (
-    <div style={{display: 'flex', alignItems: 'center', gap: '0.3em', marginTop: SRC_GAP + 'em'}}>
-      <div {...auditRole('decorative')} style={{flex: 'none', width: DASH + 'em', height: s.shape.stroke * 0.75, background: s.color.accent,
-        transform: 'scaleX(' + enterAt(t, at, K) + ')', transformOrigin: 'left'}} />
+    <div style={{display: 'flex', alignItems: side ? 'stretch' : 'center', gap: '0.3em', marginTop: side ? 0 : SRC_GAP + 'em'}}>
+      <div {...auditRole('decorative')} style={{flex: 'none', background: s.color.accent, ...(side
+        ? {width: s.shape.stroke * 0.75, transform: 'scaleY(' + enterAt(t, at, K) + ')', transformOrigin: 'top'}
+        : {width: DASH + 'em', height: s.shape.stroke * 0.75, alignSelf: 'flex-start', marginTop: px * LH / 2 - s.shape.stroke * 0.375, transform: 'scaleX(' + enterAt(t, at, K) + ')', transformOrigin: 'left'})}} />
       <div style={{fontFamily: s.font.body, fontWeight: s.font.bodyWeight, fontSize: px, lineHeight: LH, letterSpacing: 0,
         clipPath: 'inset(-10% ' + (1 - p) * 100 + '% -10% 0)', transform: 'translateX(' + (p - 1) * 0.4 + 'em)'}}>{source}</div>
     </div>
@@ -120,7 +123,7 @@ const READ = 0.13; // page: most seconds a word takes when the quote is inked wi
 const Page: React.FC<P> = ({lines: raw, mark, source, itemTimes, layerSeconds, area, src, from, focusX, focusY}) => {
   const s = useStyle();
   const K = s.motion;
-  const {content, short} = useKit();
+  const {content, short, floor} = useKit();
   const t = useSeconds();
   const pop = useSpringAt();
   const wide = area.width > area.height;
@@ -133,8 +136,20 @@ const Page: React.FC<P> = ({lines: raw, mark, source, itemTimes, layerSeconds, a
   const {size, shown, oneRow} = useFitLines(wide ? [raw.join(' ')] : raw, textW, boxH, max);
   const lines = wide ? raw.map((l) => (s.font.upper ? l.toLocaleUpperCase('vi') : l)) : shown; // the author's lines keep their own start times on the joined row
   const marked = firstMarked(lines, mark);
-  const {px, h: srcH} = useSource(source, textW, size);
-  const textH = (oneRow ? shown.length * size * LH : boxH) + srcH + (wide ? 0 : (disc + 0.22) * size);
+  const under = useSource(source, textW, size);
+  // landscape: when the quote leaves a column free on its right, the source stands there (on one row or two),
+  // so the strip of paper is one row lower and the footage keeps about two thirds of the frame
+  const quoteH = oneRow ? shown.length * size * LH : boxH;
+  const quoteW = wide ? Math.min(textW, (oneRow ? widthOf(shown[0], size, s.font.displayWeight, s.font.display) : twoRowWidth(shown[0], size, s.font.displayWeight, s.font.display)) * 1.08) : textW;
+  const sideW = textW - quoteW - 0.35 * size;
+  // on one row, or two when the column is narrow: never a tall stack of single words
+  const sideRoom = sideW - 0.2 * size - s.shape.stroke;
+  const sideRows = widthOf(source, short * 0.042, s.font.bodyWeight, s.font.body) <= sideRoom || quoteH < 2 * size ? 1 : 2;
+  const sideUnit = (sideRows === 1 ? widthOf(source, 100, s.font.bodyWeight, s.font.body) : twoRowWidth(source, 100, s.font.bodyWeight, s.font.body) * 1.08) / 100;
+  const sidePx = !wide || sideW < short * 0.2 ? 0 : Math.min(short * 0.042, sideRoom / sideUnit);
+  const side = sidePx >= Math.max(floor, short * 0.03);
+  const px = side ? sidePx : under.px;
+  const textH = quoteH + (side ? 0 : under.h) + (wide ? 0 : (disc + 0.22) * size);
   // each word is inked in turn; a line starts when the voice reaches it and never runs into the next line's start
   const count = (l: string) => l.split(/\s+/).filter(Boolean).length;
   // a long quote is read faster, so it is inked by about 60% of the scene and the source still gets its time
@@ -150,6 +165,7 @@ const Page: React.FC<P> = ({lines: raw, mark, source, itemTimes, layerSeconds, a
     return words.map((w, j) => ({...w, at: lineAt(i) + j * step}));
   });
   const last = toks.flat().reduce((m, w) => Math.max(m, w.at), 0);
+  const srcAt = Math.max(0, Math.min(last + K.enter, layerSeconds - 1.4));
   const out = exitAt(t, layerSeconds, K);
   const k = Math.min(1, t / Math.max(0.1, layerSeconds));
   const top = content.y + textH + pad;
@@ -183,10 +199,11 @@ const Page: React.FC<P> = ({lines: raw, mark, source, itemTimes, layerSeconds, a
       <div style={{position: 'absolute', left: content.x, top: content.y, width: content.w, display: 'flex', flexDirection: wide ? 'row' : 'column', gap: (wide ? 0.4 : 0.22) + 'em',
         color: s.color.ink, opacity: out, ...displayType(s, size)}}>
         <div style={{marginTop: wide ? (LH - disc) / 2 + 'em' : 0}}><QuoteMark d={disc} pop={pop(0.05)} /></div>
-        <div style={{flex: 1, minWidth: 0}}>
+        <div style={{flex: side ? 'none' : 1, width: side ? quoteW : undefined, minWidth: 0}}>
           <div style={{whiteSpace: oneRow ? 'nowrap' : undefined}}>{(wide ? [toks.flat()] : toks).map(row)}</div>
-          <Source source={source} px={px} at={Math.max(0, Math.min(last + K.enter, layerSeconds - 1.4))} />
+          {side ? null : <Source source={source} px={px} at={srcAt} />}
         </div>
+        {side ? <div style={{flex: 'none', width: sideW, marginLeft: 'auto', alignSelf: 'flex-end', paddingBottom: '0.16em'}}><Source source={source} px={px} at={srcAt} side /></div> : null}
       </div>
     </AbsoluteFill>
   );

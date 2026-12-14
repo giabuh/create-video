@@ -1,4 +1,5 @@
-// A term and what it means, with footage. tag: the term swings down on an accent tag hinged at its corner and the meaning is typed on a light panel under it.
+// A term and what it means, with footage. tag: the term swings down on an accent tag hinged at its corner; two brackets under it part and the light panel
+// with the meaning opens between them.
 // ring: a paper page; a pen ring is drawn around the term and an accent bar wipes across each line of the meaning, leaving the words; the footage fills the frame below.
 import React from 'react';
 import {AbsoluteFill} from 'remotion';
@@ -35,7 +36,7 @@ const twoRowWidth = (line: string, size: number, weight: number, family: string)
   return Math.min(...words.slice(1).map((_, i) => Math.max(w(words.slice(0, i + 1)), w(words.slice(i + 1)))), w(words));
 };
 
-const TAG = 0.36, PANEL = 0.42; // tag: side padding of the term tag and of the panel, in em
+const TAG = 0.36, PANEL = 0.56; // tag: side padding of the term tag and of the panel (its brackets stand in that padding), in em
 
 const Tag: React.FC<P> = ({term, lines: raw, itemTimes, layerSeconds, area, src, from, focusX, focusY}) => {
   const s = useStyle();
@@ -47,27 +48,26 @@ const Tag: React.FC<P> = ({term, lines: raw, itemTimes, layerSeconds, area, src,
   const head = useFitLines([term], content.w, 2 * short * 0.1 * LH, short * 0.1, {padX: TAG});
   // landscape: the meaning runs across the width on one or two rows instead of stacking its lines
   const body = useFitLines(wide ? [raw.join(' ')] : raw, content.w, wide ? 2 * short * 0.08 * LH : content.h * 0.3, short * 0.08, {padX: PANEL});
-  const lines = wide ? raw.map((l) => (s.font.upper ? l.toLocaleUpperCase('vi') : l)) : body.shown; // the author's lines keep their own start times on the joined row
+  const lines = body.shown;
   // a meaning on two rows gets a panel as wide as its longer row, not a slab across the frame
   const panelW = wide && !body.oneRow ? Math.min(content.w, twoRowWidth(body.shown[0], body.size, s.font.displayWeight, s.font.display) * 1.04 + 2 * PANEL * body.size) : content.w;
-  const at = useTimes(lines.length, itemTimes, layerSeconds);
+  const at = useTimes(raw.length, itemTimes, layerSeconds);
   const tagAt = Math.max(0, Math.min(0.15, at(0) - 0.5));
   const p = swing(tagAt);
   const out = exitAt(t, layerSeconds, K, K.enter * 0.6);
   const k = Math.min(1, t / Math.max(0.1, layerSeconds));
   const r = s.shape.radius * 0.5;
-  // the panel is uncovered one row at a time, just before that line is typed (all at once when its rows are not the author's lines)
+  // two brackets stand closed under the tag, then part: the panel opens between them with the first row of the meaning;
+  // every later row is uncovered when it is said, and the brackets grow down with it
   const TOP = 0.26, BOTTOM = 0.3;
-  const opened = (i: number) => enterAt(t, at(i) - K.enter * 0.6, K, K.enter * 0.6);
+  const part = enterAt(t, at(0) - K.enter * 0.4, K, K.enter * 1.4);
+  const stand = swing(Math.max(0, at(0) - K.enter * 0.4 - 0.25));
+  const row = (i: number) => enterAt(t, at(i) - K.enter * 0.5, K, K.enter * 0.7);
   const byRow = !wide && body.oneRow;
-  const hidden = byRow ? lines.reduce((sum, _, i) => sum + (1 - opened(i)) * (LH + (i === lines.length - 1 ? BOTTOM : 0)), 0) + (1 - opened(0)) * TOP
-    : (1 - opened(0)) * (TOP + BOTTOM + LH * (body.oneRow ? 1 : 2));
-  /** One line typed out: the letters still to come keep their room, so nothing reflows while it is typed. */
-  const typed = (line: string, i: number) => {
-    const next = i < lines.length - 1 ? at(i + 1) - at(i) : Infinity;
-    const n = Math.round(line.length * Math.min(1, Math.max(0, (t - at(i)) / Math.min(next, Math.max(0.35, line.length * 0.035)))));
-    return <>{line.slice(0, n)}<span style={{opacity: 0}}>{line.slice(n)}</span></>;
-  };
+  const below = byRow ? lines.reduce((sum, _, i) => sum + (i ? (1 - row(i)) * LH : 0), 0) : 0; // rows still covered, in em
+  const shut = 'calc(' + (1 - part) * 100 + '% - ' + (1 - part) * (2 * PANEL + 0.1) + 'em)'; // how far the right bracket still is from its place
+  const bracket = (right: boolean): React.CSSProperties => ({position: 'absolute', top: '0.16em', bottom: 'calc(' + below + 'em + 0.16em)', width: '0.2em', [right ? 'right' : 'left']: right ? 'calc(' + shut + ' + 0.16em)' : '0.16em',
+    border: s.shape.stroke * 0.75 + 'px solid ' + s.color.accent, [right ? 'borderLeft' : 'borderRight']: 'none', transform: 'scaleY(' + stand + ')'});
   return (
     <AbsoluteFill style={{background: s.color.ground}}>
       {/* slow push in around the top edge, which moves heads down, away from the note */}
@@ -79,10 +79,14 @@ const Tag: React.FC<P> = ({term, lines: raw, itemTimes, layerSeconds, area, src,
           transformOrigin: '0 100%', transform: 'rotate(' + (1 - p) * -16 + 'deg)'}}>
           <span style={emphasisType(s)}>{head.shown[0]}</span>
         </div>
-        <div style={{...displayType(s, body.size), width: 'fit-content', maxWidth: panelW, padding: TOP + 'em ' + PANEL + 'em ' + BOTTOM + 'em', borderRadius: '0 ' + r + 'px ' + r + 'px ' + r + 'px',
-          background: s.color.surface, color: s.color.ink, whiteSpace: body.oneRow ? 'nowrap' : undefined, clipPath: 'inset(0 0 ' + hidden + 'em 0)'}}>
-          {wide ? <div>{lines.map((line, i) => <React.Fragment key={i}>{i > 0 ? ' ' : null}{typed(line, i)}</React.Fragment>)}</div>
-            : lines.map((line, i) => <div key={i}>{typed(line, i)}</div>)}
+        <div style={{...displayType(s, body.size), position: 'relative', width: 'fit-content', maxWidth: panelW, color: s.color.ink, whiteSpace: body.oneRow ? 'nowrap' : undefined}}>
+          <div style={{padding: TOP + 'em ' + PANEL + 'em ' + BOTTOM + 'em', borderRadius: '0 ' + r + 'px ' + r + 'px ' + r + 'px', background: s.color.surface,
+            clipPath: stand > 0 ? 'inset(0 ' + shut + ' ' + below + 'em 0)' : 'inset(0 100% 0 0)'}}>
+            {/* a covered row stays blank, so the panel's bottom padding never shows the top of the next row */}
+            {lines.map((line, i) => <div key={i} style={{opacity: !byRow || i === 0 || row(i) > 0 ? 1 : 0}}>{line}</div>)}
+          </div>
+          <div {...auditRole('decorative')} style={bracket(false)} />
+          <div {...auditRole('decorative')} style={bracket(true)} />
         </div>
       </div>
     </AbsoluteFill>
