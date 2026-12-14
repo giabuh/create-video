@@ -1,0 +1,41 @@
+{
+  "id": "OfferLine",
+  "title": "Dòng ưu đãi",
+  "ideaTypes": [
+    "offer"
+  ],
+  "useWhen": "Một ưu đãi đã xác nhận, nói trong một câu ngắn (một đến ba cụm), có hình quay đi cùng.",
+  "avoidWhen": "Ưu đãi chưa được xác nhận; câu dài hơn 12 từ; có nhiều ưu đãi cần liệt kê (dùng danh sách).",
+  "needs": [
+    "footage"
+  ],
+  "formats": [
+    "doc",
+    "ngang"
+  ],
+  "seconds": [
+    3,
+    6
+  ],
+  "layouts": [
+    {
+      "id": "tag",
+      "title": "Thẻ treo trên hình"
+    },
+    {
+      "id": "burst",
+      "title": "Dấu quà tặng trên nền giấy"
+    }
+  ],
+  "example": {
+    "layout": "tag",
+    "label": "Ưu đãi tháng này",
+    "lines": [
+      "Quà tặng cho",
+      "học viên mới"
+    ],
+    "mark": "Quà tặng",
+    "src": "@B",
+    "focusY": 0.7
+  }
+}

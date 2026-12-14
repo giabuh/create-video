@@ -1,0 +1,39 @@
+{
+  "id": "PlaceTime",
+  "title": "Nơi học và lịch học",
+  "ideaTypes": [
+    "place-time"
+  ],
+  "useWhen": "Một ý về thời gian, địa điểm hoặc cả hai (lịch khai giảng, nơi học), mỗi thông tin một dòng ngắn, có hình quay đi cùng.",
+  "avoidWhen": "Thông tin chưa được xác nhận; mỗi dòng dài hơn 8 từ; cần liệt kê từ ba lịch hoặc ba địa điểm trở lên.",
+  "needs": [
+    "footage"
+  ],
+  "formats": [
+    "doc",
+    "ngang"
+  ],
+  "seconds": [
+    3,
+    6
+  ],
+  "layouts": [
+    {
+      "id": "pin",
+      "title": "Ghim trên hình"
+    },
+    {
+      "id": "sweep",
+      "title": "Kim quét trên nền giấy"
+    }
+  ],
+  "example": {
+    "layout": "pin",
+    "label": "Lịch khai giảng",
+    "time": "Buổi tối trong tuần",
+    "place": "Học trực tiếp tại lớp",
+    "mark": "Buổi tối",
+    "src": "@B",
+    "focusY": 0.7
+  }
+}
