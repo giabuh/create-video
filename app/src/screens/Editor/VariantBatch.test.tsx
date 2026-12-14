@@ -24,6 +24,8 @@ const setText = (node: HTMLTextAreaElement | HTMLInputElement, value: string) =>
   node.dispatchEvent(new Event('input', {bubbles: true}));
 });
 const writes: [string, unknown][] = [];
+let templateIn: string | null = null; // the variant whose storyboard uses the pending scene template Alpha
+const alpha = {id: 'Alpha', title: 'Câu mở đầu trên hình quay', status: 'pending', layouts: []};
 const fetchApi = vi.fn(async (path: string, options: RequestInit) => {
   const slug = path.split('/')[3];
   if (options.method === 'POST') {
@@ -40,7 +42,9 @@ const fetchApi = vi.fn(async (path: string, options: RequestInit) => {
   if (path.endsWith('/chat-results')) return Response.json({
     audit: {revision: 'draft-' + slug, errors: []}, frames: ['reel-review-001.jpg'], reviewReady: true,
   });
-  return Response.json({storyboard: {mtime: 12, data: {scenes: [{id: 'hook', caption: slug === 'b' ? 'Học vào tối thứ Tư' : 'Sáng mai'}]}}});
+  if (path === '/api/scene-templates') return Response.json({templates: [alpha], styles: [], ideaTypes: []});
+  const motion = slug === templateIn ? [{component: 'scene/Alpha', props: {}}] : undefined;
+  return Response.json({storyboard: {mtime: 12, data: {scenes: [{id: 'hook', caption: slug === 'b' ? 'Học vào tối thứ Tư' : 'Sáng mai', motion}]}}});
 });
 beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
@@ -55,6 +59,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
   writes.length = 0;
+  templateIn = null;
 });
 
 it('reviews the selected scripts, preserving successes when another script conflicts', async () => {
@@ -100,4 +105,20 @@ it('requires an explicit decision per checked draft, then submits its exact revi
   await open('Xuất 1 video');
   expect(writes).toEqual([['/api/projects/a/render', {reviewedRevision: 'draft-a'}]]);
   expect(sendTo).not.toHaveBeenCalled();
+});
+
+it('lists the new scene templates each export would accept', async () => {
+  templateIn = 'a';
+  await open('Xuất video đã kiểm tra');
+  expect(document.body.textContent).toContain('Video này dùng 1 mẫu cảnh mới.');
+  expect(document.body.textContent).toContain('Câu mở đầu trên hình quay');
+  expect(fetchApi.mock.calls.filter(([p]) => p === '/api/scene-templates')).toHaveLength(1);
+  act(() => document.querySelectorAll('img')[0].dispatchEvent(new Event('load')));
+  expect(boxes()[0].disabled).toBe(false);
+});
+
+it('does not read the scene library when no export uses a scene template', async () => {
+  await open('Xuất video đã kiểm tra');
+  expect(fetchApi.mock.calls.some(([p]) => p === '/api/scene-templates')).toBe(false);
+  expect(document.body.textContent).not.toContain('mẫu cảnh mới');
 });

@@ -3,7 +3,7 @@ import type {
   BrandFile, BrandSummary, Config, DriveStatus, Job, Json, LibraryEntry, LibraryResponse, MusicFile, SamplesResponse, PreviewResult, ProjectDetail, ProjectMeta,
   ProjectSummary, Tries, Versioned, VideoWorkflow, VoiceInfo,
 } from '../../shared/types.ts';
-import type {RecipeLikes, SceneAction, SceneTemplate, SceneTemplatesResponse} from '../../shared/sceneTemplates.ts';
+import type {RecipeLikes, SceneAction, SceneTemplate, SceneTemplatePendingCount, SceneTemplatesResponse} from '../../shared/sceneTemplates.ts';
 import {toast} from '../ui/index.ts';
 import {api, type HttpError} from './client.ts';
 import {dropJob} from './events.ts';
@@ -20,7 +20,7 @@ export const qk = {
   variants: ['variants'] as const,
   workflow: (slug: string) => ['workflow', slug] as const,
   script: (slug: string) => ['script', slug] as const,
-  sceneTemplates: ['scene-templates'], recipeLikes: ['recipe-likes'],
+  sceneTemplates: ['scene-templates'], sceneTemplatePending: ['scene-templates', 'pending-count'], recipeLikes: ['recipe-likes'],
 } as const;
 
 const useGet = <T>(key: readonly unknown[], path: string): UseQueryResult<T> => useQuery({queryKey: key, queryFn: ({signal}) => api<T>(path, {signal})});
@@ -109,12 +109,17 @@ export const useSamples = () => useGet<SamplesResponse>(qk.samples, '/samples');
 /** Each read runs tools/scenes.py on the server: a screen that may not need the library passes `enabled`. */
 export const useSceneTemplates = (enabled = true): UseQueryResult<SceneTemplatesResponse> =>
   useQuery({queryKey: qk.sceneTemplates, queryFn: ({signal}) => api<SceneTemplatesResponse>('/scene-templates', {signal}), enabled});
+/** How many scene templates wait for a decision: a cheap read (the server answers from its last list while the library is unchanged). */
+export const useSceneTemplatePendingCount = () => useGet<SceneTemplatePendingCount>(qk.sceneTemplatePending, '/scene-templates/pending-count');
 /** Accept, reject or restore a scene template. Not optimistic: the list changes only once the server has recorded the decision. */
 export function useSceneDecision(): UseMutationResult<SceneTemplate, HttpError, {id: string; action: SceneAction; reason?: string}> {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({id, action, reason}) => api(`/scene-templates/${enc(id)}/${action}`, {method: 'POST', body: action === 'reject' ? {reason: reason ?? ''} : undefined}),
-    onSuccess: (t) => qc.setQueryData<SceneTemplatesResponse>(qk.sceneTemplates, (d) => d && {...d, templates: d.templates.map((x) => (x.id === t.id ? t : x))}),
+    onSuccess: (t) => {
+      qc.setQueryData<SceneTemplatesResponse>(qk.sceneTemplates, (d) => d && {...d, templates: d.templates.map((x) => (x.id === t.id ? t : x))});
+      void invalidate(qc, qk.sceneTemplatePending);
+    },
     // the decision may have been recorded even though the reply failed (the list is re-read after the write): show what is on disk
     onError: () => { void invalidate(qc, qk.sceneTemplates); },
   });

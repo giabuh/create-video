@@ -5,4 +5,8 @@
 }
 .tab:hover { color: var(--text); }
 .tab[data-state="active"] { color: var(--text); }
+/* only a strip that overflows: fade the edge that has more tabs behind it */
+.list[data-more-end] { mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+.list[data-more-start] { mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); }
+.list[data-more-start][data-more-end] { mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
 .ind { position: absolute; bottom: -1px; left: 0; height: 2px; background: var(--accent); border-radius: 2px; transition: transform var(--dur) var(--ease), width var(--dur) var(--ease); }

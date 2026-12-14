@@ -13,7 +13,12 @@ export function Dialog({open, onOpenChange, title, description, size = 'md', chi
     <RDialog.Root open={open} onOpenChange={onOpenChange}>
       <RDialog.Portal>
         <RDialog.Overlay className={o.scrim} />
-        <RDialog.Content className={o.dialog} style={{'--w': `${W[size]}px`} as React.CSSProperties} {...(description ? {} : {'aria-describedby': undefined})}>
+        <RDialog.Content className={o.dialog} style={{'--w': `${W[size]}px`} as React.CSSProperties} {...(description ? {} : {'aria-describedby': undefined})}
+          onOpenAutoFocus={(e) => {
+            // opt-in first focus (data-autofocus), given through the focus trap so it holds when a closing menu hands focus back
+            const first = (e.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>('[data-autofocus]');
+            if (first) { e.preventDefault(); first.focus(); }
+          }}>
           <div className={o.head}>
             <div style={{flex: 1}}>
               <RDialog.Title className={o.title}>{title}</RDialog.Title>

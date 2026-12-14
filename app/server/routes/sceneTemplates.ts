@@ -4,7 +4,7 @@ import path from 'node:path';
 import {Hono} from 'hono';
 import {repoRoot, safeJoin} from '../paths.ts';
 import {recipes} from '../../shared/recipes.ts';
-import type {IdeaType, RecipeLikes, ScenePreview, SceneTemplate, SceneTemplatesResponse, VideoStyleInfo} from '../../shared/sceneTemplates.ts';
+import type {IdeaType, RecipeLikes, ScenePreview, SceneTemplate, SceneTemplatePendingCount, SceneTemplatesResponse, VideoStyleInfo} from '../../shared/sceneTemplates.ts';
 import {HttpError, bodyOf, isObj} from './util.ts';
 
 const tool = path.resolve(import.meta.dirname, '../../../tools/scenes.py');
@@ -23,10 +23,11 @@ function scenes<T>(status: number, message: string, ...args: string[]): Promise<
   return new Promise((resolve, reject) => {
     execFile('python3', [tool, ...args, '--json', '--root', repoRoot()], {maxBuffer: 16 * 1024 * 1024, timeout: TOOL_TIMEOUT_MS}, (err, stdout) => {
       let out: unknown = null;
-      try { out = JSON.parse(stdout); } catch { /* usage error or crash: no JSON */ }
+      try { out = JSON.parse(stdout); } catch { /* crash: no JSON */ }
       if (isObj(out) && out.ok === true) resolve(out as T);
       else {
-        const refused = isObj(out) && typeof out.error === 'string';
+        // exit 1 is a refusal; a usage error (exit 2, JSON too under --json) is the app's own bug: 500
+        const refused = (err as {code?: unknown} | null)?.code === 1 && isObj(out) && typeof out.error === 'string';
         console.error(`scenes.py ${args[0]}:`, refused ? (out as {error: string}).error : err?.message ?? 'no JSON output');
         reject(new HttpError(refused ? status : 500, message));
       }
@@ -55,9 +56,22 @@ async function previews(): Promise<Map<string, ScenePreview[]>> {
 
 type Listed = Omit<SceneTemplate, 'previews'> & {example?: unknown};
 async function templates(): Promise<SceneTemplate[]> {
+  const key = await libraryKey();
   const [{templates: list}, clips] = await Promise.all([scenes<{templates: Listed[]}>(500, LIBRARY_FAILED, 'list'), previews()]);
+  pendingCache = {key, at: Date.now(), pending: list.filter(t => t.status === 'pending').length};
   return list.map(({example: _example, ...t}) => ({...t, previews: clips.get(t.id) ?? []}));
 }
+
+/** What the pending count depends on: the state file (every writer goes through tools/scenes.py, from the app, the CLI or
+ *  the export hook) and the template folders. Taken before the list is read, so a change during the read makes it stale. */
+async function libraryKey(): Promise<string> {
+  const root = repoRoot();
+  const mtime = (p: string) => stat(path.join(root, p)).then(s => s.mtimeMs, () => 0);
+  return [root, await mtime('scene-library.json'), await mtime('studio/src/scenes')].join('|');
+}
+// Home asks for the count on every visit: answered from the last list while nothing above changed (TTL catches meta.json edits)
+const PENDING_TTL_MS = 60_000;
+let pendingCache: {key: string; at: number; pending: number} | null = null;
 
 export function sceneTemplateRoutes(): Hono {
   const app = new Hono();
@@ -67,6 +81,12 @@ export function sceneTemplateRoutes(): Hono {
       templates(), readList<VideoStyleInfo>('studio/src/styles/styles.json'), readList<IdeaType>('studio/src/scenes/idea-types.json'),
     ]);
     return c.json({templates: list, styles, ideaTypes} satisfies SceneTemplatesResponse);
+  });
+
+  app.get('/scene-templates/pending-count', async c => {
+    const key = await libraryKey();
+    if (!(pendingCache && pendingCache.key === key && Date.now() - pendingCache.at < PENDING_TTL_MS)) await templates();
+    return c.json({pending: pendingCache?.pending ?? 0} satisfies SceneTemplatePendingCount);
   });
 
   for (const action of ['accept', 'reject', 'restore'] as const) {

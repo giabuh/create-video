@@ -39,6 +39,13 @@ export default memo(function PreviewPane({lastPosition, jump}: {lastPosition: Re
   const [selected, setSelected] = useState<Selection | null>(null);
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const timelineRef = useRef<TimelineHandle>(null);
+  // while the reject form is open under the scene row the player keeps its height: the column scrolls instead
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const [holdHeight, setHoldHeight] = useState<number | null>(null);
+  const onRejectForm = useCallback((open: boolean) => {
+    if (open) playerRef.current?.pause(); // the row follows the playhead: hold it on the scene being decided
+    setHoldHeight(open ? canvasRef.current?.offsetHeight ?? null : null);
+  }, [playerRef]);
   useEffect(() => {
     const mq = matchMedia('(max-width: 850px)');
     const reset = () => {
@@ -232,8 +239,7 @@ export default memo(function PreviewPane({lastPosition, jump}: {lastPosition: Re
   }
 
   // once on screen: in the scene panel while it is open, else under the scene row (the panel cannot be opened on a phone)
-  const templateLine = scene && <SceneTemplateLine key={scene.id} scene={scene} index={sceneIndex}
-    onAsk={() => playerRef.current?.pause()} />; // the row follows the playhead: hold it on the scene being decided
+  const templateLine = scene && <SceneTemplateLine key={scene.id} scene={scene} index={sceneIndex} onForm={onRejectForm} />;
   const inPanel = editing && !!scene && !(focus && ['music', 'sfx', 'shot', 'layer'].includes(focus.kind));
   const panel = !editing ? null : focus?.kind === 'music' ? <MusicPanel />
     : focus?.kind === 'sfx' ? <SoundPanel target={focus} />
@@ -255,7 +261,7 @@ export default memo(function PreviewPane({lastPosition, jump}: {lastPosition: Re
           {advanced ? 'Thu gọn' : 'Timeline nâng cao'}
         </Button>}
       </div>
-      <div className={s.canvas} style={frameVars}>{body}</div>
+      <div ref={canvasRef} className={s.canvas} style={holdHeight ? {...frameVars, minHeight: holdHeight} : frameVars}>{body}</div>
       {renderProps && <div className={s.timeline}>
         <div className={s.controls}>
           {ready && <div className={s.transport} aria-label="Điều khiển xem trước" role="group">

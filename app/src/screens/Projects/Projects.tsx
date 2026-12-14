@@ -149,7 +149,7 @@ export function NewDialog({open, onOpenChange, idea = ''}: {open: boolean; onOpe
             ))}
           </RadioGroup.Root>
         </div>
-        <Field label="Khổ"><Segmented aria-label="Khổ video" value={format} onChange={(v) => setFormat(v === 'ngang' ? 'ngang' : 'doc')} options={[{value: 'doc' as const, label: 'Dọc 9:16'}, {value: 'ngang' as const, label: 'Ngang 16:9'}]} /></Field>
+        <Field label="Khổ"><Segmented className={s.formatPick} aria-label="Khổ video" value={format} onChange={(v) => setFormat(v === 'ngang' ? 'ngang' : 'doc')} options={[{value: 'doc' as const, label: 'Dọc 9:16'}, {value: 'ngang' as const, label: 'Ngang 16:9'}]} /></Field>
         <Field label="Thương hiệu"><Select value={brandV} onChange={id=>{setBrand(id);setPageIds([])}} options={(brands.data ?? []).map((b) => ({value: b.id, label: b.brand.name || b.id}))} placeholder="Chọn thương hiệu" /></Field>
         {!!pages.length&&<fieldset className={s.pageChoices}><legend>Page đăng video</legend>
           <p>Mỗi Page đã chọn có một bản riêng. Bạn cũng có thể gán sau.</p>

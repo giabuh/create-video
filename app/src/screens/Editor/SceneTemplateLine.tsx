@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {RotateCw} from 'lucide-react';
 import type {SceneSpec} from '../../../shared/types.ts';
 import {useSceneDecision, useSceneTemplates} from '../../api/hooks.ts';
@@ -8,8 +8,10 @@ import {rejectRequest, rejectRequestStart, sceneTemplateOf} from './sceneTemplat
 import s from './SceneTemplates.module.css';
 
 /** "Mẫu cảnh: <name> · <layout>" for a scene built from a scene template, with "Loại mẫu này": the template is rejected
- *  in the library, then the assistant is asked to redo this scene. Shows nothing while the library is unknown. */
-export function SceneTemplateLine({scene, index, onAsk}: {scene: SceneSpec; index: number; onAsk?(): void}): React.JSX.Element | null {
+ *  in the library, then the assistant is asked to redo this scene. Shows nothing while the library is unknown.
+ *  `onForm` hears when the reject form is about to open (true, before it takes any room) and when it closes or leaves the
+ *  screen (false). */
+export function SceneTemplateLine({scene, index, onForm}: {scene: SceneSpec; index: number; onForm?(open: boolean): void}): React.JSX.Element | null {
   const use = sceneTemplateOf(scene);
   const library = useSceneTemplates(!!use);
   const decision = useSceneDecision();
@@ -19,6 +21,10 @@ export function SceneTemplateLine({scene, index, onAsk}: {scene: SceneSpec; inde
   const [failed, setFailed] = useState(false);
   const [sending, setSending] = useState(false);
   const t = use && library.data?.templates.find((x) => x.id === use.id);
+  const formOpen = asking && !!t && t.status !== 'rejected';
+  const onFormRef = useRef(onForm);
+  onFormRef.current = onForm;
+  useEffect(() => (formOpen ? () => onFormRef.current?.(false) : undefined), [formOpen]);
   if (!use || !t) return null;
   const layout = t.layouts.find((l) => l.id === use.layout)?.title;
   const start = rejectRequestStart(t.title);
@@ -49,8 +55,8 @@ export function SceneTemplateLine({scene, index, onAsk}: {scene: SceneSpec; inde
         waiting ? <span className={s.state}>Yêu cầu dựng lại cảnh đang chờ gửi. <Button size="sm" onClick={show}>Xem và gửi</Button></span>
           : asked.length ? <span className={s.state}>Đã nhờ trợ lý dựng lại cảnh này.</span>
           : <Button size="sm" loading={sending} loadingText="Đang gửi…" onClick={() => askRedo(t.reason)}>Nhờ trợ lý dựng lại cảnh</Button>
-      ) : !asking && <Button size="sm" onClick={() => { onAsk?.(); setAsking(true); setFailed(false); }}>Loại mẫu này</Button>}
-      {asking && t.status !== 'rejected' && (
+      ) : !asking && <Button size="sm" onClick={() => { onForm?.(true); setAsking(true); setFailed(false); }}>Loại mẫu này</Button>}
+      {formOpen && (
         <form className={s.form} onSubmit={(e) => { e.preventDefault(); reject(); }}>
           <p>Mẫu sẽ không được gợi ý cho video sau, và trợ lý dựng lại cảnh này bằng mẫu khác.</p>
           <label htmlFor="draft-reject-reason">Lý do loại (không bắt buộc)</label>

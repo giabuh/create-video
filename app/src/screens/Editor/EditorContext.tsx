@@ -110,7 +110,7 @@ export function EditorProvider({slug, detail, children, sender}: {sender?: React
     // undo only while the AI's storyboard is still the current one; later edits must not be reverted by this button
     if (summary) toast({group: `edit-${slug}`, title: summary, action: {label: 'Hoàn tác', onClick: () => {
       if (sbRef.current === after) undo();
-      else toast({title: 'Đã có chỉnh sửa sau thay đổi của AI — dùng Ctrl+Z để quay lại từng bước'});
+      else toast({title: 'Đã có chỉnh sửa sau thay đổi này — dùng Ctrl+Z để quay lại từng bước'});
     }}});
   }, [collision, detail.storyboard, baseMtime, save.dirty, save.state, runPreview, hist, apply, undo, slug]);
 

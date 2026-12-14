@@ -1,0 +1,69 @@
+import {useEffect, useMemo, useRef, useState} from 'react';
+import type {SceneTemplate} from '../../../shared/sceneTemplates.ts';
+import type {Storyboard} from '../../../shared/types.ts';
+import {useSceneTemplates} from '../../api/hooks.ts';
+import {Button, Dialog} from '../../ui/index.ts';
+import {pendingTemplates, usedTemplateIds, type PendingTemplates} from './sceneTemplateUse.ts';
+import s from './ExportConfirm.module.css';
+
+/** The pending scene templates this video uses; the library is read only when the video uses a scene template. */
+export function usePendingTemplates(sb: Storyboard | undefined): PendingTemplates & {retry(): void} {
+  const library = useSceneTemplates(!!sb && usedTemplateIds(sb).size > 0);
+  const {data, isError, refetch} = library;
+  return useMemo(() => ({...pendingTemplates(sb, {data, isError}), retry: () => void refetch()}), [sb, data, isError, refetch]);
+}
+
+/** The list an export confirmation shows: these pending scene templates are accepted into the library when the render ends. */
+export function FreshTemplates({list, lead, hint = 'Chưa ưng mẫu nào? Bấm Huỷ, mở cảnh dùng mẫu đó rồi bấm “Loại mẫu này”.'}: {
+  list: SceneTemplate[]; lead?: boolean; hint?: string;
+}): React.JSX.Element {
+  return (
+    <div className={s.fresh}>
+      <p>{lead ? `Video này dùng ${list.length} mẫu cảnh mới. ` : ''}Khi render xong, các mẫu này được duyệt vào thư viện để dùng cho những video sau:</p>
+      <ul>{list.map((t) => <li key={t.id}>{t.title}</li>)}</ul>
+      <p className={s.hint}>{hint}</p>
+    </div>
+  );
+}
+
+/** Every Render button of one video: export accepts the pending scene templates the video uses, so the creator sees them
+ *  first, and the export waits until that list is known (or asks, saying it could not be loaded). `stale`: scenes whose
+ *  voice the render will make first. `ask` starts the export directly when there is nothing to show. */
+export function useExportConfirm({storyboard, stale, start}: {storyboard: Storyboard | undefined; stale: string[]; start(): void}): {
+  ask(): void; dialog: React.JSX.Element;
+} {
+  const pending = usePendingTemplates(storyboard);
+  const [asked, setAsked] = useState(false);
+  const needed = stale.length > 0 || pending.state === 'loading' || pending.state === 'failed' || pending.list.length > 0;
+  const startRef = useRef(start);
+  startRef.current = start;
+  // asked while the list was loading, and it holds nothing to show: go on as the click meant
+  useEffect(() => {
+    if (!asked || needed) return;
+    setAsked(false);
+    startRef.current();
+  }, [asked, needed]);
+  const go = () => { setAsked(false); start(); };
+  const n = pending.list.length;
+  const dialog = (
+    <Dialog open={asked && needed} onOpenChange={(o) => { if (!o) setAsked(false); }} size="sm"
+      title={stale.length ? 'Tạo giọng trước khi render?' : n ? 'Render với mẫu cảnh mới?' : 'Render video này?'}
+      description={stale.length ? `Hệ thống sẽ tạo giọng cho ${stale.length} cảnh rồi xuất một bản video mới. Mở Bản render để xem video sau khi hoàn tất.`
+        : n ? `Video này dùng ${n} mẫu cảnh mới.` : undefined}
+      footer={<>
+        {/* focus lands here, not on the close button whose tooltip would cover the corner */}
+        <Button variant="ghost" data-autofocus onClick={() => setAsked(false)}>Huỷ</Button>
+        <Button variant="primary" disabled={pending.state === 'loading'} onClick={go}>{stale.length ? 'Tạo giọng và render' : 'Render'}</Button>
+      </>}>
+      {pending.state === 'loading' && <p className={s.note} role="status">Đang tải danh sách mẫu cảnh mới của video này…</p>}
+      {pending.state === 'failed' && (
+        <div className={s.note} role="alert">
+          <span>Chưa tải được danh sách mẫu cảnh mới của video này. Nếu render, các mẫu cảnh mới trong video sẽ được duyệt vào thư viện.</span>
+          <Button size="sm" onClick={pending.retry}>Thử lại</Button>
+        </div>
+      )}
+      {n > 0 && <FreshTemplates list={pending.list} lead={stale.length > 0} />}
+    </Dialog>
+  );
+  return {ask: () => (needed ? setAsked(true) : start()), dialog};
+}

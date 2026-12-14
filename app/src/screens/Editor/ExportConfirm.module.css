@@ -1,0 +1,6 @@
+.fresh { display: grid; gap: var(--sp-2); font-size: var(--fs-md); line-height: 1.5; }
+.fresh p { margin: 0; }
+.fresh ul { margin: 0; padding-left: var(--sp-5); display: grid; gap: 2px; font-weight: 600; overflow-wrap: anywhere; }
+.fresh .hint { color: var(--muted); font-size: var(--fs-sm); }
+.note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin: 0; font-size: var(--fs-md); line-height: 1.5; color: var(--text-2); }
+.note > span { flex: 1 1 14rem; min-width: 0; }

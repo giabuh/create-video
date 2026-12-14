@@ -18,5 +18,6 @@ export type SceneTemplate = {
 export type VideoStyleInfo = {id: string; title: string; description: string; defaultFor: ('ad' | 'knowledge')[]};
 export type IdeaType = {id: string; title: string; hint: string};
 export type SceneTemplatesResponse = {templates: SceneTemplate[]; styles: VideoStyleInfo[]; ideaTypes: IdeaType[]};
+export type SceneTemplatePendingCount = {pending: number};
 export type SceneAction = 'accept' | 'reject' | 'restore';
 export type RecipeLikes = {liked: string[]};

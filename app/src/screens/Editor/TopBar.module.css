@@ -42,7 +42,3 @@
   .compactActions{display:flex;order:4}.compactActions>button{padding-inline:8px;font-size:var(--fs-sm)}
   .identity{min-width:60px}.voice,.quick>button:last-child{display:none}
 }
-.fresh { display: grid; gap: var(--sp-2); font-size: var(--fs-md); line-height: 1.5; }
-.fresh p { margin: 0; }
-.fresh ul { margin: 0; padding-left: var(--sp-5); display: grid; gap: 2px; font-weight: 600; overflow-wrap: anywhere; }
-.fresh .freshHint { color: var(--muted); font-size: var(--fs-sm); }

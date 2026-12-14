@@ -1,4 +1,4 @@
-import type {SceneTemplate} from '../../../shared/sceneTemplates.ts';
+import type {SceneTemplate, SceneTemplatesResponse} from '../../../shared/sceneTemplates.ts';
 import type {MotionSpec, SceneSpec, Storyboard} from '../../../shared/types.ts';
 
 const PREFIX = 'scene/';
@@ -24,6 +24,15 @@ export function usedTemplateIds(sb: Storyboard): Set<string> {
 export function pendingUsed(sb: Storyboard, templates: SceneTemplate[]): SceneTemplate[] {
   const used = usedTemplateIds(sb);
   return templates.filter((t) => t.status === 'pending' && used.has(t.id));
+}
+
+/** What an export of this video would accept, as far as the app knows: 'none' when it uses no scene template (no need to
+ *  read the library), 'loading', 'failed' (the library could not be read) or 'ready' with the pending templates it uses. */
+export type PendingTemplates = {state: 'none' | 'loading' | 'failed' | 'ready'; list: SceneTemplate[]};
+export function pendingTemplates(sb: Storyboard | undefined, library: {data?: SceneTemplatesResponse; isError: boolean}): PendingTemplates {
+  if (!sb || !usedTemplateIds(sb).size) return {state: 'none', list: []};
+  if (library.data) return {state: 'ready', list: pendingUsed(sb, library.data.templates)};
+  return {state: library.isError ? 'failed' : 'loading', list: []};
 }
 
 /** Videos made before video styles keep their look: the style control is for videos that carry a style or use scene templates. */

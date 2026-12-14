@@ -75,15 +75,17 @@ it('rejects the template, then asks the assistant to redo that scene', async () 
   expect(button('Loại mẫu này')).toBeUndefined();
 });
 
-it('files the request even when the line is gone before the reject returns, and pauses playback when asked', async () => {
-  const onAsk = vi.fn();
-  act(() => root.render(<QueryClientProvider client={qc}><SceneTemplateLine scene={scene} index={1} onAsk={onAsk} /></QueryClientProvider>));
+it('files the request even when the line is gone before the reject returns, and reports the form opening and leaving', async () => {
+  const onForm = vi.fn();
+  act(() => root.render(<QueryClientProvider client={qc}><SceneTemplateLine scene={scene} index={1} onForm={onForm} /></QueryClientProvider>));
   await settle();
   click('Loại mẫu này');
-  expect(onAsk).toHaveBeenCalledTimes(1);
+  expect(onForm.mock.calls).toEqual([[true]]);
   act(() => button('Loại mẫu này')!.click());
-  show({id: 's3', say: 'cảnh khác'}); // the playhead moved on before the server answered
+  // the playhead moved on before the server answered (the Editor keys the line by scene)
+  act(() => root.render(<QueryClientProvider client={qc}><SceneTemplateLine key="s3" scene={{id: 's3', say: 'cảnh khác'}} index={2} onForm={onForm} /></QueryClientProvider>));
   await settle();
+  expect(onForm.mock.calls).toEqual([[true], [false]]);
   expect(fetchApi.mock.calls.some(([p]) => p === '/api/scene-templates/Alpha/reject')).toBe(true);
   expect(feedback.request).toHaveBeenCalledTimes(1);
   expect(feedback.request).toHaveBeenCalledWith({label: 'Cảnh 2 · Loại mẫu cảnh', scene: 's2'}, expect.stringContaining('Câu mở đầu trên hình quay'));

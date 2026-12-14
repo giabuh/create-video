@@ -5,12 +5,14 @@ import type {VersionInfo} from '../../../shared/types.ts';
 import {useJobs} from '../../api/events.ts';
 import {useCancelJob, useApprove, useDeleteRender, useDriveDelete, useDriveStatus, useOpenFolder, usePublish, useProject, useStartRender} from '../../api/hooks.ts';
 import {Button, fmtTime, Chip, Dialog, EmptyState, Input, ErrorState, PageHeader, Select, ProgressBar, Skeleton, fmtPct, toast} from '../../ui/index.ts';
+import {useExportConfirm} from '../Editor/ExportConfirm.tsx';
 import {VersionList} from './VersionList.tsx';
 import {VersionCard} from './VersionCard.tsx';
 import {deleteMessage, driveRow} from './driveRow.ts';
 import s from './Renders.module.css';
 
 type DeleteScope = 'local' | 'drive' | 'both';
+const NO_STALE: string[] = [];
 const SCOPE: Record<DeleteScope, {label: string; desc: string; btn: string}> = {
   local: {label: 'Chỉ xoá trên máy (giữ bản trên Drive)', desc: 'Xoá file video trên máy này.', btn: 'Xoá trên máy'},
   drive: {label: 'Chỉ xoá trên Drive (giữ file trên máy)', desc: 'Xoá bản trên Drive (thư mục xuat-ban/), file trên máy vẫn giữ.', btn: 'Xoá trên Drive'},
@@ -55,6 +57,8 @@ export function RendersScreen(): React.JSX.Element {
   const second = others.find(v => v.name === compare);
   const playAll = () => videos.current.forEach((el) => { el.currentTime = 0; void el.play().catch(() => {}); });
   const render = () => start.mutate(undefined, {onError: (e) => toast({title: 'Không bắt đầu được render', description: e.message, tone: 'error'})});
+  // same confirmation as the Editor's Render: the new scene templates this export accepts
+  const exportConfirm = useExportConfirm({storyboard: project.data?.storyboard.data, stale: NO_STALE, start: render});
   const doApprove = () => {
     if (!confirm) return;
     const {v, retry} = confirm;
@@ -109,7 +113,7 @@ export function RendersScreen(): React.JSX.Element {
       <EmptyState icon={<Clapperboard size={30} />} title={job ? 'Đang tạo bản đầu tiên' : 'Chưa có bản render'}
         description={job ? 'Video sẽ hiện ở đây khi hoàn tất.' : ready ? 'Xuất video để xem, duyệt và lưu lên Drive.' : 'Dự án chưa có cảnh. Hãy hoàn tất kịch bản và dựng cảnh trong trình chỉnh sửa.'}
         action={job ? undefined : ready ?
-          <Button variant="primary" icon={<Film size={16} />} loading={start.isPending} onClick={render}>Render</Button> :
+          <Button variant="primary" icon={<Film size={16} />} loading={start.isPending} onClick={exportConfirm.ask}>Render</Button> :
           <Button variant="primary" icon={<ArrowLeft size={16} />} onClick={openEditor}>Tiếp tục dựng video</Button>} />
     </div>;
   } else {
@@ -181,6 +185,7 @@ export function RendersScreen(): React.JSX.Element {
       {body}
       {(versions.length > 0 || orphans.length > 0) && driveBar}
       {orphanList}
+      {exportConfirm.dialog}
       <Dialog open={!!confirm} onOpenChange={(o) => { if (!o && !approve.isPending && !publish.isPending) setConfirm(null); }} size="sm"
         title={confirm?.retry ? `Đẩy ${confirm.v.name} lên Drive` : `Duyệt ${confirm?.v.name ?? ''}?`}
         description={confirm?.retry ? undefined : confirm?.v.hasSnapshot === false

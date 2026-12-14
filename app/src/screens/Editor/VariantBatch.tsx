@@ -1,14 +1,16 @@
 import {useState, type RefObject} from 'react';
 import {useQueries, useQueryClient} from '@tanstack/react-query';
 import {FileCheck2, Film, Replace} from 'lucide-react';
-import type {ProjectDetail, ScriptPayload, VideoWorkflow} from '../../../shared/types.ts';
+import type {ProjectDetail, ScriptPayload, Storyboard, VideoWorkflow} from '../../../shared/types.ts';
 import {useChatRuns} from '../../api/chat.ts';
 import {api} from '../../api/client.ts';
 import {isLive, useJobs} from '../../api/events.ts';
-import {qk} from '../../api/hooks.ts';
+import {qk, useSceneTemplates} from '../../api/hooks.ts';
 import type {ProjectSender} from '../../shell/ChatBody.tsx';
 import {Button, Dialog, Field, Input, Textarea, toast} from '../../ui/index.ts';
 import {APPROVE_MESSAGE, canApprove, searchable, STATUS_TEXT} from './scriptView.ts';
+import {FreshTemplates} from './ExportConfirm.tsx';
+import {pendingTemplates, usedTemplateIds} from './sceneTemplateUse.ts';
 import s from './VariantBatch.module.css';
 
 type Variant = {slug: string; name: string; pages: string[]; status: string; published: boolean};
@@ -40,7 +42,7 @@ const actions = {
   },
 };
 type Action = keyof typeof actions;
-type Review = {revision: string; lines: string[]; notices: string[]; blocked?: string; sheets?: string[]};
+type Review = {revision: string; lines: string[]; notices: string[]; blocked?: string; sheets?: string[]; storyboard?: Storyboard};
 type Results = {frames: string[]; reviewReady: boolean; audit: {revision: string; errors: unknown[]} | null};
 const base = (slug: string) => '/projects/' + encodeURIComponent(slug);
 const searchKey = (value: string) => searchable(value).replace(/[^\p{L}\d]/gu, '');
@@ -54,9 +56,10 @@ function motionText(props: unknown): string[] {
 async function loadReview(slug: string, action: Action, signal: AbortSignal): Promise<Review> {
   const path = base(slug);
   if (action === 'export') {
-    const [workflow, results] = await Promise.all([
+    const [workflow, results, project] = await Promise.all([
       api<VideoWorkflow>(path + '/workflow', {signal}),
       api<Results>(path + '/chat-results', {signal}),
+      api<ProjectDetail>(path, {signal}), // export accepts the new scene templates it uses: listed per video
     ]);
     const review = workflow.stages[4];
     const revision = results.audit?.revision ?? '';
@@ -69,6 +72,7 @@ async function loadReview(slug: string, action: Action, signal: AbortSignal): Pr
     const ready = workflow.canProduce && review.completed && revision && results.audit?.errors?.length === 0;
     return {
       revision,
+      storyboard: project.storyboard.data,
       lines: [review.summary],
       sheets: ready ? sheets : [],
       notices: [
@@ -154,6 +158,8 @@ function BatchDialog({action, variants, root, sender, onRefresh, close}: Props &
       queryFn: ({signal}: {signal: AbortSignal}) => loadReview(slug, action, signal),
     })),
   });
+  // read only when a video to export uses a scene template; until then those videos wait
+  const library = useSceneTemplates(queries.some((q) => !!q.data?.storyboard && usedTemplateIds(q.data.storyboard).size > 0));
   const term = searchKey(search);
   const rows = variants.map((v, i) => {
     const {slug} = v;
@@ -167,14 +173,16 @@ function BatchDialog({action, variants, root, sender, onRefresh, close}: Props &
       : review?.sheets?.some((src) => !images[src])
         ? 'Đang tải ảnh bản nháp…'
         : undefined;
+    const fresh = pendingTemplates(review?.storyboard, library);
     const blocked = done.includes(slug)
       ? 'Đã xử lý'
       : busy
         ? 'Đang xử lý video này.'
-        : query.error?.message || (query.isFetching ? 'Đang tải…' : review?.blocked || waiting);
+        : query.error?.message || (query.isFetching ? 'Đang tải…' : review?.blocked || waiting
+          || (fresh.state === 'loading' ? 'Đang tải danh sách mẫu cảnh mới…' : undefined));
     const checked = !!review && !blocked && selected[slug] === review.revision;
     const lines = review?.lines.filter((text) => !term || searchKey(text).includes(term)) ?? [];
-    return {v, query, review, blocked, checked, lines};
+    return {v, query, review, blocked, checked, lines, fresh};
   });
   const targets = rows.filter((row) => row.checked);
   const n = targets.length;
@@ -284,7 +292,7 @@ function BatchDialog({action, variants, root, sender, onRefresh, close}: Props &
           </Field>
         </div>
       )}
-      {rows.map(({v, query, review, lines, blocked, checked}) => (
+      {rows.map(({v, query, review, lines, blocked, checked, fresh}) => (
         <section key={v.slug} className={s.row}>
           <strong>{v.name}</strong>
           <div className={s.meta}>
@@ -301,6 +309,11 @@ function BatchDialog({action, variants, root, sender, onRefresh, close}: Props &
                   {text}
                 </p>
               ))}
+              {fresh.state === 'failed' && (
+                <p className={s.notice}>Chưa tải được danh sách mẫu cảnh mới của video này. Nếu xuất, các mẫu cảnh mới trong video sẽ được duyệt vào thư viện.</p>
+              )}
+              {fresh.list.length > 0 && <FreshTemplates list={fresh.list} lead
+                hint="Chưa ưng mẫu nào? Bỏ chọn video này, mở cảnh dùng mẫu đó rồi bấm “Loại mẫu này”." />}
               {review.sheets?.map((src, i) => (
                 <a key={src} href={src} target="_blank" rel="noreferrer">
                   <img

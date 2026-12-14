@@ -80,6 +80,37 @@ describe('GET /api/scene-templates', () => {
   });
 });
 
+describe('GET /api/scene-templates/pending-count', () => {
+  const count = async () => {
+    const r = await setup().req('/api/scene-templates/pending-count');
+    return {status: r.status, body: await r.json() as {pending?: number}};
+  };
+  it('counts what the list shows as pending, without re-reading the library while nothing changed', async () => {
+    const root = await library(['Alpha', 'Beta', 'Gamma']);
+    await put(root, 'scene-library.json', {templates: {Gamma: {status: 'rejected'}}, likedRecipes: []});
+    expect(await count()).toEqual({status: 200, body: {pending: 2}});
+    // a broken meta.json would fail a fresh read: the answer still comes from the last list
+    await put(root, 'studio/src/scenes/Beta/meta.json', '{nope');
+    expect(await count()).toEqual({status: 200, body: {pending: 2}});
+    await put(root, 'studio/src/scenes/Beta/meta.json', meta('Beta', 'steps'));
+    // a decision (or any other writer of scene-library.json) is seen at once
+    expect((await post('Alpha/accept')).status).toBe(200);
+    expect(await count()).toEqual({status: 200, body: {pending: 1}});
+    await put(root, 'scene-library.json', {templates: {}, likedRecipes: []}); // e.g. the CLI or the export hook
+    expect(await count()).toEqual({status: 200, body: {pending: 3}});
+  });
+  it('a new template folder is counted; a broken library is a 500', async () => {
+    const root = await library(['Alpha']);
+    expect((await count()).body).toEqual({pending: 1});
+    await put(root, 'studio/src/scenes/Beta/meta.json', meta('Beta'));
+    await put(root, 'studio/src/scenes/Beta/index.tsx', 'export default null;\n');
+    expect((await count()).body).toEqual({pending: 2});
+    await put(root, 'studio/src/scenes/Broken/meta.json', '{nope');
+    logged();
+    expect((await count()).status).toBe(500);
+  });
+});
+
 describe('POST /api/scene-templates/:id/accept|reject|restore', () => {
   it('runs the decision through the tool and returns the updated template', async () => {
     const root = await library();
