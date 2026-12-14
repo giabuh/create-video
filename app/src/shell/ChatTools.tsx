@@ -167,7 +167,7 @@ export function Queue({id, items, running, variantNames}: {
             <>
               <span title={label}>
                 {i + 1}. {label}
-                {m.access === 'full' ? ' · Toàn quyền' : ''}
+                {m.access === 'full' ? ' · Toàn quyền' : m.access === 'research' ? ' · Đọc nguồn' : ''}
               </span>
               {!running && <IconButton size="sm" label="Chạy hàng chờ" icon={<Play size={14} />} onClick={() => void act(m.id, 'run')} />}
               {i > 0 && <IconButton size="sm" label="Đưa lên" icon={<ArrowUp size={14} />} onClick={() => void act(m.id, 'up')} />}

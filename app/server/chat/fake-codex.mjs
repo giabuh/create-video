@@ -26,7 +26,8 @@ if (args[0] === 'app-server') {
       model = p.model;
       access = p.sandbox + ' ' + p.approvalPolicy;
       dev = p.developerInstructions ? 'yes' : 'no';
-      reply({thread: {id: threadId}});
+      const sandbox = {'read-only': {type: 'readOnly', networkAccess: false}, 'workspace-write': {type: 'workspaceWrite'}}[p.sandbox] ?? {type: 'dangerFullAccess'};
+      reply({thread: {id: threadId}, sandbox});
     }
     if (method === 'turn/steer') reply({turnId});
     if (method === 'turn/interrupt') notify('turn/completed', {turn: {id: turnId, status: 'interrupted'}});
@@ -47,6 +48,17 @@ if (args[0] === 'app-server') {
       };
       notify('item/completed', {item});
       if (input === 'SLOW') return;
+      if (input.startsWith('STUDIO_RESEARCH_JSON ')) {
+        const research = JSON.parse(input.slice('STUDIO_RESEARCH_JSON '.length));
+        notify('item/completed', {item: {id: 'msg', type: 'agentMessage', text: 'Tôi sẽ đọc nguồn.\n```studio\n' + JSON.stringify({research}) + '\n```'}});
+        notify('turn/completed', {turn: {id: turnId, status: 'completed'}});
+        return;
+      }
+      if (access === 'read-only on-request') {
+        notify('item/completed', {item: {id: 'msg', type: 'agentMessage', text: 'RESEARCH_REPLY mode=' + mode + ' thread=' + threadId}});
+        notify('turn/completed', {turn: {id: turnId, status: 'completed'}});
+        return;
+      }
       const text =
         'engine=codex mode=' +
         mode +

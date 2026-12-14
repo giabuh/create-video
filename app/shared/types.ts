@@ -125,7 +125,9 @@ export type WorkerStatus = {state: 'starting' | 'idle' | 'loading' | 'ready' | '
 export type QuotaWindow = {used: number | null; resetsAt: number | null};
 export type ChatQuota = {fiveHour: QuotaWindow | null; week: QuotaWindow | null; fetchedAt: number; stale?: boolean};
 export type LimitInfo = {status: string; resetsAt: number | null; utilization: number | null; type: string | null}; // resetsAt = epoch seconds
-export type AccessMode = 'read' | 'workspace' | 'full';
+export type AccessMode = 'read' | 'workspace' | 'full' | 'research'; // research: set only by the server for a research turn
+/** A research turn's request, taken from an assistant's studio block; returnAccess is the access of the follow-up turn. */
+export type ResearchRequest = {topic: string; questions: string[]; urls: string[]; files: string[]; returnAccess: 'workspace' | 'full'};
 export type ChatQuestion = {id: string; text: string; options?: string[]; multiple?: boolean};
 export type ChatAnswer = {allow?: boolean; answers?: Record<string, string[]>};
 export type AgentActivity = {
@@ -160,7 +162,7 @@ export type ChatAccount = {name: string; engine: Engine; limit: LimitInfo | null
 export type ChatModelOption = {value: string; efforts: string[]};
 export type ChatModels = Record<Engine, ChatModelOption[]>;
 // ChatMeta.slug owns the conversation. A message and its run retain the selected variant.
-export type ChatMessage = {text:string; images:string[]; account:string; model?:string; effort?:string; access?:AccessMode; slug:string|null; overview?:boolean; screen:string; requestId?:string};
+export type ChatMessage = {text:string; images:string[]; account:string; model?:string; effort?:string; access?:AccessMode; slug:string|null; overview?:boolean; screen:string; requestId?:string; research?:ResearchRequest};
 export type QueuedMessage = ChatMessage & {id:string};
 export type ChatRun = {access:AccessMode; account:string; id:string; slug:string|null; projectRoot?:string; overview?:boolean; since:number; interactive:boolean};
 export type ChatMeta = {access?:AccessMode; pinned?:boolean; archived?:boolean; queue?:QueuedMessage[]; parent?:string;id: string; title: string; engine: Engine; account: string; model?: string; effort?: string; slug: string | null; started: boolean; threadId: string | null; createdAt: number; updatedAt: number};

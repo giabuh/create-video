@@ -132,6 +132,34 @@ it('refuses to send input when the effective sandbox is broader than requested',
   expect(threads).toEqual([]);
 });
 
+it('runs a research turn read-only on a new thread and answers approvals by policy without asking', async () => {
+  vi.stubEnv('TEST_ACCESS', 'research');
+  const {events, threads} = await turn('research', {access: 'research'});
+  expect(events.some(e => e.kind === 'request')).toBe(false);
+  expect(events).toEqual([{kind: 'text', text: 'Đã lưu nguồn'}, {kind: 'done', durationMs: 80, costUsd: null}]);
+  expect(threads).toEqual(['thread-1']);
+});
+
+it.each(['workspaceWrite', 'network', 'missing', 'profile'])('stops a research turn when the thread reports %s', async sandbox => {
+  vi.stubEnv('TEST_ACCESS', 'research');
+  vi.stubEnv('TEST_SANDBOX', sandbox);
+  const {events, threads} = await turn('research', {access: 'research'});
+  expect(events).toEqual([{kind: 'error', message: expect.stringContaining('quyền')}]);
+  expect(threads).toEqual([]);
+});
+
+it('never resumes a thread in a research turn', async () => {
+  const {events, threads} = await turn('research', {access: 'research', resume: true, sessionId: 'saved'});
+  expect(events).toEqual([{kind: 'error', message: expect.stringContaining('phiên')}]);
+  expect(threads).toEqual([]);
+});
+
+it('surfaces a rejected setting as the provider error', async () => {
+  vi.stubEnv('TEST_ACCESS', 'research');
+  vi.stubEnv('TEST_UNKNOWN_FLAG', '1');
+  expect((await turn('research', {access: 'research'})).events).toEqual([{kind: 'error', message: 'unknown configuration key: features.browser_use'}]);
+});
+
 it.each([
   ['crash', 'Codex mất kết nối'],
   ['broken', 'Dữ liệu từ Codex không hợp lệ'],

@@ -6,7 +6,7 @@ import {repoRoot} from '../paths.ts';
 import {background} from '../resources.ts';
 import {childEnv} from './accounts.ts';
 import {shellCommand} from './codexStream.ts';
-import type {ProviderTurn} from './provider.ts';
+import {RESEARCH_RESUME, researchCommand, type ProviderTurn} from './provider.ts';
 import {codexAgents} from './agents.ts';
 import {codexBin} from './runner.ts';
 
@@ -56,6 +56,26 @@ function userRequest(method: string, p: Params, itemDetail?: string): Request | 
       result: a => ({decision: a.allow === true ? 'accept' : 'decline'}),
     };
   }
+}
+
+// Codex shows a shell command as `/bin/bash -lc '<cmd>'`. Unwrap it only when re-quoting gives back the exact
+// string, so a quote that ends the wrapper early cannot hide a second command.
+function researchShellCommand(command: unknown) {
+  if (typeof command !== 'string') return false;
+  const m = /^(?:\/(?:usr\/)?bin\/)?(?:ba|z)?sh -lc '([\s\S]*)'$/.exec(command);
+  if (!m) return researchCommand(command);
+  const inner = m[1].replaceAll("'\\''", "'");
+  return inner.replaceAll("'", "'\\''") === m[1] && researchCommand(inner);
+}
+
+// A research turn never asks the user: commands follow the source-tool policy, everything else is refused.
+function researchAnswer(method: string, p: Params, cwd: string): Params | undefined {
+  if (method === 'item/commandExecution/requestApproval') {
+    const ok = (p.kind ?? 'command') === 'command' && (p.cwd == null || p.cwd === cwd) && researchShellCommand(p.command);
+    return {decision: ok ? 'accept' : 'decline'};
+  }
+  if (method === 'item/fileChange/requestApproval') return {decision: 'decline'};
+  if (method === 'item/permissions/requestApproval') return {permissions: {}, scope: 'turn'};
 }
 
 function input(text: string, images: string[]) {
@@ -137,6 +157,7 @@ export async function runCodex(o: ProviderTurn): Promise<void> {
 }
 
 async function runServer(o: ProviderTurn): Promise<Terminal> {
+  if (o.access === 'research' && o.resume) throw new Error(RESEARCH_RESUME);
   const started = Date.now(), cwd = repoRoot();
   const child = spawn(codexBin(), ['app-server'], {cwd, env: childEnv(o.account), stdio: 'pipe'});
   background(child.pid);
@@ -223,15 +244,21 @@ async function runServer(o: ProviderTurn): Promise<Terminal> {
         if (error) return failure(error);
         if (id === 1) {
           send({method: 'initialized'});
-          const sandbox = o.access === 'full' ? 'danger-full-access' : o.access === 'read' ? 'read-only' : 'workspace-write';
+          const research = o.access === 'research';
+          const sandbox = o.access === 'full' ? 'danger-full-access' : o.access === 'read' || research ? 'read-only' : 'workspace-write';
           send({id: 2, method: o.resume ? 'thread/resume' : 'thread/start', params: {
             ...(o.resume && {threadId: o.sessionId, excludeTurns: true}),
             cwd, model: o.model, developerInstructions: o.systemAppend, sandbox,
-            approvalPolicy: sandbox === 'workspace-write' ? 'on-request' : 'never', approvalsReviewer: 'user',
+            approvalPolicy: sandbox === 'workspace-write' || research ? 'on-request' : 'never', approvalsReviewer: 'user',
+            ...(research && {config: {'features.apps': false, 'features.browser_use': false, 'features.computer_use': false}}),
           }});
         } else if (id === 2) {
           const policy = result.sandbox?.type;
-          if (policy && o.access !== 'full' && policy !== 'readOnly' && (o.access === 'read' || policy !== 'workspaceWrite')) {
+          // A research turn fails closed: exactly read-only without network, and no permission profile on top.
+          const wider = o.access === 'research'
+            ? policy !== 'readOnly' || result.sandbox.networkAccess !== false || result.activePermissionProfile != null
+            : policy && o.access !== 'full' && policy !== 'readOnly' && (o.access === 'read' || policy !== 'workspaceWrite');
+          if (wider) {
             throw new Error('Codex trả về quyền truy cập rộng hơn yêu cầu');
           }
           model = result.model ?? o.model;
@@ -246,8 +273,13 @@ async function runServer(o: ProviderTurn): Promise<Terminal> {
         continue;
       }
       if (id != null) {
-        const request = !o.signal.aborted && threadId && p.threadId === threadId && p.turnId === turnId
-          && userRequest(method, p, toolDetails.get(p.itemId));
+        const current = !o.signal.aborted && threadId && p.threadId === threadId && p.turnId === turnId;
+        const policy = current && o.access === 'research' ? researchAnswer(method, p, cwd) : undefined;
+        if (policy) {
+          send({id, result: policy});
+          continue;
+        }
+        const request = current && o.access !== 'research' && userRequest(method, p, toolDetails.get(p.itemId));
         if (!request) {
           send({id, error: {code: -32601, message: 'Yêu cầu không được hỗ trợ'}});
         } else {

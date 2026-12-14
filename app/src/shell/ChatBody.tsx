@@ -57,6 +57,8 @@ import s from './ChatPanel.module.css';
 
 type Panel = 'history' | 'settings' | 'compare' | 'favorites' | 'access' | 'results' | null;
 const accessLabels = {workspace: 'Thư mục làm việc', read: 'Chỉ tư vấn', full: 'Toàn quyền'};
+// The server alone starts a research turn; it is shown, never offered as a choice.
+const modeLabels: Record<AccessMode, string> = {...accessLabels, research: 'Đọc nguồn'};
 const uploads = new Map<string, File[]>();
 function stored<T>(key: string, value: T): T {
   try {
@@ -704,7 +706,7 @@ export function ChatBody({
             <span className={s.step} title={progress}>
               {progress}
             </span>
-            {run.access !== composerAccess && <b>Đang dùng {accessLabels[run.access]}</b>}
+            {run.access !== composerAccess && <b>Đang dùng {modeLabels[run.access]}</b>}
             <Clock since={run.since} />
             <button onClick={halt} title="Ctrl + .">
               <Square size={11} fill="currentColor" />
@@ -866,7 +868,7 @@ export function ChatBody({
           <span className={s.space} />
           <button data-full={composerAccess === 'full'} onClick={() => open('settings')}>
             <ShieldCheck size={14} />
-            {accessLabels[composerAccess]}
+            {modeLabels[composerAccess]}
           </button>
         </div>
         {acct && <ChatQuota key={acct.name} account={acct} active={active}/>}
