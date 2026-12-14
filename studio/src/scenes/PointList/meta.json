@@ -5,7 +5,7 @@
     "list"
   ],
   "useWhen": "Hai đến bốn mục ngang hàng, mỗi mục một cụm từ ngắn, có hình quay đi cùng.",
-  "avoidWhen": "Hơn bốn mục, hoặc một mục dài hơn 6 từ; các bước có thứ tự (dùng các bước).",
+  "avoidWhen": "Hơn bốn mục (quá năm mục thì bị từ chối), hoặc một mục dài hơn 6 từ; các bước có thứ tự (dùng các bước).",
   "needs": [
     "footage"
   ],

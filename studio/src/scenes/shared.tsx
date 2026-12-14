@@ -1,9 +1,9 @@
 // Shared by every scene template: text sizing in the style's font, the emphasised phrase, footage with a slow move.
 // Not a scene template itself (no meta.json). Look comes from useStyle() only, as in every index.tsx.
 import React from 'react';
-import {AbsoluteFill} from 'remotion';
+import {AbsoluteFill, spring, useVideoConfig} from 'remotion';
 import {fitFontSize, useFontsLoaded} from '../fit';
-import {Credit, Footage, useKit} from '../kit';
+import {Credit, Footage, useKit, useSeconds} from '../kit';
 import {useStyle, type VideoStyle} from '../styles';
 
 /** Line height of display text: the bundled fonts need about 1.28em for stacked Vietnamese diacritics; 1.2 plus mask padding keeps them. */
@@ -26,6 +26,25 @@ export const useFitLines = (lines: string[], width: number, height: number, max:
   return {size: Math.max(whole, fit(true)), shown, oneRow: false};
 };
 
+/** As useFitLines, for items that each sit in their own box of width x height (columns, one flap per item): the size at which every
+ *  item fits its box. One row is kept while it costs no more than `keep` of the largest size; `pad` is the room beside the text, in em. */
+export const useFitItems = (items: string[], width: number, height: number, max: number, pad: number, keep = 0.7) => {
+  const s = useStyle();
+  const {floor} = useKit();
+  const loaded = useFontsLoaded();
+  const shown = s.font.upper ? items.map((l) => l.toLocaleUpperCase('vi')) : items;
+  const min = Math.ceil(floor);
+  if (!loaded) return {size: min, shown, oneRow: true};
+  // 6% spare width: the emphasised phrase is set in another face and measured in the display face
+  const fit = (wrap: boolean) => Math.min(...shown.map((text) => fitFontSize({text, maxSize: Math.max(max, min), minSize: min, width: width * 0.94, height,
+    weight: s.font.displayWeight, family: s.font.display, lineHeight: LH, wrap, padX: pad / 2})));
+  const whole = fit(false);
+  if (whole >= max * keep) return {size: whole, shown, oneRow: true};
+  const wrapped = fit(true);
+  // a wrapped size too tall for two rows in the box means the text still sits on one row
+  return {size: Math.max(whole, wrapped), shown, oneRow: whole >= wrapped || 2 * wrapped * LH > height + 0.5};
+};
+
 /** [before, phrase, after] when the line contains the emphasised phrase (case-insensitive), else null. */
 export const splitMark = (line: string, mark?: string): [string, string, string] | null => {
   const m = mark?.trim();
@@ -42,6 +61,29 @@ export const emphasisType = (s: VideoStyle): React.CSSProperties => ({
   fontFamily: s.font.emphasis, fontWeight: s.font.emphasisWeight, fontStyle: s.font.emphasisItalic ? 'italic' : 'normal',
   fontSize: '1.06em', letterSpacing: '-0.01em',
 });
+
+/** Index of the first item that contains the emphasised phrase (-1 when none): only that item is emphasised. */
+export const firstMarked = (items: string[], mark?: string) => items.findIndex((l) => splitMark(l, mark) !== null);
+
+/** A text with its emphasised phrase (if it has one): the stroke under the phrase is a background, so the phrase can wrap like any other text. */
+export const Marked: React.FC<{text: string; mark?: string; drawn: number}> = ({text, mark, drawn}) => {
+  const s = useStyle();
+  const parts = splitMark(text, mark);
+  if (!parts) return <>{text}</>;
+  return (
+    <>{parts[0]}
+      <span style={{...emphasisType(s), backgroundImage: `linear-gradient(${s.color.accent}, ${s.color.accent})`, backgroundRepeat: 'no-repeat',
+        backgroundPosition: '0 90%', backgroundSize: `${drawn * 100}% 0.2em`}}>{parts[1]}</span>{parts[2]}</>
+  );
+};
+
+/** 0 -> 1 with the style's spring (a small overshoot), starting at `at` seconds. */
+export const useSpringAt = () => {
+  const s = useStyle();
+  const t = useSeconds();
+  const {fps} = useVideoConfig();
+  return (at: number) => spring({frame: (t - at) * fps, fps, config: s.motion.spring});
+};
 
 /** Cover footage with a slow move (scale and x% shift given per frame by the caller) around `origin` (default: the focus point).
  *  Its built-in credit is off because it would be scaled and clipped: always pair it with MediaCredit. */

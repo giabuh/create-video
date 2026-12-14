@@ -1,17 +1,16 @@
 // Steps in order, with footage. flip: one step at a time on a light flap low in the frame, flipped down like a departure board.
 // path: a paper page; a route line is drawn through numbered stops as each step is said; the footage sits in a window below.
 import React from 'react';
-import {AbsoluteFill, spring, useVideoConfig} from 'remotion';
-import {fitFontSize, useFontsLoaded} from '../../fit';
+import {AbsoluteFill} from 'remotion';
 import {Content, auditRole, enterAt, exitAt, itemTime, itemsAtShape, useKit, useSeconds} from '../../kit';
-import {choice, lines, media, numDefault, optText, z, type MotionProps} from '../../motion/schema';
+import {choice, media, numDefault, optText, z, type MotionProps} from '../../motion/schema';
 import {useStyle} from '../../styles';
 import {defineScene} from '../define';
-import {Backdrop, LH, MediaCredit, displayType, emphasisType, splitMark, useFitLines} from '../shared';
+import {Backdrop, LH, Marked, MediaCredit, displayType, firstMarked, useFitItems, useFitLines, useSpringAt} from '../shared';
 
 const schema = z.object({
   layout: choice('Bố cục', ['flip', 'path'], 'flip', {flip: 'Lật từng bước', path: 'Lộ trình trên nền giấy'}),
-  items: lines('Các bước (mỗi dòng một bước)'),
+  items: z.array(z.string()).min(1).max(5).meta({title: 'Các bước (mỗi dòng một bước)', ui: 'lines'}), // lines() with a cap: more than five cannot be read
   mark: optText('Cụm từ nhấn (có trong một bước)'),
   src: media('Hình quay'),
   from: numDefault('Bắt đầu từ giây', 0, {min: 0, step: 0.1}),
@@ -21,45 +20,6 @@ const schema = z.object({
 });
 type P = MotionProps<typeof schema>;
 
-/** Font size (never under the size floor) at which every item fits its own box of width x height, the items as shown, and whether
- *  each stays on one row. One row is kept while it costs no more than `keep` of the largest size; `pad` is the room beside the text, in em. */
-const useFitItems = (items: string[], width: number, height: number, max: number, pad: number, keep = 0.7) => {
-  const s = useStyle();
-  const {floor} = useKit();
-  const loaded = useFontsLoaded();
-  const shown = s.font.upper ? items.map((l) => l.toLocaleUpperCase('vi')) : items;
-  const min = Math.ceil(floor);
-  if (!loaded) return {size: min, shown, oneRow: true};
-  // 6% spare width: the emphasised phrase is set in another face and measured in the display face
-  const fit = (wrap: boolean) => Math.min(...shown.map((text) => fitFontSize({text, maxSize: Math.max(max, min), minSize: min, width: width * 0.94, height,
-    weight: s.font.displayWeight, family: s.font.display, lineHeight: LH, wrap, padX: pad / 2})));
-  const whole = fit(false);
-  if (whole >= max * keep) return {size: whole, shown, oneRow: true};
-  const wrapped = fit(true);
-  // a wrapped size too tall for two rows in the box means the text still sits on one row
-  return {size: Math.max(whole, wrapped), shown, oneRow: whole >= wrapped || 2 * wrapped * LH > height + 0.5};
-};
-
-/** An item with its emphasised phrase (if it has one): the stroke under the phrase is a background, so the phrase can wrap like any other text. */
-const Marked: React.FC<{text: string; mark?: string; drawn: number}> = ({text, mark, drawn}) => {
-  const s = useStyle();
-  const parts = splitMark(text, mark);
-  if (!parts) return <>{text}</>;
-  return (
-    <>{parts[0]}
-      <span style={{...emphasisType(s), backgroundImage: `linear-gradient(${s.color.accent}, ${s.color.accent})`, backgroundRepeat: 'no-repeat',
-        backgroundPosition: '0 90%', backgroundSize: `${drawn * 100}% 0.2em`}}>{parts[1]}</span>{parts[2]}</>
-  );
-};
-
-/** 0 -> 1 with the style's spring (a small overshoot), starting at `at` seconds. */
-const useSpringAt = () => {
-  const s = useStyle();
-  const t = useSeconds();
-  const {fps} = useVideoConfig();
-  return (at: number) => spring({frame: (t - at) * fps, fps, config: s.motion.spring});
-};
-
 const NUM = 1.45, PAD = 0.36; // flap: numeral block width and text side padding, in em
 
 const Flip: React.FC<P> = ({items, mark, itemTimes, layerSeconds, area, src, from, focusX, focusY}) => {
@@ -68,9 +28,11 @@ const Flip: React.FC<P> = ({items, mark, itemTimes, layerSeconds, area, src, fro
   const {content, short} = useKit();
   const t = useSeconds();
   const wide = area.width > area.height;
-  const max = short * (wide ? 0.1 : 0.082);
+  const max = short * 0.1;
   const boxW = wide ? content.w * 0.7 : content.w;
-  const {size, shown, oneRow} = useFitItems(items, boxW, 2 * max * LH, max, NUM + 2 * PAD);
+  // vertical: a step too long for one row at full size takes two rows instead of shrinking
+  const {size, shown, oneRow} = useFitItems(items, boxW, 2 * max * LH, max, NUM + 2 * PAD, wide ? 0.7 : 1);
+  const marked = firstMarked(shown, mark);
   const n = shown.length;
   // without voice timing every step is held for the same time
   const hold = Math.max(0.5, (layerSeconds - 0.3 - K.enter) / n);
@@ -86,7 +48,7 @@ const Flip: React.FC<P> = ({items, mark, itemTimes, layerSeconds, area, src, fro
       <Content style={{display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: wide ? 'flex-end' : 'flex-start', ...displayType(s, size)}}>
         <div {...auditRole('decorative')} style={{display: 'flex', gap: size * 0.14, marginBottom: size * 0.2, opacity: out}}>
           {shown.map((_, i) => (
-            <div key={i} style={{width: size * 0.62, height: s.shape.stroke, overflow: 'hidden', borderRadius: s.shape.stroke, boxShadow: `0 1px 5px ${s.color.scrim}`,
+            <div key={i} style={{width: size * 0.62, height: s.shape.stroke, overflow: 'hidden', borderRadius: s.shape.stroke, boxShadow: `0 ${short * 0.001}px ${short * 0.005}px ${s.color.scrim}`,
               transform: `scaleX(${enterAt(t, 0.1 + i * K.stagger, K)})`, transformOrigin: 'left'}}>
               <div style={{position: 'absolute', inset: 0, background: s.color.inkOnMedia, opacity: 0.6}} />
               <div style={{position: 'absolute', inset: 0, background: s.color.accentOnMedia, transform: `scaleX(${enterAt(t, at(i), K)})`, transformOrigin: 'left'}} />
@@ -103,7 +65,7 @@ const Flip: React.FC<P> = ({items, mark, itemTimes, layerSeconds, area, src, fro
                 background: s.color.surface, color: s.color.ink, whiteSpace: oneRow ? 'nowrap' : undefined, opacity: down <= 0 || gone >= 1 ? 0 : 1,
                 transformOrigin: gone > 0 ? 'bottom' : 'top', transform: `rotateX(${gone > 0 ? -88 * gone : 88 * (1 - down)}deg)`}}>
                 <div style={{flex: 'none', width: `${NUM}em`, display: 'flex', alignItems: 'center', justifyContent: 'center', background: s.color.accent, color: s.color.accentInk}}>{i + 1}</div>
-                <div style={{padding: `0.2em ${PAD}em`}}><Marked text={text} mark={mark} drawn={enterAt(t, at(i) + K.enter * 1.2, K, K.enter * 1.2)} /></div>
+                <div style={{padding: `0.2em ${PAD}em`}}><Marked text={text} mark={i === marked ? mark : undefined} drawn={enterAt(t, at(i) + K.enter * 1.2, K, K.enter * 1.2)} /></div>
               </div>
             );
           })}
@@ -131,18 +93,23 @@ const Path: React.FC<P> = ({items, mark, itemTimes, layerSeconds, area, src, fro
   const rows = useFitLines(items, colW, boxH - (n - 1) * ROW * max, max, {padX: (STOP + GAP) / 2});
   const cols = useFitItems(items, colW, 2 * base * LH, max, 0, 0.85);
   const {size, shown, oneRow} = wide ? cols : rows;
-  const textH = wide ? (STOP + 0.3) * size + (oneRow ? size * LH : 2 * base * LH) : oneRow ? (n * LH + (n - 1) * ROW) * size : boxH;
+  const marked = firstMarked(shown, mark);
+  const stop = wide ? 0.8 : STOP; // landscape: smaller stops and a tight rail leave the footage about two thirds of the frame
+  const textH = wide ? (stop + 0.14) * size + (oneRow ? size * LH : 2 * base * LH) : oneRow ? (n * LH + (n - 1) * ROW) * size : boxH;
   const step = Math.min(1.4, Math.max(0.4, (layerSeconds - 1.2) / n));
   const at = (i: number) => itemTime(itemTimes, i, 0.4 + i * step);
   const out = exitAt(t, layerSeconds, K);
   const k = Math.min(1, t / Math.max(0.1, layerSeconds));
-  const top = content.y + textH + pad, bottom = wide ? short * 0.025 : content.x;
+  const top = content.y + textH + pad * (wide ? 0.7 : 1);
+  const radius = s.shape.radius * 1.6;
   return (
     <AbsoluteFill style={{background: s.color.ground}}>
-      {/* the window includes the caption band: captions are white and only footage may lie under them */}
+      {/* the footage includes the caption band: captions are white and only footage may lie under them.
+          vertical: a window inside the page; landscape: it runs to the frame's edges and bottom */}
       {/* the window already crops the footage, so it barely moves: a stronger push would cut the people at the window's sides */}
       <Backdrop src={src} from={from} focus={[focusX, focusY]} scale={1 + 0.04 * k}
-        style={{top, left: content.x, width: area.width - 2 * content.x, height: area.height - top - bottom, borderRadius: s.shape.radius * 1.6}} />
+        style={wide ? {top, height: area.height - top, borderRadius: `${radius}px ${radius}px 0 0`}
+          : {top, left: content.x, width: area.width - 2 * content.x, height: area.height - top - content.x, borderRadius: radius}} />
       <MediaCredit src={src} at="top" style={{top: top + pad * 0.3, width: content.w - pad * 0.3}} />
       <div style={{position: 'absolute', left: content.x, top: content.y, width: content.w, display: wide ? 'flex' : 'block', gap: gutter, color: s.color.ink, opacity: out, ...displayType(s, size)}}>
         {shown.map((text, i) => {
@@ -154,17 +121,17 @@ const Path: React.FC<P> = ({items, mark, itemTimes, layerSeconds, area, src, fro
             <div key={i} style={{position: 'relative', width: colW, display: wide ? 'block' : 'flex', gap: `${GAP}em`, paddingBottom: !wide && i < n - 1 ? `${ROW}em` : 0}}>
               {i < n - 1 ? (
                 <div {...auditRole('decorative')} style={{position: 'absolute', background: s.color.accent, ...(wide
-                  ? {left: `${STOP / 2}em`, top: `calc(${STOP / 2}em - ${line / 2}px)`, width: colW + gutter, height: line, transform: `scaleX(${drawn})`, transformOrigin: 'left'}
+                  ? {left: `${stop / 2}em`, top: `calc(${stop / 2}em - ${line / 2}px)`, width: colW + gutter, height: line, transform: `scaleX(${drawn})`, transformOrigin: 'left'}
                   : {left: `calc(${STOP / 2}em - ${line / 2}px)`, top: `${STOP / 2}em`, width: line, height: '100%', transform: `scaleY(${drawn})`, transformOrigin: 'top'})}} />
               ) : null}
-              <div style={{position: 'relative', flex: 'none', width: `${STOP}em`, height: `${STOP}em`, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
+              <div style={{position: 'relative', flex: 'none', width: `${stop}em`, height: `${stop}em`, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
                 background: s.color.accent, color: s.color.accentInk, transform: `scale(${pop(at(i))})`}}>
-                <span style={{fontSize: '0.62em', lineHeight: 1}}>{i + 1}</span>
+                <span style={{fontSize: `${stop * 0.52}em`, lineHeight: 1}}>{i + 1}</span>
               </div>
               {/* the step is pulled out from behind its stop; the mask is padded so diacritics are not cut */}
-              <div style={{flex: 1, minWidth: 0, overflow: 'hidden', padding: '0.14em 0.2em 0.1em 0', margin: `${wide ? 0.16 : -0.14}em -0.2em -0.1em 0`, whiteSpace: oneRow ? 'nowrap' : undefined}}>
+              <div style={{flex: 1, minWidth: 0, overflow: 'hidden', padding: '0.14em 0.2em 0.1em 0', margin: `${wide ? 0 : -0.14}em -0.2em -0.1em 0`, whiteSpace: oneRow ? 'nowrap' : undefined}}>
                 <div style={{transform: `translateX(${(p - 1) * 1.6}em)`, opacity: Math.min(1, p * 2.5)}}>
-                  <Marked text={text} mark={mark} drawn={enterAt(t, at(i) + K.enter, K, K.enter * 1.2)} />
+                  <Marked text={text} mark={i === marked ? mark : undefined} drawn={enterAt(t, at(i) + K.enter, K, K.enter * 1.2)} />
                 </div>
               </div>
             </div>

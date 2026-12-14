@@ -13,15 +13,15 @@ template (`OpeningLine/`) before building a new one. Nothing else is needed.
 - `meta.json`: `id`, `title`, `ideaTypes` (ids from `idea-types.json`), `useWhen`, `avoidWhen`, `needs`
   (`footage` | `image` | `none`), `formats` (`doc`, `ngang`), `seconds` [min, max], `layouts` [{id, title}],
   `example` (props for the preview clip; `"@A"` / `"@B"` are the two sample photos). Design facts only, no status.
-- `shared.tsx` (this folder): `useFitLines` (size that fits, never under the floor), `splitMark` + `emphasisType`
-  (the one emphasised phrase), `displayType`, `Backdrop` (cover footage with a slow move; it turns the built-in credit
-  off, so always render `MediaCredit` next to it or web media loses its attribution). `index.ts` is generated.
+- `shared.tsx` (this folder): `useFitLines` / `useFitItems` (size that fits, never under the floor), `Marked` + `firstMarked`
+  (`splitMark`, `emphasisType`: the one emphasised phrase), `displayType`, `useSpringAt`, `Backdrop` (cover footage with a slow move;
+  its credit is off, so always render `MediaCredit` next to it or web media loses its attribution). `index.ts` is generated.
 
 ## Token rule
 
 Colours, fonts, radius, stroke and motion timing come only from `useStyle()` (`../styles`): `s.color.*`, `s.font.*`,
 `s.shape.*`, `s.motion` with `enterAt` / `exitAt`. No hex or rgb literal, no font family name, no import of
-`motion/style.ts`, no palette copied from `studio/src/videos/*`. A test lints every `index.tsx` for this. If a look
+`motion/style.ts`, no palette copied from `studio/src/videos/*`. A test lints every `.tsx` under this folder for this. If a look
 needs a value the style does not have, add a token to `VideoStyle` (`../styles/index.ts`) and to every style file.
 Sizes are fractions of `useKit().short` or of the fitted font size, never fixed pixels.
 
@@ -36,9 +36,9 @@ Sizes are fractions of `useKit().short` or of the fitted font size, never fixed 
 4. Text stays inside `<Content>` (clear of platform UI and the caption band) and clear of heads and faces. A template cannot see
    faces, so its layouts must put text in different places (top, bottom, side) and take `focusX` / `focusY`.
 5. Captions are white: whatever lies under the caption band must be footage, not paper.
-6. Every layout has its own entrance. Used so far: lines rising out of masks, strips unrolled from the left, a line
-   that opens into a band with words rising, a sheet sliding in with lines coming into focus. Do not reuse one of
-   these as is, and do not ship a plain fade or slide.
+6. Every layout has its own entrance, never a plain fade or slide and never one of these as is: lines rising out of masks,
+   strips unrolled from the left, a line opening into a band, a sheet sliding in with lines coming into focus, a flap dropped
+   like a departure board, a rail drawn through popping stops, cards dealt from the right, checks drawn in boxes.
 7. One emphasised phrase per scene at most (`mark`), shown in the style's emphasis face.
 8. Both formats (1080x1920 and 1920x1080) unless `formats` says otherwise; branch on `area.width > area.height`.
 
