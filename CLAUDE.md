@@ -10,6 +10,7 @@ Do not log questions as work. Show the checked draft and wait for the owner's ex
 
 ## Commands (run from repo root)
 - Ingest: `python3 tools/ingest.py` (reads optional `<file>.license.json` sidecar; rejects NC/ND). Then describe each new file in `library/media-index.json` (`description`, `tags`, `goodRanges`, `visibleText`) by viewing `library/thumbs/<name>.jpg` (full file for images, 6-frame sheet via `look.py` for videos); more than 5 files -> delegate to a subagent.
+- Scene templates: `python3 tools/scenes.py list|find|new|accept|reject|restore` (`find projects/<slug>` lists, per approved beat, the scene templates that fit and the video styles; creator decisions live in `scene-library.json`; preview clips: `node tools/samples.mjs --only scene/<Id>`).
 - Usage (least-used first): `python3 tools/usage.py` (media, incl. layer props); `python3 tools/usage.py --motion` (motion component/variant + last project's combo).
 - Script: `python3 tools/script.py check|choose|reviewed|submit|approve|revise projects/<slug>` (brief, directions and beats live in `projects/<slug>/script.json`; playbooks in `docs/style/playbooks/`; Prepare refuses voice until the script is approved).
 - Draft after approval: `make draft P=projects/<slug>` combines cached Prepare, full audit and review sheets in one run.
@@ -41,14 +42,18 @@ Do not log questions as work. Show the checked draft and wait for the owner's ex
    explains better (log missing classroom shots in `brands/<brand>/wishlist.md`). Write one scene per spoken idea so the
    voice is not split mid-thought. Time reveals on spoken words with `at`/`until`/`itemsAt`; use the video-wide `motion`
    track for elements spanning scenes. Full layer reference: spec "Storyboard format".
-6. New videos (template `free`): build per-video components in `studio/src/videos/<slug>/` on `studio/src/kit` (read
-   `studio/src/kit/CATALOG.md`, not the source) following `docs/style/scene-kit.md` (write `STYLE.md` + `style.ts` first,
-   render a style frame before building scenes). Existing shared cards in `studio/src/motion/*` remain available as
-   existing building blocks (`<Name>` + `<Name>Schema` via `motion/schema.ts`, Vietnamese `title`s, `defineMotion`).
-   Template `explainer`: write per-video components under `studio/src/videos/<slug>/` against `docs/style/paper.md`
-   (default `look.style: "paper"`, set `captions.safe: true` on new explainers; `"clean"` = `docs/style/explainer.md`).
+6. New videos (template `free`, ads and knowledge videos alike): build scenes from the scene template library. After script
+   approval run `python3 tools/scenes.py find projects/<slug>`, write the chosen video style to `storyboard.videoStyle`
+   and fill each beat with a fitting scene template (motion layer `scene/<Id>` with a `layout`). Use the library as far
+   as it goes. Only when nothing fits a beat, add a reusable one with `python3 tools/scenes.py new` following
+   `studio/src/scenes/README.md`; it stays pending until the creator accepts it. Do not open earlier
+   `studio/src/videos/*` folders, and do not write a per-video STYLE.md, style.ts or style frame.
+   Older videos keep their template, per-video components, shared cards in `studio/src/motion/*` and, for `explainer`,
+   `docs/style/paper.md` (`"clean"` = `docs/style/explainer.md`) when they are edited.
 7. After approval, batch all requested changes. Run `make draft P=projects/<slug>` once before showing a draft.
    Inspect its labeled sheets against `docs/style/expert-review.md` directly. First draft: all scenes.
+   Scene templates the creator accepted need no new style review: check their fit (crop, overflow, text over a face) and
+   look closely only at scenes that use a pending scene template.
    Revisions: focus on changed scenes and affected transitions. Reuse inspected frames and cached voice.
    Fix all errors together, answer all warnings and show each waiver with its reason. Verify fixes once.
    Further passes require a specific unresolved defect. Skip repeated creative reviews and intermediate MP4s.
@@ -62,8 +67,8 @@ Do not log questions as work. Show the checked draft and wait for the owner's ex
 9. `VieNeu-TTS/` is upstream code: never edit it.
 10. When the app is running, tell the user to check the result in the app (Editor / Bản render) instead of describing frames.
 11. Learning files: append on the spot when the user says something that belongs there, and say so in one line:
-   `brands/<brand>/taste.md` (praise/rejections), `brands/<brand>/pronounce.md` (TTS fixes), `docs/style/concepts.md`
-   (visual concepts + verdict), `brands/<brand>/wishlist.md` (missing shots), `docs/style/scene-kit.md` (banned defaults), `docs/style/playbooks/<kind>.md` "Learned rules" (script lessons that apply to a whole video type).
+   `brands/<brand>/taste.md` (praise/rejections), `brands/<brand>/pronounce.md` (TTS fixes), a verdict on a
+   scene template (`python3 tools/scenes.py accept|reject <Id> --reason "..."`), `brands/<brand>/wishlist.md` (missing shots), `studio/src/scenes/README.md` "Binding taste rules" (rejected visual patterns), `docs/style/playbooks/<kind>.md` "Learned rules" (script lessons that apply to a whole video type).
    Read these once when starting a video. On edits consult only the relevant changed material.
 12. Script first: no style, scene or voice work before `projects/<slug>/script.json` is approved. The user picks a direction and
    approves the script (app "Kịch bản" view, or "chọn <id>" / "duyệt" in chat); run `tools/script.py choose` / `approve` only on

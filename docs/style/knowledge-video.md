@@ -1,6 +1,6 @@
 # Knowledge Video Rules
 
-Knowledge videos use the same kit (`studio/src/kit`), `free` template, style-first workflow (`docs/style/scene-kit.md`), and `tools/audit.py` gate as ads, plus the sourcing and attribution rules below.
+Knowledge videos use the same kit (`studio/src/kit`), `free` template, scene template library (`python3 tools/scenes.py find`, CLAUDE.md rule 6), and `tools/audit.py` gate as ads, plus the sourcing and attribution rules below.
 
 ## 1. Research File (`projects/<slug>/research.md`)
 Write `research.md` before drafting the script. Every factual claim in the script must map to a numbered claim entry containing:

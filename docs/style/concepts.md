@@ -1,5 +1,7 @@
 # Ý tưởng hình ảnh đã dùng
 
+> ĐÃ ĐÓNG (2026-12-14, ADR 0004). Không đọc và không ghi thêm vào file này khi dựng video. Nhận xét về hình ảnh nay gắn với từng mẫu cảnh: `python3 tools/scenes.py accept|reject <Id> --reason "..."`. Bảng dưới chỉ còn là lịch sử.
+
 Mục đích: mỗi concept đã dùng (video, component, phản hồi của user). Component per-video được khen 2 lần là ứng viên đưa vào `motion/` dùng chung: Claude đề xuất, user quyết. Tránh lặp concept của video explainer trước của cùng thương hiệu.
 
 | Video | Concept | Component | Verdict |

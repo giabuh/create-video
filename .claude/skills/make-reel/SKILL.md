@@ -40,16 +40,23 @@ Use the actual results from script, draft and render tools. Never hand-edit work
 
 ## Production
 
-For a new video or visual redesign, apply rule 6 once. After approval, research by intent using
-`node tools/recipes.mjs "mục đích cảnh"` for each distinct visual problem. Start with Shotcraft.
-Inspect a relevant moving example and its action sequence. If it cannot answer the need, look for a
-better reference elsewhere. Record the source, what to learn and how the footage changes it in STYLE.md.
-Follow the creator's latest feedback. Earlier project approvals, including A+, are historical context.
-Design original layouts and motion. Use the real hook as the style frame and reuse it in the video.
-Check legibility, visual hierarchy and crop before scaling the design. Keep a consistent signature,
-vary scene rhythm and form, use real footage for proof and time reveals to spoken words.
-Read `docs/style/scene-kit.md`, `studio/src/kit/CATALOG.md` and the relevant brand preferences once.
-Follow the template-specific rules for explainers. Use `docs/style/knowledge-video.md` for sourcing.
+Scenes are assembled from the scene template library (rule 6). Do not open earlier `studio/src/videos/*` folders
+and do not write a per-video STYLE.md, style.ts or style frame.
+
+1. Run `python3 tools/scenes.py find projects/<slug>`. Per approved beat it lists the scene templates that fit the
+   beat's idea type (layouts, what each needs, where it was last used), then the video styles.
+2. Choose the video style once and write its id to `storyboard.videoStyle`: the default for the kind unless the
+   content calls for another. The creator can switch it on the draft.
+3. For each beat choose the scene template and layout that present the idea best with the media at hand, and add
+   it as the scene's motion layer: `{"component": "scene/<Id>", "props": {"layout": "...", ...}}`. Use the library
+   as far as it goes. Last use is information, not a rule: vary templates and layouts where the ideas differ.
+4. Only when no scene template fits a beat: `python3 tools/scenes.py new <Id> --project <slug> --idea <type>`,
+   then read `studio/src/scenes/README.md` and build it there as a reusable scene template, never as per-video
+   code. `node tools/recipes.mjs "mục đích cảnh"` shows scene recipes to study for a new visual problem.
+   A new scene template is pending until the creator accepts it.
+
+Follow the creator's latest feedback. Use real footage for proof and time reveals to spoken words.
+Use `docs/style/knowledge-video.md` for sourcing.
 
 When choosing media, ingest and describe new files per project rules. Check usage and visible text.
 Use `<Footage>` for web images and record missing proof shots in the brand wishlist. Choose fitting music
@@ -58,9 +65,8 @@ music bed to narration gaps when reliable. Keep manual offsets and existing edit
 `scenes[].sounds` with entries like `{"sfx":"click","at":"chọn"}` for independent sounds. Keep
 visual layers for actual visuals. Prefer less-used tracks and shots among equally suitable choices.
 
-Build scenes as one batch under `studio/src/videos/<slug>/` with shared style tokens and reusable layouts.
 One scene per beat, same id, visual in notes. Keep `say` phonetic and `caption` normally spelled.
-For `free`, design the CTA as the last scene. Keep existing legacy templates on edits.
+The closing CTA is the last scene. On edits of an older video keep its template and its own components.
 Use the matching local Remotion reference for technical work, only the section needed. Resolve under
 `.claude/skills/remotion-<topic>/` or its Codex mirror. Use `markup` for motion and layout, `captions` for
 subtitles, `maps` for maps, `multimedia` for media processing and `render` for export issues.
@@ -71,7 +77,8 @@ Consult `remotion-best-practices` only when unsure. Project gates, kit and app c
 Run `make draft P=projects/<slug>` once after the batch. It prepares cached voice, validates anchors,
 audits the full timeline and produces labeled review sheets. Keep the approved script intact if timing
 runs long. Adjust pauses or visual holds within the brief and report any remaining mismatch.
-Inspect the indicated sheets once using `docs/style/expert-review.md`. Use the full sheets for the
+Inspect the indicated sheets once using `docs/style/expert-review.md`. Accepted scene templates need no new
+style review: check fit (crop, overflow, text over a face) and look closely at scenes using a pending one. Use the full sheets for the
 first review or if the prior version was never inspected. For an edit focus on changed shots, their
 transitions and the exact requested frame if needed. For unchanged visuals verify only the affected
 audio, timing or metadata. Never infer audio quality from stills.
@@ -90,4 +97,6 @@ Keep claims, sources and credits for knowledge videos.
 Present the checked draft and wait for the owner's export decision. Once requested, run `make render P=projects/<slug>`
 at full quality once the draft passes. Use the next version, then do the rule 7 delivery checks once.
 Point to Bản render and give the path. For preview edits use Editor and skip intermediate MP4s.
-On acceptance commit storyboard and script, update the concept verdict, and record learning per rule 11.
+Export accepts the pending scene templates the video uses; when the creator dislikes one, run
+`python3 tools/scenes.py reject <Id> --reason "..."` so it is never offered again.
+On acceptance commit storyboard and script, and record learning per rule 11.

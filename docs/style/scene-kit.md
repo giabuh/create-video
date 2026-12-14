@@ -1,20 +1,12 @@
-# Scene Kit Style Rules (Bespoke Videos)
+# Scene Kit Style Rules
 
 Read `studio/src/kit/CATALOG.md` (not the kit source) before coding. Default template for new vertical videos is `free`.
 
-## 1. Style First
-- After script approval, search by the viewer's goal with `node tools/recipes.mjs "tạo bài quảng cáo từng bước"` (substitute the actual intent). The Library and CLI share the Vietnamese Shotcraft index. Use `--all` for more than five matches. Watch the relevant action, inspect its source and use other references only for gaps. Treat duration and intensity as suggestions.
-- In STYLE.md link the selected examples and describe the intended change on screen, voice cue, focal point, position on the actual footage and time to read after motion settles. Recompose for the target aspect ratio. Use original footage, colors, lettering and motion. Preserve the approved visual idea without prescribing the same object or card in every shot.
-- Before writing any scene component, write `studio/src/videos/<slug>/STYLE.md`:
-  1. Type system (display + body + size floor >= 2.6% of short side).
-  2. Palette derived from `brands/<brand>/brand.json`.
-  3. Shape language (corners, strokes, shadows) and one surface texture.
-  4. Motion token values (`enter`, `exit = enter/2`, `stagger`, ease curve, spring).
-  5. Caption style (template `free` sits captions on the platform safe bottom automatically).
-  6. Sound plan (music mood, SFX accents).
-  7. One coherent visual idea. Check `docs/style/concepts.md` for prior use and avoid repeating the previous video's signature.
-- Write `studio/src/videos/<slug>/style.ts` exporting `export const K = makeTokens({...})` plus palette/surface helpers. Every component of the video imports `K` from `./style` — never invent ad-hoc springs or durations.
-- Render one style frame first, inspect it, and fix any issues before building the rest of the scenes. Reuse it on revisions.
+## 1. Where scenes come from
+New videos are assembled from scene templates under a video style (CLAUDE.md rule 6, `python3 tools/scenes.py find`).
+To build a new scene template read `studio/src/scenes/README.md`, which holds the token rule and the binding taste
+rules. No per-video STYLE.md, style.ts or style frame. The sections below apply to every scene and to edits of
+older videos built from per-video components.
 
 ## 2. Composition & Scene Form
 - **One hero per moment:** one focal subject or headline at a time; supporting elements step back.
