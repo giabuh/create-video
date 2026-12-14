@@ -23,7 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import {Link, matchPath, useLocation} from 'react-router';
-import {variantCommand} from '../../shared/variants.ts';
+import {variantCommand, variantSkill} from '../../shared/variants.ts';
 import type {AccessMode, ChatEvent, ChatMeta, Engine} from '../../shared/types.ts';
 import {Button, ConfirmDialog, Dialog, DropdownMenu, IconButton, Select, Spinner, Textarea, toast} from '../ui/index.ts';
 import {
@@ -403,10 +403,11 @@ export function ChatBody({
     if (!direct && (!files.length || variant) && onVariantRequest?.(t, () => {
       // The confirmation can outlive this view or create the first chat in the project.
       if (stored(key, '') === text) keep(key, '');
+      if (uploads.get(key) === files) uploads.delete(key);
       write(cur => cur.text === text && (cur.key === key || !chatId) ? {...cur, text: '', files: []} : cur);
     }, files)) return;
     if (variant) {
-      toast({title: 'Mở video nguồn trong trình dựng rồi gửi lại /variant.', tone: 'info'});
+      toast({title: 'Mở video nguồn trong trình dựng rồi gửi lại /' + variantSkill + '.', tone: 'info'});
       return;
     }
     const match = /^\/([\w-]+)(?:\s+([\s\S]*))?$/.exec(t);

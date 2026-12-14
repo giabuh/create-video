@@ -1,4 +1,4 @@
-import {memo, useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {useNavigate, useParams, useSearchParams} from 'react-router';
 import {useProject} from '../../api/hooks.ts';
 import {Film, PanelRightClose} from 'lucide-react';
@@ -68,6 +68,12 @@ function EditorBody({sender}:{sender:React.MutableRefObject<ProjectSender|null>}
   const variants=useVariants(slug,overview);
   const group=variants.data;
   const variantActions=useRef<VariantActions|null>(null);
+  const requestVariant = useCallback<VariantActions['request']>(
+    (text, clear, files) => variantActions.current?.request(text, clear, files) ?? false, [],
+  );
+  const variantNames = useMemo(() => group && group.variants.length > 1
+    ? Object.fromEntries(group.variants.map(v => [v.slug, variantLabel(group, v)]))
+    : undefined, [group]);
   const script = useScript(slug);
   const withScript = hasScript(script.data);
   const {state}=useFeedback();
@@ -195,8 +201,8 @@ function EditorBody({sender}:{sender:React.MutableRefObject<ProjectSender|null>}
             }}
           />
           {narrow && <Button size="sm" variant="ghost" icon={<PanelRightClose size={16} />} onClick={() => setMobileChat(false)}>Về {overview?'tổng quan':pane === 'script' ? 'kịch bản' : 'video'}</Button>}
-          <EditorChat onVariantRequest={(text,clear,files)=>variantActions.current?.request(text,clear,files)??false} sender={sender} projectRoot={group?.root} overview={overview}
-           variantNames={group&&group.variants.length>1 ? Object.fromEntries(group.variants.map(v=>[v.slug,variantLabel(group,v)])) : undefined} active={visible} autoFocus={false} onPane={jump} />
+          <EditorChat onVariantRequest={requestVariant} sender={sender} projectRoot={group?.root} overview={overview}
+           variantNames={variantNames} active={visible} autoFocus={false} onPane={jump} />
         </aside>
       </div>
     </div>

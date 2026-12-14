@@ -80,6 +80,27 @@ it('shares a video, then splits only the chosen Page with its own editable sourc
   expect(script.beats[0].text).toBe('first');
 });
 
+it('keeps logos and confirmed phone numbers separate in a batch of quick copies', async () => {
+  const {dir, change} = await fixture();
+  const pages = [
+    {id: 'a', name: 'Page A', logo: 'a.png', phone: '1234'},
+    {id: 'b', name: 'Page B', logo: 'b.png'},
+  ];
+  await writeFile(dir + '/brands/demo/brand.json', JSON.stringify({pages}));
+  await writeFile(dir + '/brands/demo/facts.md', '- Zalo 1234 — status: đã xác nhận');
+  await writeFile(dir + '/projects/p1/storyboard.json', JSON.stringify({cta: {phone: '0000'}, scenes: []}));
+  const result = await change({action: 'create', mode: 'quick', name: 'B', pageIds: ['a', 'b'], separate: true, revision: 0});
+  expect(result.status).toBe(201);
+  const {slugs} = await result.json();
+  const drafts = await Promise.all(
+    slugs.map(async (slug: string) => JSON.parse(await readFile(dir + '/projects/' + slug + '/storyboard.json', 'utf8'))),
+  );
+  expect(drafts).toMatchObject([
+    {pageLogo: 'a.png', cta: {phone: '1234'}},
+    {pageLogo: 'b.png', cta: {phone: '0000'}},
+  ]);
+});
+
 it('records individual Facebook publications by render and Page without assigning later exports', async () => {
   const {dir, get, change} = await fixture();
   await writeFile(

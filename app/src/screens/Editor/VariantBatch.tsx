@@ -8,7 +8,7 @@ import {isLive, useJobs} from '../../api/events.ts';
 import {qk} from '../../api/hooks.ts';
 import type {ProjectSender} from '../../shell/ChatBody.tsx';
 import {Button, Dialog, Field, Input, Textarea, toast} from '../../ui/index.ts';
-import {APPROVE_MESSAGE, canApprove, STATUS_TEXT} from './scriptView.ts';
+import {APPROVE_MESSAGE, canApprove, searchable, STATUS_TEXT} from './scriptView.ts';
 import s from './VariantBatch.module.css';
 
 type Variant = {slug: string; name: string; pages: string[]; status: string; published: boolean};
@@ -17,18 +17,24 @@ const actions = {
   change: {
     confirm: (n: number) => 'Gửi yêu cầu cho ' + n + ' video',
     title: 'Cập nhật thông tin',
+    success: (n: number) => 'Đã gửi yêu cầu cho ' + n + ' video',
+    checkbox: 'Chọn chỉnh sửa',
     icon: Replace,
     hint: 'Tìm nội dung cũ rồi chọn các video cần sửa. Bản đã xuất và bài đăng được giữ nguyên.',
   },
   approve: {
     confirm: (n: number) => 'Duyệt ' + n + ' kịch bản',
     title: 'Duyệt kịch bản',
+    success: (n: number) => 'Đã duyệt ' + n + ' kịch bản',
+    checkbox: 'Chọn duyệt kịch bản',
     icon: FileCheck2,
     hint: 'Xem lời đọc và phần chữ của từng video. Trợ lý sẽ tiếp tục dựng các bản được duyệt.',
   },
   export: {
     confirm: (n: number) => 'Xuất ' + n + ' video',
     title: 'Xuất video đã kiểm tra',
+    success: (n: number) => 'Đã xếp hàng xuất ' + n + ' video',
+    checkbox: 'Tôi đã xem và muốn xuất bản nháp này',
     icon: Film,
     hint: 'Xem bản nháp và đánh dấu từng video muốn xuất. Mỗi video sẽ có một bản MP4 mới.',
   },
@@ -37,13 +43,7 @@ type Action = keyof typeof actions;
 type Review = {revision: string; lines: string[]; notices: string[]; blocked?: string; sheets?: string[]};
 type Results = {frames: string[]; reviewReady: boolean; audit: {revision: string; errors: unknown[]} | null};
 const base = (slug: string) => '/projects/' + encodeURIComponent(slug);
-const searchable = (value: string) =>
-  value
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .replaceAll('đ', 'd')
-    .replace(/[^\p{L}\d]/gu, '');
+const searchKey = (value: string) => searchable(value).replace(/[^\p{L}\d]/gu, '');
 const line = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(' · ');
 
 function motionText(props: unknown): string[] {
@@ -154,7 +154,7 @@ function BatchDialog({action, variants, root, sender, onRefresh, close}: Props &
       queryFn: ({signal}: {signal: AbortSignal}) => loadReview(slug, action, signal),
     })),
   });
-  const term = searchable(search);
+  const term = searchKey(search);
   const rows = variants.map((v, i) => {
     const {slug} = v;
     const query = queries[i],
@@ -173,12 +173,12 @@ function BatchDialog({action, variants, root, sender, onRefresh, close}: Props &
         ? 'Đang xử lý video này.'
         : query.error?.message || (query.isFetching ? 'Đang tải…' : review?.blocked || waiting);
     const checked = !!review && !blocked && selected[slug] === review.revision;
-    const lines = review?.lines.filter((text) => !term || searchable(text).includes(term)) ?? [];
+    const lines = review?.lines.filter((text) => !term || searchKey(text).includes(term)) ?? [];
     return {v, query, review, blocked, checked, lines};
   });
   const targets = rows.filter((row) => row.checked);
   const n = targets.length;
-  const confirm = actions[action].confirm(n);
+  const labels = actions[action];
 
   async function submit() {
     const route = sender.current;
@@ -231,15 +231,7 @@ function BatchDialog({action, variants, root, sender, onRefresh, close}: Props &
     setSelected({});
     onRefresh();
     if (!Object.keys(failures).length) {
-      toast({
-        title:
-          action === 'approve'
-            ? 'Đã duyệt ' + n + ' kịch bản'
-            : action === 'export'
-              ? 'Đã xếp hàng xuất ' + n + ' video'
-              : 'Đã gửi yêu cầu cho ' + n + ' video',
-        tone: 'success',
-      });
+      toast({title: labels.success(n), tone: 'success'});
       close();
     }
   }
@@ -248,8 +240,8 @@ function BatchDialog({action, variants, root, sender, onRefresh, close}: Props &
     <Dialog
       open
       size="lg"
-      title={actions[action].title}
-      description={actions[action].hint}
+      title={labels.title}
+      description={labels.hint}
       onOpenChange={(open) => {
         if (!open && !pending) close();
       }}
@@ -265,7 +257,7 @@ function BatchDialog({action, variants, root, sender, onRefresh, close}: Props &
             disabled={!n || (action === 'change' && !message.trim())}
             onClick={submit}
           >
-            {confirm}
+            {labels.confirm(n)}
           </Button>
         </>
       }
@@ -303,16 +295,7 @@ function BatchDialog({action, variants, root, sender, onRefresh, close}: Props &
               {action === 'change' && !lines.length && (
                 <p className={s.meta}>{term ? 'Không tìm thấy nội dung khớp.' : 'Chưa có lời đọc hoặc chữ hiển thị.'}</p>
               )}
-              {((action === 'change' && !term) || (action === 'approve' && review.blocked)) && lines.length > 0 ? (
-                <details>
-                  <summary>Xem nội dung</summary>
-                  {lines.map((text, i) => (
-                    <p key={i}>{text}</p>
-                  ))}
-                </details>
-              ) : (
-                lines.map((text, i) => <p key={i}>{text}</p>)
-              )}
+              <ReviewLines lines={lines} collapsed={(action === 'change' && !term) || (action === 'approve' && !!review.blocked)} />
               {review.notices.map((text, i) => (
                 <p key={i} className={s.notice}>
                   {text}
@@ -348,15 +331,21 @@ function BatchDialog({action, variants, root, sender, onRefresh, close}: Props &
               checked={checked}
               onChange={() => setSelected((prev) => ({...prev, [v.slug]: checked ? '' : review!.revision}))}
             />
-            {blocked ||
-              (action === 'export'
-                ? 'Tôi đã xem và muốn xuất bản nháp này'
-                : action === 'approve'
-                  ? 'Chọn duyệt kịch bản'
-                  : 'Chọn chỉnh sửa')}
+            {blocked || labels.checkbox}
           </label>
         </section>
       ))}
     </Dialog>
+  );
+}
+
+function ReviewLines({lines, collapsed}: {lines: string[]; collapsed: boolean}) {
+  const content = lines.map((text, i) => <p key={i}>{text}</p>);
+  if (!collapsed || !lines.length) return content;
+  return (
+    <details>
+      <summary>Xem nội dung</summary>
+      {content}
+    </details>
   );
 }

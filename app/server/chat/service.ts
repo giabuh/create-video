@@ -14,8 +14,7 @@ import {repoRoot} from '../paths.ts';
 import {videoWorkflow} from './videoWorkflow.ts';
 import {variantInstructions, variantRoot} from '../variants.ts';
 import {addSuggestions, projectInstructions, studioResponse, updateWorkspace} from '../workspace.ts';
-import {variantCommand} from '../../shared/variants.ts';
-import {codexPrompt, listSkills} from './skills.ts';
+import {skillPrompt} from './skills.ts';
 import {appendEvent, readEvents, readIndex, updateIndex} from './store.ts';
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -317,19 +316,12 @@ export class ChatService {
       at: Date.now(),
       ...(m.images.length ? {images: m.images} : {}),
     };
-    const current = this.#runs.get(id);
     const codex = chat.engine === 'codex';
-    // Claude's streamed input and resumed threads can receive a slash command as plain text.
-    const text = variantCommand.test(m.text)
-      ? 'Đọc ' + (codex ? '.agents' : '.claude') + '/skills/variant/SKILL.md và làm theo. ' + m.text.replace(variantCommand, '')
-      : codex && m.text.startsWith('/')
-        ? codexPrompt(
-            m.text,
-            (await listSkills(repoRoot())).map(k => k.name),
-          )
-        : m.text;
+    const text = mode !== 'queue' && m.text.startsWith('/') ? await skillPrompt(repoRoot(), chat.engine, m.text) : m.text;
+    const current = this.#runs.get(id);
     // There is no edit target in overview. Explicit variant actions submit an ordinary targeted turn.
     const access = m.overview ? 'read' : m.access ?? 'workspace';
+    const editableSlug = access === 'read' ? null : slug;
     if (mode === 'steer') {
       if (current && (current.slug !== slug || !!current.overview !== !!m.overview))
         throw conflict('Lượt đang chạy thuộc biến thể khác. Hãy xếp hàng.');
@@ -392,12 +384,12 @@ export class ChatService {
       }
       if (e.kind === 'text') {
         run.draft = '';
-        const studio = slug && !m.overview && access!=='read' && studioResponse(e.text);
-        if (slug && studio) {
+        const studio = editableSlug && studioResponse(e.text);
+        if (editableSlug && studio) {
           const raw = e.text;
           writes = writes.then(async () => {
             try {
-              const {accepted} = await addSuggestions(slug, chat.engine, studio.data);
+              const {accepted} = await addSuggestions(editableSlug, chat.engine, studio.data);
               e = {kind: 'text', text: accepted ? studio.summary : 'Đề xuất đã cũ, trùng hoặc thiếu dữ liệu. Nội dung hiện tại được giữ nguyên.'};
             } catch { e = {kind:'text',text:raw}; }
           }).then(async () => {
@@ -458,7 +450,7 @@ export class ChatService {
       const work = async () => {
         let key: string | undefined;
         try {
-          if (slug && access !== 'read') key = await withSlugLock(slug, () => beginCheckpoint(id, slug));
+          if (editableSlug) key = await withSlugLock(editableSlug, () => beginCheckpoint(id, editableSlug));
           await execute({
             sessionId: codex ? (chat.threadId ?? '') : id,
             resume: codex ? !!chat.threadId : chat.started,
@@ -481,7 +473,7 @@ export class ChatService {
             systemAppend:
               systemAppend(m.overview ? '/overview' : slug ? '/p/' + slug : m.screen, m.overview ? null : slug) +
               (!m.overview ? await videoWorkflow(slug, chat.engine, m.text, access) : '') +
-              (slug && !m.overview && access!=='read' ? await projectInstructions(slug) : '') +
+              (editableSlug ? await projectInstructions(editableSlug) : '') +
               (slug ? '\n' + await variantInstructions(slug, !!m.overview) + '\n' : '') +
               ' Use structured questions when a choice is needed.' +
               ' Stay within the selected project. Follow the script approval gate. Respect permission mode ' +

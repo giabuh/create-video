@@ -1,5 +1,6 @@
 import {useQuery} from '@tanstack/react-query';
 import type {LibraryResponse, ProjectDetail, SceneSpec, ScriptPayload, VoiceInfo} from '../../shared/types.ts';
+import {variantSkill} from '../../shared/variants.ts';
 import {api} from '../api/client.ts';
 import {qk} from '../api/hooks.ts';
 import {matchSkills, type SkillItem} from './skillPicker.ts';
@@ -34,10 +35,10 @@ export function suggestions(text: string, skills: SkillItem[], references: Sugge
   if (ref) return references.filter(r => (r.name + ' ' + r.description).toLowerCase().includes(ref[1].toLowerCase())).slice(0, 60);
   const all = [
     ...skills.filter(k => k.name === 'make-reel'),
-    ...skills.filter(k => k.name === 'variant'),
+    ...skills.filter(k => k.name === variantSkill),
     ...Object.entries(actions).map(([name, description]) => ({name, description})),
     ...Object.entries(prompts).map(([name, description]) => ({name, description})),
-    ...skills.filter(k => k.name !== 'make-reel' && k.name !== 'variant'),
+    ...skills.filter(k => k.name !== 'make-reel' && k.name !== variantSkill),
   ];
   return matchSkills(text, all) ?? [];
 }

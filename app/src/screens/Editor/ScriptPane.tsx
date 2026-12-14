@@ -9,7 +9,7 @@ import {DirectionArt, DirectionTools} from './DirectionTools.tsx';
 import {useScript, useScriptAction, type ScriptAction} from '../../api/script.ts';
 import {Button, Chip, ErrorState, IconButton, Popover, Skeleton, toast} from '../../ui/index.ts';
 import type {ScriptBeat, ScriptFinding} from '../../../shared/types.ts';
-import {APPROVE_MESSAGE, STATUS_TEXT, canApprove, chooseMessage, findingsFor} from './scriptView.ts';
+import {APPROVE_MESSAGE, STATUS_TEXT, canApprove, chooseMessage, findingsFor, searchable} from './scriptView.ts';
 import s from './ScriptPane.module.css';
 
 const BRIEF_ROWS: [key: 'audience' | 'need' | 'promise' | 'action', label: string][] = [
@@ -17,7 +17,6 @@ const BRIEF_ROWS: [key: 'audience' | 'need' | 'promise' | 'action', label: strin
 ];
 const KIND: Record<string, string> = {ad: 'Quảng cáo', intro: 'Giới thiệu khóa học', knowledge: 'Chia sẻ kiến thức'};
 const FORM: Record<string, string> = {short: 'bản ngắn', long: 'bản dài'};
-const searchable = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('đ', 'd');
 const seconds = new Intl.NumberFormat('vi-VN', {maximumFractionDigits: 1});
 const secs = (n: number) => `${seconds.format(n)} giây`;
 

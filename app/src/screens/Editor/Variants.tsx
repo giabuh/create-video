@@ -1,23 +1,28 @@
 import {useImperativeHandle, useEffect, useRef, useState, type RefObject} from 'react';
-import {useQuery, useQueryClient} from '@tanstack/react-query';
+import {queryOptions, useQuery, useQueryClient} from '@tanstack/react-query';
 import {Link, useNavigate} from 'react-router';
 import {Check, Clapperboard, ExternalLink, GitBranch, LayoutGrid, Plus, Settings2} from 'lucide-react';
 import {api} from '../../api/client.ts';
 import {BrandPages} from '../Settings/BrandPages.tsx';
 import {qk, useBrands, useWorkflow} from '../../api/hooks.ts';
 import {Button, Dialog, Field, Input, Select, VideoThumb, toast} from '../../ui/index.ts';
-import {modes, variantCommand, type VariantGroup, type VariantMode, type VariantView} from '../../../shared/variants.ts';
+import {modes, variantCommand, variantSkill, type VariantGroup, type VariantMode, type VariantView} from '../../../shared/variants.ts';
 import type {ProjectSender} from '../../shell/ChatBody.tsx';
 import {useEditor} from './EditorContext.tsx';
+import {searchable} from './scriptView.ts';
 import {VariantBatch} from './VariantBatch.tsx';
 import s from './Variants.module.css';
 
 const url = (slug: string) => '/projects/' + encodeURIComponent(slug) + '/variants';
-const keys = ['variants'];
+const variantQuery = (slug: string) =>
+  queryOptions({
+    queryKey: [...qk.variants, slug],
+    queryFn: ({signal}) => api<VariantGroup>(url(slug), {signal}),
+  });
+
 export function useVariants(slug: string, overview: boolean) {
   return useQuery({
-    queryKey: [...keys, slug],
-    queryFn: ({signal}) => api<VariantGroup>(url(slug), {signal}),
+    ...variantQuery(slug),
     refetchOnMount: 'always',
     refetchInterval: overview ? 8000 : false,
   });
@@ -57,6 +62,19 @@ export function variantLabel(g: VariantGroup, v: VariantView) {
     : [v.name, ...names].join(' · ');
 }
 
+function eligibleSources(g: VariantGroup, splitting: boolean, page?: string) {
+  return g.variants.filter(
+    (v) => v.status !== 'broken' && (!splitting || (v.pageIds.length > 1 && (!page || v.pageIds.includes(page)))),
+  );
+}
+
+function newVariantPrompt(slug: string, prompt: string) {
+  if (!variantCommand.test(prompt))
+    return 'Biến thể đã được tạo. Chỉ thực hiện phần nội dung trên bản mới này. Yêu cầu ban đầu của tôi: ' + prompt;
+  const brief = prompt.replace(variantCommand, '') || 'Đề xuất hướng phù hợp cho bản này.';
+  return `/${variantSkill} Bản mới đã được tạo tại projects/${slug}. Chỉ làm trên bản này theo lựa chọn đã xác nhận. ${brief}`;
+}
+
 type ActionProps = {g: VariantGroup; intent: Intent; close(): void; done(slugs: string[]): void; update(next: Intent): void};
 function ActionDialog({g, intent, close, done, update}: ActionProps) {
   const {action, source, page} = intent;
@@ -65,19 +83,11 @@ function ActionDialog({g, intent, close, done, update}: ActionProps) {
     splitting = action === 'split',
     posting = action === 'post';
   const one = posting || splitting;
-  const [ids, setIds] = useState<string[]>(() =>
-    one
-      ? page
-        ? [page]
-        : splitting
-          ? []
-          : source.pageIds.slice(0, 1)
-      : action === 'assign'
-        ? [...new Set([...source.pageIds, ...(page ? [page] : [])])]
-        : page
-          ? [page]
-          : [],
-  );
+  const [ids, setIds] = useState<string[]>(() => {
+    if (action === 'assign') return [...new Set([...source.pageIds, ...(page ? [page] : [])])];
+    if (page) return [page];
+    return posting ? source.pageIds.slice(0, 1) : [];
+  });
   const [separate, setSeparate] = useState(true);
   const [name, setName] = useState('');
   const [version, setVersion] = useState(source.versions[0]);
@@ -87,9 +97,7 @@ function ActionDialog({g, intent, close, done, update}: ActionProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [revision] = useState(g.revision);
-  const sources = g.variants.filter(
-    (v) => v.status !== 'broken' && (!splitting || (v.pageIds.length > 1 && (!page || v.pageIds.includes(page)))),
-  );
+  const sources = eligibleSources(g, splitting, page);
   const selectable = creating || splitting || intent.fromToolbar;
   const needsSource = selectable && (intent.choose || !sources.some((v) => v.slug === source.slug));
   const labels = {
@@ -256,7 +264,6 @@ const unassigned = (g: VariantGroup) => g.pages.filter((p) => !g.variants.some((
 function ProductionStatus({video: v}: {video: VariantView}) {
   const {data} = useWorkflow(v.slug);
   const step = data?.stages[data.current - 1];
-  if (v.status !== 'approved') return <span>{status[v.status]}</span>;
   if (!step || (data?.current === 6 && v.sameAsExport)) return v.versions.length ? null : <span>{status[v.status]}</span>;
   return (
     <span>
@@ -278,22 +285,18 @@ function Proposal({video: v, group: g}: {video: VariantView; group: VariantGroup
       <summary>{base ? 'So với ' + base.name : 'Xem hướng kể và hình ảnh'}</summary>
       {base && <p>Nguồn · {base.hook || base.name}</p>}
       {v.mode && <p>{modeHelp[v.mode]}</p>}
-      {v.proposals?.map((d) => (
-        <div key={d.id}>
-          <p>
-            <b>{d.hook}</b> · {d.premise}
-          </p>
-          {d.why && <p>{d.why}</p>}
-          {repeated(d.hook).length > 0 && (
+      {v.proposals?.map((d) => {
+        const matches = repeated(d.hook);
+        return (
+          <div key={d.id}>
             <p>
-              Trùng mở đầu với{' '}
-              {repeated(d.hook)
-                .map((x) => x.name)
-                .join(', ')}
+              <b>{d.hook}</b> · {d.premise}
             </p>
-          )}
-        </div>
-      ))}
+            {d.why && <p>{d.why}</p>}
+            {matches.length > 0 && <p>Trùng mở đầu với {matches.map((x) => x.name).join(', ')}</p>}
+          </div>
+        );
+      })}
       {shots.length > 0 && <p>Hình ảnh · {shots.join(' · ')}</p>}
       {sameMusic.length > 0 && <p>Dùng cùng nhạc với {sameMusic.map((x) => x.name).join(', ')}</p>}
     </details>
@@ -432,7 +435,7 @@ function Overview({
               <div className={s.content}>
                 <div className={s.meta}>
                   <b>{names.join(', ') || 'Chưa gán Page'}</b>
-                  <ProductionStatus video={v} />
+                  {v.status === 'approved' ? <ProductionStatus video={v} /> : <span>{status[v.status]}</span>}
                   {latest && (
                     <span className={s.ok}>
                       <Check size={15} />
@@ -542,9 +545,9 @@ export function VariantWorkspace({
   const active = g.variants.find((v) => v.slug === slug)!;
   const pending = unassigned(g);
   const version = detail.versions[0]?.name;
-  const refresh = () => void qc.invalidateQueries({queryKey: keys});
+  const refresh = () => void qc.invalidateQueries({queryKey: qk.variants});
   useEffect(() => {
-    if (active.status !== 'broken' && version !== active.versions[0]) void qc.invalidateQueries({queryKey: keys});
+    if (active.status !== 'broken' && version !== active.versions[0]) void qc.invalidateQueries({queryKey: qk.variants});
   }, [version, active.versions, active.status, qc]);
   useEffect(() => {
     tabs.current?.querySelector('[aria-current]')?.scrollIntoView({inline: 'nearest', block: 'nearest'});
@@ -561,11 +564,7 @@ export function VariantWorkspace({
     void save
       .flush()
       .then(async () => {
-        const fresh = await qc.fetchQuery({
-          queryKey: [...keys, slug],
-          staleTime: 0,
-          queryFn: ({signal}) => api<VariantGroup>(url(slug), {signal}),
-        });
+        const fresh = await qc.fetchQuery({...variantQuery(slug), staleTime: 0});
         const source = fresh.variants.find((v) => v.slug === next.source.slug);
         if (!source || fresh.revision !== g.revision) throw new Error('Danh sách đã thay đổi. Hãy chọn lại video.');
         setIntent({...next, source});
@@ -574,11 +573,10 @@ export function VariantWorkspace({
   };
   useImperativeHandle(actions, () => ({
     request(text, clear, attachments) {
-      const normalized = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replaceAll('đ', 'd');
+      const normalized = searchable(text);
       const pageNumber = normalized.match(/\bpage\s*(?:thu\s*)?(\d+)\b/);
-      const matches = g.pages
-        .filter((p) => text.toLowerCase().includes(p.name.toLowerCase()))
-        .sort((a, b) => b.name.length - a.name.length);
+      const lower = text.toLowerCase();
+      const matches = g.pages.filter((p) => lower.includes(p.name.toLowerCase()));
       const named = matches.filter(
         (p) => !matches.some((x) => x !== p && x.name.length > p.name.length && x.name.toLowerCase().includes(p.name.toLowerCase())),
       );
@@ -610,14 +608,12 @@ export function VariantWorkspace({
       }
       const split = pageEdit && (page ? candidates[0]?.pageIds.length > 1 : active.pageIds.length > 1);
       if (!newVideo && !split) return false;
-      const sources = g.variants.filter(
-        (v) => v.status !== 'broken' && (!split || (v.pageIds.length > 1 && (!page || v.pageIds.includes(page.id)))),
-      );
+      const sources = eligibleSources(g, split, page?.id);
       const source = sources.find((v) => v.slug === slug) ?? sources[0];
       if (!source) return false;
       edit({
         source,
-        choose: sources.length > 1 && (overview || (!!page && g.variants.filter((v) => v.pageIds.includes(page.id)).length > 1)),
+        choose: sources.length > 1 && (overview || candidates.length > 1),
         action: split ? 'split' : 'create',
         mode: command ? mode : undefined,
         attachments,
@@ -744,20 +740,7 @@ export function VariantWorkspace({
             if (intent.prompt) {
               const chat = sender.current;
               for (const id of slugs) {
-                if (
-                  !chat?.ready ||
-                  !(await chat.sendTo(
-                    id,
-                    variantCommand.test(intent.prompt)
-                      ? '/variant Bản mới đã được tạo tại projects/' +
-                          id +
-                          '. Chỉ làm trên bản này theo lựa chọn đã xác nhận. ' +
-                          (intent.prompt.replace(variantCommand, '') || 'Đề xuất hướng phù hợp cho bản này.')
-                      : 'Biến thể đã được tạo. Chỉ thực hiện phần nội dung trên bản mới này. Yêu cầu ban đầu của tôi: ' +
-                          intent.prompt,
-                    intent.attachments,
-                  ))
-                ) {
+                if (!chat?.ready || !(await chat.sendTo(id, newVariantPrompt(id, intent.prompt), intent.attachments))) {
                   toast({title: 'Đã tạo bản riêng. Chưa gửi được yêu cầu cho trợ lý.', tone: 'error'});
                   return;
                 }

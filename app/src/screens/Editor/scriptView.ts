@@ -1,6 +1,8 @@
 import type {ScriptCheck, ScriptDirection, ScriptFinding, ScriptPayload, ScriptStatus} from '../../../shared/types.ts';
 import {needsFrameReview, type Workspace} from '../../../shared/workspace.ts';
 
+export const searchable = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('đ', 'd');
+
 export type Pane = 'script' | 'video';
 
 export const STATUS_TEXT: Record<ScriptStatus, string> = {

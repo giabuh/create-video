@@ -8,6 +8,11 @@ import {withSlugLock} from '../slugLock.ts';
 import {describe, addVariants, pageSelection, saveGroup, readGroup, variantGroup, variantRoot} from '../variants.ts';
 import {bodyOf, HttpError, needEditable, needProject, type Deps} from './util.ts';
 
+function isPostUrl(value: unknown): value is string {
+  const url = typeof value === 'string' ? URL.parse(value) : null;
+  return url?.protocol === 'https:' && /(^|\.)(facebook\.com|fb\.watch|fb\.com)$/.test(url.hostname);
+}
+
 export function variantRoutes({chat, jobs}: Deps) {
   const app = new Hono();
   const path = '/projects/:slug/variants';
@@ -39,14 +44,7 @@ export function variantRoutes({chat, jobs}: Deps) {
           new Date(date).toISOString().slice(0, 10) !== date
         )
           throw new HttpError(400, 'Ngày đăng không hợp lệ.');
-        if (
-          url !== undefined &&
-          (typeof url !== 'string' ||
-            !URL.canParse(url) ||
-            new URL(url).protocol !== 'https:' ||
-            !/(^|\.)(facebook\.com|fb\.watch|fb\.com)$/.test(new URL(url).hostname))
-        )
-          throw new HttpError(400, 'Nhập đường dẫn bài đăng Facebook dùng https.');
+        if (url !== undefined && !isPostUrl(url)) throw new HttpError(400, 'Nhập đường dẫn bài đăng Facebook dùng https.');
         // Both the app and CLI count this reservation even after the MP4 and snapshot are removed.
         await writeFile(safeJoin('projects', slug, version + '.facebook'), '', {flag: 'wx'}).catch((e) => {
           if (e.code !== 'EEXIST') throw e;
@@ -76,20 +74,15 @@ export function variantRoutes({chat, jobs}: Deps) {
           throw new HttpError(400, 'Kiểm tra tên và cách tạo biến thể.');
         if (chat.projectBusy(slug) || jobs.hasLive((j) => j.project === slug))
           throw new HttpError(409, 'Đợi bản nguồn hoàn tất tác vụ.');
-        if (b.sourceRevision !== undefined && b.sourceRevision !== (await describe(source)).sourceRevision)
+        if (b.sourceRevision !== undefined && b.sourceRevision !== (await describe(source, false)).sourceRevision)
           throw new HttpError(409, 'Bản nguồn vừa thay đổi. Đóng cửa sổ và xem lại trước khi tạo.');
         const sets = b.separate === true && pageIds.length > 1 ? pageIds.map((id) => [id]) : [pageIds];
         const name = b.name.trim();
-        const slugs = await addVariants(
-          root,
-          group,
-          sets.map((ids, i) => ({
-            name: sets.length === 1 ? name : name + ' · ' + (i + 1),
-            pageIds: ids,
-            mode: b.mode as VariantMode,
-            source: slug,
-          })),
-        );
+        const slugs = await addVariants(root, group, pages, {
+          source: slug,
+          mode: b.mode as VariantMode,
+          targets: sets.map((ids, i) => ({name: sets.length === 1 ? name : name + ' · ' + (i + 1), pageIds: ids})),
+        });
         return c.json({slug: slugs[0], slugs}, 201);
       }
       throw new HttpError(400, 'Thao tác không hợp lệ.');

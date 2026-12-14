@@ -112,7 +112,7 @@ export function projectRoutes({jobs, worker, chat}: Deps): Hono {
       await writeFile(safeJoin('projects', slug, 'storyboard.json'), JSON.stringify(sb, null, 2) + '\n', {flag: 'wx'});
       // a new video starts at the script: the agent fills this in, prepare() refuses voice until it is approved
       await writeFile(safeJoin('projects', slug, 'script.json'), JSON.stringify({version: 1, status: 'brief'}, null, 2) + '\n', {flag: 'wx'});
-      if(pageIds.length) await planPages(slug,resolvedBrand,pageIds);
+      if(pageIds.length) await planPages(slug,resolvedBrand,pageIds,pages);
     } catch(error) {
       await rm(dir,{recursive:true,force:true});
       throw error;

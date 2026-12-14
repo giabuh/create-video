@@ -16,6 +16,7 @@ export const qk = {
   workspace: (slug: string) => ['workspace', slug] as const,
   history: (slug: string) => ['history', slug] as const,
   historyUsage: ['history-usage'],
+  variants: ['variants'] as const,
   workflow: (slug: string) => ['workflow', slug] as const,
   script: (slug: string) => ['script', slug] as const,
 } as const;

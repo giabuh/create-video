@@ -1,7 +1,8 @@
 import type {ScriptDirection} from './types.ts';
 import type {BrandPage} from './pages.ts';
 
-export const variantCommand = /^\/variant(?:\s+|$)/i;
+export const variantSkill = 'variant';
+export const variantCommand = new RegExp('^/' + variantSkill + '(?:\\s+|$)', 'i');
 
 export const modes = {quick: 'Nhanh', creative: 'Sáng tạo', fresh: 'Hoàn toàn mới'};
 export type VariantMode = keyof typeof modes;

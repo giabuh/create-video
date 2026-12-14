@@ -69,7 +69,7 @@ function PageDialog({summary, initial, close}: {summary: BrandSummary; initial: 
       }
       const updated = editing ? pages.map(p => p.id === page.id ? next : p) : [...pages, next];
       await save.mutateAsync({id, baseMtime: mtime, brand: {...brand, pages: updated}});
-      void qc.invalidateQueries({queryKey:['variants']});
+      void qc.invalidateQueries({queryKey:qk.variants});
       toast({title: 'Đã lưu Page', tone: 'success'});
       close();
     } catch (e) {
