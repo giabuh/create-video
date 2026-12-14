@@ -1,4 +1,5 @@
 import rows from './recipes.json' with {type: 'json'};
+import {fold} from './search.ts';
 
 // Vietnamese editorial notes for the Shotcraft snapshot linked below. Timing is a suggested starting point.
 const source =
@@ -32,11 +33,7 @@ export const recipes = rows.map((row) => ({
 export type Recipe = (typeof recipes)[number];
 
 function normalize(s: string) {
-  return s
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .replaceAll('đ', 'd')
+  return fold(s)
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 }
