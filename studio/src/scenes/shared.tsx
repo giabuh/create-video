@@ -3,7 +3,7 @@
 import React from 'react';
 import {AbsoluteFill} from 'remotion';
 import {fitFontSize, useFontsLoaded} from '../fit';
-import {Footage, useKit} from '../kit';
+import {Credit, Footage, useKit} from '../kit';
 import {useStyle, type VideoStyle} from '../styles';
 
 /** Line height of display text: the bundled fonts need about 1.28em for stacked Vietnamese diacritics; 1.2 plus mask padding keeps them. */
@@ -43,11 +43,22 @@ export const emphasisType = (s: VideoStyle): React.CSSProperties => ({
   fontSize: '1.06em', letterSpacing: '-0.01em',
 });
 
-/** Full-frame cover footage with a slow move: scale goes from -> to over the layer, around the focus point. */
+/** Cover footage with a slow move (scale and x% shift given per frame by the caller), around the focus point. Pair it with MediaCredit. */
 export const Backdrop: React.FC<{src: string; from?: number; focus: [number, number]; scale: number; x?: number; style?: React.CSSProperties}> = ({src, from, focus, scale, x = 0, style}) => (
   <AbsoluteFill style={{overflow: 'hidden', ...style}}>
     <AbsoluteFill style={{transform: `translateX(${x}%) scale(${scale})`, transformOrigin: `${focus[0] * 100}% ${focus[1] * 100}%`}}>
-      <Footage src={src} from={from} focus={focus} />
+      <Footage src={src} from={from} focus={focus} credit="none" />
     </AbsoluteFill>
   </AbsoluteFill>
 );
+
+/** Credit of web media (nothing for local footage), unscaled, in the right corner of the content zone the text leaves free. */
+export const MediaCredit: React.FC<{src: string; at: 'top' | 'bottom'}> = ({src, at}) => {
+  const {content} = useKit();
+  return (
+    <div style={{position: 'absolute', left: content.x, top: content.y, width: content.w, height: content.h, display: 'flex',
+      justifyContent: 'flex-end', alignItems: at === 'top' ? 'flex-start' : 'flex-end'}}>
+      <Credit src={src} />
+    </div>
+  );
+};

@@ -6,7 +6,7 @@ import {Content, auditRole, enterAt, exitAt, itemTime, itemsAtShape, useKit, use
 import {choice, lines, media, numDefault, optText, z, type MotionProps} from '../../motion/schema';
 import {useStyle} from '../../styles';
 import {defineScene} from '../define';
-import {Backdrop, displayType, emphasisType, splitMark, useFitLines} from '../shared';
+import {Backdrop, MediaCredit, displayType, emphasisType, splitMark, useFitLines} from '../shared';
 
 const schema = z.object({
   layout: choice('Bố cục', ['low', 'stacked'], 'low', {low: 'Chữ nằm dưới', stacked: 'Chữ xếp tầng'}),
@@ -33,9 +33,9 @@ const Low: React.FC<P> = ({lines: raw, mark, itemTimes, layerSeconds, area}) => 
   const out = exitAt(t, layerSeconds, K);
   return (
     <AbsoluteFill>
-      {/* a local shade from just above the text down to the frame edge (landscape: fading out to the right); the rest of the footage stays untouched */}
-      <div {...auditRole('decorative')} style={{position: 'absolute', left: 0, right: 0, bottom: 0, top: content.y + content.h - textH - size * 2, opacity: enterAt(t, 0, K, 0.8) * out,
-        background: `linear-gradient(to top, ${s.color.scrim} 35%, transparent)`,
+      {/* a local shade centred on the text block, fading out above and below it (landscape: also to the right); the rest of the footage stays untouched */}
+      <div {...auditRole('decorative')} style={{position: 'absolute', left: 0, right: 0, top: content.y + content.h - textH - size * 2.2, height: textH + size * 4.2, opacity: enterAt(t, 0, K, 0.8) * out,
+        background: `linear-gradient(to bottom, transparent, ${s.color.scrim} 45%, ${s.color.scrim} 62%, transparent)`,
         maskImage: wide ? 'linear-gradient(to right, black 45%, transparent 85%)' : undefined}} />
       <Content style={{display: 'flex', alignItems: 'flex-end', opacity: out}}>
         <div style={{position: 'relative', paddingLeft: pad, marginBottom: size * 0.25, width: boxW, whiteSpace: oneRow ? 'nowrap' : undefined, color: s.color.inkOnMedia, textShadow: `0 2px 26px ${s.color.scrim}`, ...displayType(s, size)}}>
@@ -111,6 +111,7 @@ const OpeningLine: React.FC<P> = (p) => {
   return (
     <AbsoluteFill style={{background: s.color.ground}}>
       <Backdrop src={p.src} from={p.from} focus={[p.focusX, p.focusY]} scale={scale} />
+      <MediaCredit src={p.src} at={p.layout === 'low' ? 'top' : 'bottom'} />
       {p.layout === 'low' ? <Low {...p} /> : <Stacked {...p} />}
     </AbsoluteFill>
   );

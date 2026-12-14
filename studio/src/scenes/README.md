@@ -43,7 +43,6 @@ Sizes are fractions of `useKit().short` or of the fitted font size, never fixed 
 8. Both formats (1080x1920 and 1920x1080) unless `formats` says otherwise; branch on `area.width > area.height`.
 
 ## Still-check loop (do not skip: tests cannot judge a look)
-
 1. Regenerate the registry: `cd tools && python3 -m reel.scenes_index`, then `cd studio && npx tsc --noEmit`.
 2. Write the sample props to a file, e.g. `/tmp/p.json`:
    `{"group":"scene","name":"<Id>","style":"sang","seconds":4,"format":"doc","props":{...meta.example,"layout":"<id>"}}`
