@@ -55,6 +55,7 @@ it('is absent on a video that carries no style and uses no scene template', asyn
   await show({scenes: [{id: 's1', say: 'một'}]});
   await settle();
   expect(trigger()).toBeNull();
+  expect(fetchApi.mock.calls.some(([p]) => p === '/api/scene-templates')).toBe(false); // an old video does not run the library tool
 });
 
 it('lists every style, the default for this kind of video first, and saves a choice after flushing local edits', async () => {

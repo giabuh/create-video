@@ -9,15 +9,15 @@ import s from './SceneTemplates.module.css';
 
 /** "Mẫu cảnh: <name> · <layout>" for a scene built from a scene template, with "Loại mẫu này": the template is rejected
  *  in the library, then the assistant is asked to redo this scene. Shows nothing while the library is unknown. */
-export function SceneTemplateLine({scene, index}: {scene: SceneSpec; index: number}): React.JSX.Element | null {
-  const library = useSceneTemplates();
+export function SceneTemplateLine({scene, index, onAsk}: {scene: SceneSpec; index: number; onAsk?(): void}): React.JSX.Element | null {
+  const use = sceneTemplateOf(scene);
+  const library = useSceneTemplates(!!use);
   const decision = useSceneDecision();
   const {notes, request, show} = useFeedback();
   const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState('');
   const [failed, setFailed] = useState(false);
   const [sending, setSending] = useState(false);
-  const use = sceneTemplateOf(scene);
   const t = use && library.data?.templates.find((x) => x.id === use.id);
   if (!use || !t) return null;
   const layout = t.layouts.find((l) => l.id === use.layout)?.title;
@@ -32,10 +32,11 @@ export function SceneTemplateLine({scene, index}: {scene: SceneSpec; index: numb
   const reject = () => {
     if (busy) return;
     setFailed(false);
-    decision.mutate({id: t.id, action: 'reject', reason}, {
-      onSuccess: () => { setAsking(false); askRedo(reason); setReason(''); },
-      onError: () => setFailed(true), // the tool's own text stays in the server log
-    });
+    // chained on the promise, not on this component: the request is filed even if the line is gone when the reject returns
+    decision.mutateAsync({id: t.id, action: 'reject', reason}).then(
+      () => { setAsking(false); askRedo(reason); setReason(''); },
+      () => setFailed(true), // the tool's own text stays in the server log
+    );
   };
   return (
     <div className={s.line}>
@@ -48,7 +49,7 @@ export function SceneTemplateLine({scene, index}: {scene: SceneSpec; index: numb
         waiting ? <span className={s.state}>Yêu cầu dựng lại cảnh đang chờ gửi. <Button size="sm" onClick={show}>Xem và gửi</Button></span>
           : asked.length ? <span className={s.state}>Đã nhờ trợ lý dựng lại cảnh này.</span>
           : <Button size="sm" loading={sending} loadingText="Đang gửi…" onClick={() => askRedo(t.reason)}>Nhờ trợ lý dựng lại cảnh</Button>
-      ) : !asking && <Button size="sm" onClick={() => { setAsking(true); setFailed(false); }}>Loại mẫu này</Button>}
+      ) : !asking && <Button size="sm" onClick={() => { onAsk?.(); setAsking(true); setFailed(false); }}>Loại mẫu này</Button>}
       {asking && t.status !== 'rejected' && (
         <form className={s.form} onSubmit={(e) => { e.preventDefault(); reject(); }}>
           <p>Mẫu sẽ không được gợi ý cho video sau, và trợ lý dựng lại cảnh này bằng mẫu khác.</p>

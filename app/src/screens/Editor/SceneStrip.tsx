@@ -4,7 +4,7 @@ import {useSceneTemplates} from '../../api/hooks.ts';
 import {fmtClock, fmtSec} from '../../ui/index.ts';
 import {useEditor} from './EditorContext.tsx';
 import {sceneLabel, sceneRange} from './editorState.ts';
-import {sceneTemplateOf} from './sceneTemplateUse.ts';
+import {sceneTemplateOf, usesVideoStyle} from './sceneTemplateUse.ts';
 import {Thumb} from './SceneThumb.tsx';
 import s from './SceneStrip.module.css';
 
@@ -34,7 +34,7 @@ function follow(chip: HTMLButtonElement, progress: number, cache: React.RefObjec
 export const SceneStrip = memo(function SceneStrip({ref}: {ref: React.Ref<SceneStripHandle>}): React.JSX.Element | null {
   const {storyboard, renderProps, seekToScene} = useEditor();
   // scene templates still waiting for a decision; nothing is marked while the library is unknown
-  const library = useSceneTemplates().data;
+  const library = useSceneTemplates(usesVideoStyle(storyboard)).data;
   const fresh = useMemo(() => new Set(library?.templates.filter((t) => t.status === 'pending').map((t) => t.id)), [library]);
   const stripRef = useRef<HTMLDivElement>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());

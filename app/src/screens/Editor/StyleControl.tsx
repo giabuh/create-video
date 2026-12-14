@@ -13,14 +13,15 @@ import s from './SceneTemplates.module.css';
  *  project history; the Editor then adopts the new storyboard as one undo step and rebuilds the preview. */
 export function StyleControl({className}: {className?: string}): React.JSX.Element | null {
   const {slug, storyboard, save} = useEditor();
-  const library = useSceneTemplates();
+  const shown = usesVideoStyle(storyboard);
+  const library = useSceneTemplates(shown);
   const kind = useScript(slug).data?.script?.kind;
   const chatBusy = !!useChatBusy(slug);
   const change = useSetVideoStyle(slug);
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const styles = library.data?.styles ?? [];
-  if (!styles.length || !usesVideoStyle(storyboard)) return null;
+  if (!styles.length || !shown) return null;
   // a video without a style of its own is drawn in the studio's default; with a single style that can only be this one
   const current = storyboard.videoStyle ?? (styles.length === 1 ? styles[0].id : null);
   const title = styles.find((st) => st.id === current)?.title;

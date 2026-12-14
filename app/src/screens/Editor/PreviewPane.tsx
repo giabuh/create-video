@@ -232,7 +232,8 @@ export default memo(function PreviewPane({lastPosition, jump}: {lastPosition: Re
   }
 
   // once on screen: in the scene panel while it is open, else under the scene row (the panel cannot be opened on a phone)
-  const templateLine = scene && <SceneTemplateLine key={scene.id} scene={scene} index={sceneIndex} />;
+  const templateLine = scene && <SceneTemplateLine key={scene.id} scene={scene} index={sceneIndex}
+    onAsk={() => playerRef.current?.pause()} />; // the row follows the playhead: hold it on the scene being decided
   const inPanel = editing && !!scene && !(focus && ['music', 'sfx', 'shot', 'layer'].includes(focus.kind));
   const panel = !editing ? null : focus?.kind === 'music' ? <MusicPanel />
     : focus?.kind === 'sfx' ? <SoundPanel target={focus} />

@@ -75,6 +75,20 @@ it('rejects the template, then asks the assistant to redo that scene', async () 
   expect(button('Loại mẫu này')).toBeUndefined();
 });
 
+it('files the request even when the line is gone before the reject returns, and pauses playback when asked', async () => {
+  const onAsk = vi.fn();
+  act(() => root.render(<QueryClientProvider client={qc}><SceneTemplateLine scene={scene} index={1} onAsk={onAsk} /></QueryClientProvider>));
+  await settle();
+  click('Loại mẫu này');
+  expect(onAsk).toHaveBeenCalledTimes(1);
+  act(() => button('Loại mẫu này')!.click());
+  show({id: 's3', say: 'cảnh khác'}); // the playhead moved on before the server answered
+  await settle();
+  expect(fetchApi.mock.calls.some(([p]) => p === '/api/scene-templates/Alpha/reject')).toBe(true);
+  expect(feedback.request).toHaveBeenCalledTimes(1);
+  expect(feedback.request).toHaveBeenCalledWith({label: 'Cảnh 2 · Loại mẫu cảnh', scene: 's2'}, expect.stringContaining('Câu mở đầu trên hình quay'));
+});
+
 it('a failed reject shows a fixed line with a retry and sends nothing', async () => {
   rejectFails = true;
   show();

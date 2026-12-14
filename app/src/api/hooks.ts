@@ -106,7 +106,9 @@ export function useDeleteLibraryEntry(history = ''): UseMutationResult<void, Htt
 }
 
 export const useSamples = () => useGet<SamplesResponse>(qk.samples, '/samples');
-export const useSceneTemplates = () => useGet<SceneTemplatesResponse>(qk.sceneTemplates, '/scene-templates');
+/** Each read runs tools/scenes.py on the server: a screen that may not need the library passes `enabled`. */
+export const useSceneTemplates = (enabled = true): UseQueryResult<SceneTemplatesResponse> =>
+  useQuery({queryKey: qk.sceneTemplates, queryFn: ({signal}) => api<SceneTemplatesResponse>('/scene-templates', {signal}), enabled});
 /** Accept, reject or restore a scene template. Not optimistic: the list changes only once the server has recorded the decision. */
 export function useSceneDecision(): UseMutationResult<SceneTemplate, HttpError, {id: string; action: SceneAction; reason?: string}> {
   const qc = useQueryClient();

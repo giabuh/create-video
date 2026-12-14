@@ -11,7 +11,7 @@ import {NoteButton, useFeedback} from './Feedback.tsx';
 import {useChatBusy} from '../../api/chat.ts';
 import {useScript} from '../../api/script.ts';
 import {useEditor, type EditorCtx} from './EditorContext.tsx';
-import {pendingUsed} from './sceneTemplateUse.ts';
+import {pendingUsed, usesVideoStyle} from './sceneTemplateUse.ts';
 import {DeleteProjectDialog} from '../Projects/DeleteProjectDialog.tsx';
 import s from './TopBar.module.css';
 
@@ -94,7 +94,7 @@ export const TopBar = memo(function TopBar({stage,chatVisible,onChat,project,ove
     void save.flush().then(() => startRender.mutateAsync()).catch((e: unknown) => toast({title: 'Không bắt đầu được render', description: e instanceof Error ? e.message : String(e), tone: 'error'}));
   };
   // export accepts the pending scene templates the video uses: the creator sees which ones first
-  const library = useSceneTemplates().data;
+  const library = useSceneTemplates(usesVideoStyle(storyboard)).data;
   const fresh = useMemo(() => pendingUsed(storyboard, library?.templates ?? []), [storyboard, library]);
   const ask = () => (stale.length || fresh.length ? setConfirm(true) : doRender());
   // a finished render may have accepted them: re-read the library so "Mẫu mới" does not linger
