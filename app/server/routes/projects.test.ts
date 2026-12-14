@@ -92,6 +92,39 @@ describe('projects routes', () => {
     expect((await post({name: 'Sq2', template: 'explainer', format: 'toString'})).status).toBe(400);
   });
 
+  it('kind: ad and knowledge start a free-template video, any format, script.json carries the kind', async () => {
+    const root = await makeTestRoot();
+    const {req} = setup();
+    const post = (json: object) => req('/api/projects', {method: 'POST', json});
+    expect((await post({name: 'Qc doc', kind: 'ad', format: 'doc'})).status).toBe(201);
+    const ad = await (await req('/api/projects/qc-doc')).json();
+    expect(ad.storyboard.data).toEqual({scenes: [], template: 'free'});
+    expect(ad.size).toEqual({width: 1080, height: 1920});
+    expect(JSON.parse(await readFile(path.join(root, 'projects', 'qc-doc', 'script.json'), 'utf8'))).toEqual({version: 1, status: 'brief', kind: 'ad'});
+
+    expect((await post({name: 'Kt ngang', kind: 'knowledge', format: 'ngang', videoStyle: 'paper'})).status).toBe(201);
+    const kn = await (await req('/api/projects/kt-ngang')).json();
+    expect(kn.storyboard.data).toEqual({scenes: [], template: 'free', video: {width: 1920, height: 1080}, videoStyle: 'paper'});
+    expect(kn.size).toEqual({width: 1920, height: 1080});
+    expect(JSON.parse(await readFile(path.join(root, 'projects', 'kt-ngang', 'script.json'), 'utf8'))).toEqual({version: 1, status: 'brief', kind: 'knowledge'});
+
+    expect((await post({name: 'Qc ngang', kind: 'ad', format: 'ngang'})).status).toBe(201);
+    const bad = await post({name: 'Bad kind', kind: 'story'});
+    expect(bad.status).toBe(400);
+    expect((await post({name: 'Bad kind 2', kind: 'toString'})).status).toBe(400);
+    expect((await post({name: 'Bad style', kind: 'ad', videoStyle: '../x'})).status).toBe(400);
+    await expect(readFile(path.join(root, 'projects', 'bad-kind', 'script.json'), 'utf8')).rejects.toThrow();
+  });
+
+  it('legacy body with template still works and its script.json has no kind', async () => {
+    const root = await makeTestRoot();
+    const {req} = setup();
+    expect((await req('/api/projects', {method: 'POST', json: {name: 'Cu', template: 'fast-cut'}})).status).toBe(201);
+    const d = await (await req('/api/projects/cu')).json();
+    expect(d.storyboard.data).toEqual({scenes: [], template: 'fast-cut'});
+    expect(JSON.parse(await readFile(path.join(root, 'projects', 'cu', 'script.json'), 'utf8'))).toEqual({version: 1, status: 'brief'});
+  });
+
   it('storyboard PUT with baseMtime, stale, legacy mix ignored, traversal', async () => {
     const root = await makeTestRoot();
     const {req} = setup();

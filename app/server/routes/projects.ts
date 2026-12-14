@@ -84,15 +84,19 @@ export function projectRoutes({jobs, worker, chat}: Deps): Hono {
     const slug = slugify(b.name);
     slugParam(slug, 'name');
     const sb: Storyboard = {scenes: []};
-    const template = optStr(b.template, 'template'), brand = optStr(b.brand, 'brand'), voice = optStr(b.voice, 'voice');
+    if (b.kind !== undefined && b.kind !== 'ad' && b.kind !== 'knowledge') throw new HttpError(400, 'Loại video không hợp lệ (ad hoặc knowledge)');
+    const kind = b.kind as 'ad' | 'knowledge' | undefined;
+    // a kind always starts on the internal "free" frame; legacy bodies (tests, variants) still send a template
+    const template = optStr(b.template, 'template') ?? (kind ? 'free' : undefined), videoStyle = optStr(b.videoStyle, 'videoStyle'), brand = optStr(b.brand, 'brand'), voice = optStr(b.voice, 'voice');
     if (template) sb.template = template;
     if (brand) sb.brand = brand;
     if (voice) sb.voice = voice;
+    if (videoStyle) (sb as Storyboard & {videoStyle?: string}).videoStyle = videoStyle;
     if (b.format !== undefined) {
       if (typeof b.format !== 'string' || !Object.hasOwn(FORMATS, b.format)) throw new HttpError(400, 'Khổ video không hợp lệ (doc hoặc ngang)');
       const size = FORMATS[b.format];
       if (size) {
-        if (template !== 'explainer') throw new HttpError(400, 'Chỉ mẫu explainer mới chọn được khổ ngang');
+        if (!kind && template !== 'explainer') throw new HttpError(400, 'Chỉ mẫu explainer mới chọn được khổ ngang');
         sb.video = size;
       }
     }
@@ -111,7 +115,7 @@ export function projectRoutes({jobs, worker, chat}: Deps): Hono {
     try {
       await writeFile(safeJoin('projects', slug, 'storyboard.json'), JSON.stringify(sb, null, 2) + '\n', {flag: 'wx'});
       // a new video starts at the script: the agent fills this in, prepare() refuses voice until it is approved
-      await writeFile(safeJoin('projects', slug, 'script.json'), JSON.stringify({version: 1, status: 'brief'}, null, 2) + '\n', {flag: 'wx'});
+      await writeFile(safeJoin('projects', slug, 'script.json'), JSON.stringify({version: 1, status: 'brief', ...(kind && {kind})}, null, 2) + '\n', {flag: 'wx'});
       if(pageIds.length) await planPages(slug,resolvedBrand,pageIds,pages);
     } catch(error) {
       await rm(dir,{recursive:true,force:true});

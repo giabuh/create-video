@@ -1,13 +1,16 @@
-import {useMemo, useState} from 'react';
+import {useId, useMemo, useState} from 'react';
 import {Link, useNavigate} from 'react-router';
+import {RadioGroup} from 'radix-ui';
 import {Clapperboard, Film, FolderPlus, MoreVertical, Plus} from 'lucide-react';
 import type {ProjectStatus, ProjectSummary} from '../../../shared/types.ts';
 import {slugify} from '../../../shared/slugify.ts';
 import {useJobs} from '../../api/events.ts';
-import {useBrands, useCancelDelete, useCreateProject, useDeleteProject, useProjects, useTemplates, useVoices} from '../../api/hooks.ts';
+import {useBrands, useCancelDelete, useCreateProject, useDeleteProject, useProjects, useVoices} from '../../api/hooks.ts';
 import {Button, Chip, Dialog, DropdownMenu, EmptyState, ErrorState, Field, IconButton, Input, PageHeader, ProgressBar, Segmented, Select, Skeleton, VideoThumb, fmtRelTime, fmtSec, toast} from '../../ui/index.ts';
 import type {Tone} from '../../ui/index.ts';
 import {DeleteProjectDialog} from './DeleteProjectDialog.tsx';
+import {KINDS, loadPrefs, savePrefs} from './newVideoPrefs.ts';
+import type {VideoFormat, VideoKind} from './newVideoPrefs.ts';
 import s from './Projects.module.css';
 
 type Filter = 'all' | 'doing' | 'approved' | 'new';
@@ -79,17 +82,18 @@ function Card({p}: {p: ProjectSummary}): React.JSX.Element {
 
 export function NewDialog({open, onOpenChange, idea = ''}: {open: boolean; onOpenChange(o: boolean): void; idea?: string}): React.JSX.Element {
   const nav = useNavigate();
-  const templates = useTemplates(), brands = useBrands(), voices = useVoices();
+  const brands = useBrands(), voices = useVoices();
   const create = useCreateProject();
   const [name, setName] = useState(() => idea.replace(/\s+/g, ' ').trim().slice(0, 54));
   const [pageIds,setPageIds]=useState<string[]>([]);
-  const [tpl, setTpl] = useState<string | null>(null);
+  const [prefs] = useState(loadPrefs);
+  const kindLabel = useId();
+  const [kind, setKind] = useState<VideoKind>(prefs.kind);
   const [brand, setBrand] = useState<string | null>(null);
   const [voice, setVoice] = useState<string | null>(null);
-  const [format, setFormat] = useState<'doc' | 'ngang'>('doc');
+  const [format, setFormat] = useState<VideoFormat>(prefs.format);
   const [err, setErr] = useState<string>();
   // fall back to the server defaults (first entry marked default) until the user picks
-  const tplV = tpl ?? templates.data?.[0] ?? null;
   const brandV = brand ?? brands.data?.find((b) => b.isDefault)?.id ?? brands.data?.[0]?.id ?? null;
   const pages=brands.data?.find(b=>b.id===brandV)?.brand.pages??[];
   const voiceV = voice ?? voices.data?.find((v) => v.isDefault)?.name ?? voices.data?.[0]?.name ?? null;
@@ -98,8 +102,9 @@ export function NewDialog({open, onOpenChange, idea = ''}: {open: boolean; onOpe
   const submit = () => {
     if (!valid || create.isPending) return;
     setErr(undefined);
-    create.mutate({name: name.trim(), pageIds, template: tplV ?? undefined, brand: brandV ?? undefined, voice: voiceV ?? undefined, ...(tplV === 'explainer' ? {format} : {})}, {
+    create.mutate({name: name.trim(), pageIds, kind, format, brand: brandV ?? undefined, voice: voiceV ?? undefined}, {
       onSuccess: (p) => {
+        savePrefs(kind, format);
         if (idea) {
           try {
             sessionStorage.setItem((pageIds.length>1?'studio-plan-':'studio-idea-') + p.slug, idea);
@@ -114,14 +119,25 @@ export function NewDialog({open, onOpenChange, idea = ''}: {open: boolean; onOpe
     });
   };
   return (
-    <Dialog open={open} onOpenChange={v => { if (!create.isPending) onOpenChange(v); }} title="Dự án mới" description={idea ? 'Ý tưởng sẽ được chuyển sang bước đầu tiên để bạn xem lại.' : 'Chọn mẫu, thương hiệu và giọng đọc cho video.'}
+    <Dialog open={open} onOpenChange={v => { if (!create.isPending) onOpenChange(v); }} title="Dự án mới" description={idea ? 'Ý tưởng sẽ được chuyển sang bước đầu tiên để bạn xem lại.' : 'Chọn loại video, thương hiệu và giọng đọc.'}
       footer={<><Button variant="ghost" onClick={() => onOpenChange(false)}>Huỷ</Button><Button variant="primary" loading={create.isPending} loadingText="Đang tạo…" disabled={!valid} onClick={submit}>Tạo dự án</Button></>}>
       <form className={s.form} onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <Field label="Tên dự án" error={longName ? 'Tên thư mục tối đa 64 ký tự' : err} hint={name.trim() ? `Thư mục: projects/${slugify(name)}` : undefined}>
           <Input value={name} autoFocus onChange={(e) => { setName(e.target.value); setErr(undefined); }} placeholder="vd. Khai giảng lớp mới" />
         </Field>
-        <Field label="Mẫu"><Select value={tplV} onChange={setTpl} options={(templates.data ?? []).map((t) => ({value: t, label: t}))} placeholder="Chọn mẫu" /></Field>
-        {tplV === 'explainer' && <Field label="Khổ"><Segmented aria-label="Khổ video" value={format} onChange={(v) => setFormat(v === 'ngang' ? 'ngang' : 'doc')} options={[{value: 'doc' as const, label: 'Dọc 9:16'}, {value: 'ngang' as const, label: 'Ngang 16:9'}]} /></Field>}
+        <div className={s.kinds}>
+          <span id={kindLabel} className={s.kindLabel}>Loại video</span>
+          {/* Radix moves focus on arrow keys but selects only while the key is still held; selecting on focus makes it certain (Tab lands on the checked card) */}
+          <RadioGroup.Root className={s.kindGroup} value={kind} onValueChange={(v) => setKind(v === 'knowledge' ? 'knowledge' : 'ad')} aria-labelledby={kindLabel}>
+            {KINDS.map((k) => (
+              <RadioGroup.Item key={k.value} value={k.value} className={s.kind} onFocus={() => setKind(k.value)}>
+                <span className={s.kindMark} aria-hidden />
+                <span className={s.kindText}><b>{k.title}</b><span>{k.hint}</span></span>
+              </RadioGroup.Item>
+            ))}
+          </RadioGroup.Root>
+        </div>
+        <Field label="Khổ"><Segmented aria-label="Khổ video" value={format} onChange={(v) => setFormat(v === 'ngang' ? 'ngang' : 'doc')} options={[{value: 'doc' as const, label: 'Dọc 9:16'}, {value: 'ngang' as const, label: 'Ngang 16:9'}]} /></Field>
         <Field label="Thương hiệu"><Select value={brandV} onChange={id=>{setBrand(id);setPageIds([])}} options={(brands.data ?? []).map((b) => ({value: b.id, label: b.brand.name || b.id}))} placeholder="Chọn thương hiệu" /></Field>
         {!!pages.length&&<fieldset className={s.pageChoices}><legend>Page đăng video</legend>
           <p>Mỗi Page đã chọn có một bản riêng. Bạn cũng có thể gán sau.</p>
