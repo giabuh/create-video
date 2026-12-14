@@ -58,14 +58,17 @@ const Tag: React.FC<P> = ({term, lines: raw, itemTimes, layerSeconds, area, src,
   const k = Math.min(1, t / Math.max(0.1, layerSeconds));
   const r = s.shape.radius * 0.5;
   // two brackets stand closed under the tag, then part: the panel opens between them with the first row of the meaning;
-  // every later row is uncovered when it is said, and the brackets grow down with it
+  // every later row is uncovered when it is said, and the brackets grow down with it (vertical)
   const TOP = 0.26, BOTTOM = 0.3;
   const part = enterAt(t, at(0) - K.enter * 0.4, K, K.enter * 1.4);
   const stand = swing(Math.max(0, at(0) - K.enter * 0.4 - 0.25));
   const row = (i: number) => enterAt(t, at(i) - K.enter * 0.5, K, K.enter * 0.7);
   const byRow = !wide && body.oneRow;
+  // landscape, lines joined on one row: the brackets part as far as the end of each line when it is said
+  const w = (n: number) => widthOf(raw.slice(0, n).join(' '), 100, s.font.displayWeight, s.font.display);
+  const open = wide && body.oneRow ? raw.reduce((sum, _, i) => sum + ((w(i + 1) - w(i)) / w(raw.length)) * (i ? row(i) : part), 0) : part;
   const below = byRow ? lines.reduce((sum, _, i) => sum + (i ? (1 - row(i)) * LH : 0), 0) : 0; // rows still covered, in em
-  const shut = 'calc(' + (1 - part) * 100 + '% - ' + (1 - part) * (2 * PANEL + 0.1) + 'em)'; // how far the right bracket still is from its place
+  const shut = 'calc(' + (1 - open) * 100 + '% - ' + (1 - open) * (2 * PANEL + 0.1) + 'em)'; // how far the right bracket still is from its place
   const bracket = (right: boolean): React.CSSProperties => ({position: 'absolute', top: '0.16em', bottom: 'calc(' + below + 'em + 0.16em)', width: '0.2em', [right ? 'right' : 'left']: right ? 'calc(' + shut + ' + 0.16em)' : '0.16em',
     border: s.shape.stroke * 0.75 + 'px solid ' + s.color.accent, [right ? 'borderLeft' : 'borderRight']: 'none', transform: 'scaleY(' + stand + ')'});
   return (
@@ -82,8 +85,10 @@ const Tag: React.FC<P> = ({term, lines: raw, itemTimes, layerSeconds, area, src,
         <div style={{...displayType(s, body.size), position: 'relative', width: 'fit-content', maxWidth: panelW, color: s.color.ink, whiteSpace: body.oneRow ? 'nowrap' : undefined}}>
           <div style={{padding: TOP + 'em ' + PANEL + 'em ' + BOTTOM + 'em', borderRadius: '0 ' + r + 'px ' + r + 'px ' + r + 'px', background: s.color.surface,
             clipPath: stand > 0 ? 'inset(0 ' + shut + ' ' + below + 'em 0)' : 'inset(0 100% 0 0)'}}>
-            {/* a covered row stays blank, so the panel's bottom padding never shows the top of the next row */}
-            {lines.map((line, i) => <div key={i} style={{opacity: !byRow || i === 0 || row(i) > 0 ? 1 : 0}}>{line}</div>)}
+            {/* a line not said yet stays blank, so the padding beside the bracket never shows the start of the next one */}
+            {wide && body.oneRow
+              ? <div>{raw.map((line, i) => <span key={i} style={{opacity: i === 0 || row(i) > 0 ? 1 : 0}}>{(i ? ' ' : '') + (s.font.upper ? line.toLocaleUpperCase('vi') : line)}</span>)}</div>
+              : lines.map((line, i) => <div key={i} style={{opacity: !byRow || i === 0 || row(i) > 0 ? 1 : 0}}>{line}</div>)}
           </div>
           <div {...auditRole('decorative')} style={bracket(false)} />
           <div {...auditRole('decorative')} style={bracket(true)} />
