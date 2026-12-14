@@ -17,7 +17,8 @@ const readTools = ['Read', 'Glob', 'Grep', 'AskUserQuestion', 'TodoWrite'];
 const researchTools = ['Bash', 'WebSearch'];
 const quote = (s: string) => "'" + s.replaceAll("'", "'\\''") + "'";
 /** The shell command of the research PreToolUse hook (researchHook.ts), run with this server's node. */
-export const researchHookCommand = () => quote(process.execPath) + ' ' + quote(path.join(import.meta.dirname, 'researchHook.ts'));
+// A hook that cannot start exits 2, which blocks the call instead of letting it through.
+export const researchHookCommand = () => quote(process.execPath) + ' ' + quote(path.join(import.meta.dirname, 'researchHook.ts')) + ' || exit 2';
 // Read-only commands skip the permission callback in the CLI; the hook refuses them first (checked with CLI 2.1.346).
 const researchSettings = () => JSON.stringify({hooks: {PreToolUse: [{matcher: 'Bash', hooks: [{type: 'command', command: researchHookCommand()}]}]}});
 

@@ -82,7 +82,7 @@ if (prompt === 'resumed-with-notification') {
   assert.notEqual(flag('--session-id'), undefined);
   const [hook] = JSON.parse(flag('--settings')).hooks.PreToolUse;
   assert.equal(hook.matcher, 'Bash');
-  assert.match(hook.hooks[0].command, /researchHook\.ts'$/);
+  assert.match(hook.hooks[0].command, /researchHook\.ts' \|\| exit 2$/);
   const ask = async (id, tool_name, input) => {
     send({type: 'control_request', request_id: id, request: {subtype: 'can_use_tool', tool_name, input}});
     const reply = await read();
