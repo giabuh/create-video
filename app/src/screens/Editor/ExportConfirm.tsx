@@ -18,8 +18,9 @@ export function useTemplateLibrary(storyboards: readonly (Storyboard | undefined
   const missing = data ? missingIds(used, data) : [];
   for (const id of seen.current.keys()) if (!missing.includes(id)) seen.current.delete(id);
   for (const id of missing) if (!seen.current.has(id)) seen.current.set(id, reads);
-  const absent = new Set(missing.filter((id) => reads > seen.current.get(id)!));
-  const stale = missing.length > absent.size;
+  // while a read is running an id may be about to appear (its folder was just made): nothing counts as absent until it ends
+  const absent = new Set(isFetching ? [] : missing.filter((id) => reads > seen.current.get(id)!));
+  const stale = !isFetching && missing.length > absent.size;
   useEffect(() => { if (stale && !isFetching && !isError) void refetch(); }, [stale, isFetching, isError, refetch]);
   return {data, isError, absent, retry: () => void refetch()};
 }
