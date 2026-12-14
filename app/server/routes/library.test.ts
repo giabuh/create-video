@@ -1,4 +1,4 @@
-import {mkdir, readFile, stat, writeFile} from 'node:fs/promises';
+import {mkdir, readFile, stat, symlink, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import {makeTestRoot} from '../testRoot.ts';
@@ -82,5 +82,33 @@ describe('library routes', () => {
     expect(Object.keys(JSON.parse(await readFile(path.join(root, 'library/media-index.json'), 'utf8')))).toEqual(['a.jpg']);
     expect((await req('/api/library/media-index.json', {method: 'DELETE'})).status).toBe(400);
     expect((await req('/api/library/..%2Fconfig.json', {method: 'DELETE'})).status).toBe(400);
+  });
+});
+
+describe('GET /library/sources/:id/preview', () => {
+  const jpeg = Buffer.from([255, 216, 255, 224, 0, 16, 74, 70, 73, 70, 0, 255, 217]);
+  it('serves library/sources/<id>/preview.jpg as a nosniff jpeg', async () => {
+    const root = await makeTestRoot();
+    await mkdir(path.join(root, 'library/sources/meta-ads-3f2a91c0'), {recursive: true});
+    await writeFile(path.join(root, 'library/sources/meta-ads-3f2a91c0/preview.jpg'), jpeg);
+    const res = await setup().req('/api/library/sources/meta-ads-3f2a91c0/preview');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('image/jpeg');
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(Buffer.from(await res.arrayBuffer())).toEqual(jpeg);
+  });
+  it('404s for a bad id, a missing preview or anything but a regular preview.jpg', async () => {
+    const root = await makeTestRoot();
+    await mkdir(path.join(root, 'library/sources/ok-1'), {recursive: true});
+    await mkdir(path.join(root, 'library/sources/dir-1/preview.jpg'), {recursive: true});
+    await mkdir(path.join(root, 'library/sources/link-1'), {recursive: true});
+    await writeFile(path.join(root, 'library/secret.jpg'), jpeg);
+    await symlink(path.join(root, 'library/secret.jpg'), path.join(root, 'library/sources/link-1/preview.jpg'));
+    await mkdir(path.join(root, 'library/sources/upper'), {recursive: true});
+    await writeFile(path.join(root, 'library/sources/upper/preview.jpg'), jpeg);
+    const {req} = setup();
+    for (const id of ['Upper', 'ok.1', 'a_b', '%2e%2e', '..', 'a%2Fb', 'a'.repeat(81), 'ok-1', 'dir-1', 'link-1', 'missing'])
+      expect((await req(`/api/library/sources/${id}/preview`)).status, id).toBe(404);
+    expect((await req(`/api/library/sources/${'a'.repeat(80)}/preview`)).status).toBe(404);
   });
 });

@@ -1,4 +1,4 @@
-import {readdir, rm, stat} from 'node:fs/promises';
+import {lstat, readdir, readFile, rm, stat} from 'node:fs/promises';
 import path from 'node:path';
 import {checkReferences} from './history.ts';
 import {Hono} from 'hono';
@@ -14,6 +14,7 @@ const libName = (raw: string): string => {
   return n;
 };
 const indexFile = () => safeJoin('library', 'media-index.json');
+const SOURCE_ID_RE = /^[a-z0-9-]{1,80}$/;
 
 /** media name -> ["<slug> · <sceneId>"] over every project storyboard */
 async function usageMap(): Promise<Record<string, string[]>> {
@@ -70,6 +71,20 @@ export function libraryRoutes({jobs}: Deps): Hono {
   app.get('/library', async c => {
     const idx = await readJsonOr<LibraryIndex>(indexFile(), {});
     return c.json({...idx, usage: await usageMap()} satisfies LibraryResponse);
+  });
+
+  // Preview of a saved source for the script view: only library/sources/<id>/preview.jpg, never a symlink.
+  app.get('/library/sources/:id/preview', async c => {
+    const id = c.req.param('id');
+    const missing = () => new HttpError(404, 'Không tìm thấy ảnh xem trước.');
+    if (!SOURCE_ID_RE.test(id)) throw missing();
+    const file = safeJoin('library', 'sources', id, 'preview.jpg');
+    const ok = await Promise.all([lstat(safeJoin('library', 'sources')), lstat(safeJoin('library', 'sources', id)), lstat(file)])
+      .then(([root, dir, f]) => root.isDirectory() && dir.isDirectory() && f.isFile(), () => false);
+    if (!ok) throw missing();
+    c.header('Content-Type', 'image/jpeg');
+    c.header('X-Content-Type-Options', 'nosniff');
+    return c.body(await readFile(file).catch(() => { throw missing(); }));
   });
 
   app.put('/library/:name', async c => {

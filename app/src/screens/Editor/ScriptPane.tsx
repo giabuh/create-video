@@ -1,6 +1,6 @@
-import {memo, useLayoutEffect, useRef, useState} from 'react';
+import {memo, useId, useLayoutEffect, useRef, useState} from 'react';
 import {copyText} from '../../shell/clipboard.ts';
-import {BookOpen, Captions, Check, ChevronDown, Clock3, Copy, Image, ListOrdered, MessageSquarePlus} from 'lucide-react';
+import {BookOpen, Captions, Check, ChevronDown, Clock3, Copy, ExternalLink, Image, ListOrdered, MessageSquarePlus, Quote} from 'lucide-react';
 import {useChatBusy} from '../../api/chat.ts';
 import {useFeedback} from './Feedback.tsx';
 import {IdeaBrief, ScriptEdits, SelectableLine} from './ScriptEdits.tsx';
@@ -8,8 +8,8 @@ import {FramePreference} from './MediaStage.tsx';
 import {DirectionArt, DirectionTools} from './DirectionTools.tsx';
 import {useScript, useScriptAction, type ScriptAction} from '../../api/script.ts';
 import {Button, Chip, ErrorState, IconButton, Popover, Skeleton, toast} from '../../ui/index.ts';
-import type {ScriptBeat, ScriptFinding} from '../../../shared/types.ts';
-import {APPROVE_MESSAGE, STATUS_TEXT, canApprove, chooseMessage, findingsFor, searchable} from './scriptView.ts';
+import type {ScriptBeat, ScriptClaim, ScriptFinding, SourceInfo} from '../../../shared/types.ts';
+import {APPROVE_MESSAGE, STATUS_TEXT, beatSources, canApprove, chipTitle, chooseMessage, findingsFor, safeLink, scriptSources, searchable} from './scriptView.ts';
 import s from './ScriptPane.module.css';
 
 const BRIEF_ROWS: [key: 'audience' | 'need' | 'promise' | 'action', label: string][] = [
@@ -31,6 +31,79 @@ function Findings({errors, warnings}: {errors: ScriptFinding[]; warnings: Script
 }
 
 const number = (i: number) => String(i + 1).padStart(2, '0');
+
+const LABELS = {advice: 'Lời khuyên', bridge: 'Câu dẫn'} as const;
+const SUPPLIED: Record<string, string> = {creator: 'Bạn cung cấp', assistant: 'Trợ lý tìm'};
+/** "2026-12-14" -> "14/12/2026"; anything else as written. */
+const day = (iso: string | null | undefined) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? '');
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : iso ?? '';
+};
+const fullTitle = (title: string | null | undefined, id: string) => (title ?? '').trim() || id;
+
+function SourceChip({claim, source}: {claim: ScriptClaim; source: SourceInfo | null}): React.JSX.Element {
+  const [noPreview, setNoPreview] = useState(false);
+  const title = fullTitle(source?.title, claim.source);
+  const link = safeLink(source?.url);
+  const byline = [source?.publisher?.trim(), source?.retrieved && `lấy ngày ${day(source.retrieved)}`].filter(Boolean).join(' · ');
+  return (
+    <Popover trigger={
+      <button type="button" className={s.sourceChip} title={title} aria-label={`Nguồn: ${title}`}>
+        <Quote size={13} aria-hidden />{chipTitle(source?.title, claim.source)}
+      </button>}>
+      <div className={s.sourceCard}>
+        {source && !noPreview && (
+          <img className={s.preview} src={`/api/library/sources/${encodeURIComponent(claim.source)}/preview`} alt=""
+            loading="lazy" onError={() => setNoPreview(true)} />
+        )}
+        <div>
+          <p className={s.sourceName}>{title}</p>
+          {byline && <p className={s.meta}>{byline}</p>}
+        </div>
+        <blockquote className={s.quote}>“{claim.quote}”{typeof claim.where === 'string' && claim.where && <cite>{claim.where}</cite>}</blockquote>
+        <p className={s.claim}><b>Nhận định</b>{claim.text}</p>
+        {link && <a className={s.original} href={link} target="_blank" rel="noopener noreferrer">Mở bản gốc<ExternalLink size={14} aria-hidden /></a>}
+      </div>
+    </Popover>
+  );
+}
+
+function BeatSources({claims, label}: ReturnType<typeof beatSources>): React.JSX.Element | null {
+  if (!claims.length && !label) return null;
+  return (
+    <ul className={s.sources} aria-label="Nguồn của câu này">
+      {claims.map(({claim, source}) => <li key={claim.id}><SourceChip claim={claim} source={source} /></li>)}
+      {label && <li><span className={s.sourceLabel}>{LABELS[label]}</span></li>}
+    </ul>
+  );
+}
+
+function SourceList({list}: {list: ReturnType<typeof scriptSources>}): React.JSX.Element | null {
+  const heading = useId();
+  if (!list.length) return null;
+  return (
+    <section className={s.sourceList} aria-labelledby={heading}>
+      <h3 className={s.h} id={heading}>Nguồn đã dùng</h3>
+      <ul>
+        {list.map(src => {
+          const title = fullTitle(src.title, src.id);
+          const link = safeLink(src.url);
+          const by = SUPPLIED[(src as {addedBy?: unknown}).addedBy as string];
+          const meta = [src.publisher?.trim(), by].filter(Boolean).join(' · ');
+          return (
+            <li key={src.id}>
+              <div>
+                {link ? <a href={link} target="_blank" rel="noopener noreferrer">{title}</a> : <b>{title}</b>}
+                {meta && <span className={s.meta}>{meta}</span>}
+              </div>
+              <span className={s.cites}>{src.claims ? `${src.claims} câu trích dẫn` : 'Chưa câu nào trích'}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
 
 function ScriptOutline({beats, role, selected, onJump}: {
   beats: ScriptBeat[]; role(key: string): string; selected: string; onJump(i: number): void;
@@ -117,6 +190,7 @@ export const ScriptPane = memo(function ScriptPane({slug, line, idea, navigate}:
     );
   }
   const {script, check, titles} = p;
+  const sources = p.sources ?? {};
   const run = (v: ScriptAction, message: string) => act.mutate(v, {
     onSuccess: () => {
       navigate(v.action==='choose'?2:3);
@@ -261,12 +335,14 @@ export const ScriptPane = memo(function ScriptPane({slug, line, idea, navigate}:
                     </dl>
                   )}
                 </div>
+                {!reading && <BeatSources {...beatSources(script, sources, b.id)} />}
                 {!reading&&<ScriptEdits target="beats" item={b.id} label={'Câu '+number(i)}/>}
                 <Findings {...findingsFor(check, b.id)} />
               </li>
             ))}
           </ol>
         )}
+        {!reading && <SourceList list={scriptSources(script, sources)} />}
       </div>
 
       {script.status === 'review' && active === 'lines' && (
