@@ -13,7 +13,8 @@ Usage: python3 tools/sources.py <command> ...
   unlink projects/<slug> <claim> <beat>...                          detach beats from a claim (also beats since removed)
   label projects/<slug> <beat> advice|bridge|none                   mark a beat as advice or bridge (none removes)
   shot <id> --quote "..." [--page N] [--rect x,y,w,h]               screenshot of the quoted passage into inbox/ with a
-                                                                    Quotation sidecar (--rect: pixels, image sources only)
+                                                                    Quotation sidecar (--rect: pixels, image sources only;
+                                                                    the quote on an image source is not checked)
 Errors: one line on stderr, exit 1.
 """
 import argparse
@@ -127,9 +128,9 @@ def main(argv=None) -> int:
     lb.add_argument("value", choices=["advice", "bridge", "none"])
     sh = sub.add_parser("shot")
     sh.add_argument("id")
-    sh.add_argument("--quote", required=True)
+    sh.add_argument("--quote", required=True, help="nguyên văn đoạn trích (nguồn ảnh: không kiểm được đoạn trích)")
     sh.add_argument("--page", type=int)
-    sh.add_argument("--rect")
+    sh.add_argument("--rect", help="x,y,w,h điểm ảnh của ảnh đã xoay đúng chiều; chỉ cho nguồn ảnh")
     args = p.parse_args(argv)
 
     try:
