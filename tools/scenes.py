@@ -293,9 +293,12 @@ def new(root: Path, name: str, project: str, ideas: list[str]) -> dict:
     entry = {"status": "pending", "origin": root_slug(proj), "reason": "", "at": _today()}
 
     folder = scenes_dir / name
+    created = False
 
     def change(raw):
-        folder.mkdir()
+        nonlocal created
+        folder.mkdir()  # fails when a concurrent `new` made it first: that folder is not ours to remove
+        created = True
         write_json(folder / "meta.json", _meta_skeleton(name, list(dict.fromkeys(ideas))))
         (folder / "index.tsx").write_text(SKELETON.replace("__ID__", name), encoding="utf-8")
         raw["templates"][name] = entry
@@ -305,7 +308,8 @@ def new(root: Path, name: str, project: str, ideas: list[str]) -> dict:
         _mutate(root, change)
     except BaseException:
         # without its state entry the folder would count as pending/seed, usable by every project
-        shutil.rmtree(folder, ignore_errors=True)
+        if created:
+            shutil.rmtree(folder, ignore_errors=True)
         raise
     write_scenes_index(root)
     return {"template": {"id": name, **entry}, "folder": f"studio/src/scenes/{name}"}
@@ -374,7 +378,16 @@ def _project(arg: str) -> Path:
 
 
 def main(argv: list[str]) -> int:
-    ap = argparse.ArgumentParser(prog="scenes.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    want_json = "--json" in argv[1:]
+
+    class Parser(argparse.ArgumentParser):
+        def error(self, message):  # usage errors: exit 2, as a JSON error object under --json
+            if not want_json:
+                super().error(message)
+            print(json.dumps({"ok": False, "error": f"{self.prog}: {message}"}, ensure_ascii=False))
+            sys.exit(2)
+
+    ap = Parser(prog="scenes.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     names = ("list", "find", "new", "accept", "reject", "restore", "like", "unlike", "accept-used")
     p = {n: sub.add_parser(n) for n in names}

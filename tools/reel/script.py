@@ -181,6 +181,8 @@ def _check_beats(s: dict, pb: dict, confirmed: list[str], research: str, est: di
     knowledge = s.get("kind") == "knowledge"
     sources = confirmed + research.splitlines() if knowledge else confirmed
     idea_ids = [t["id"] for t in idea_types()]
+    if not idea_ids:
+        warnings.append(_f("idea_types_missing", "Không đọc được danh sách kiểu ý nên chưa kiểm tra được kiểu ý của từng câu."))
     for b in beats:
         idea = b.get("idea")
         if idea_ids and idea not in (None, "") and idea not in idea_ids:

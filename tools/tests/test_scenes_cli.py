@@ -231,6 +231,39 @@ def test_new_leaves_no_folder_when_the_state_write_fails(root, capsys, monkeypat
     assert not (root / "studio/src/scenes/PriceTag").exists() and not (root / "scene-library.json").exists()
 
 
+def test_new_losing_a_race_keeps_the_winners_folder(root, capsys, monkeypatch):
+    project(root, "main")
+    real = cli._mutate
+
+    def winner_first(r, change):  # a concurrent `new PriceTag` creates the folder after this call's checks
+        d = root / "studio/src/scenes/PriceTag"
+        d.mkdir(parents=True)
+        (d / "index.tsx").write_text("winner")
+        return real(r, change)
+
+    monkeypatch.setattr(cli, "_mutate", winner_first)
+    code, out = run(capsys, root, "new", "PriceTag", "--project", "main", "--idea", "offer")
+    assert code == 1
+    assert (root / "studio/src/scenes/PriceTag/index.tsx").read_text() == "winner"
+
+
+@pytest.mark.parametrize("args", [(), ("list", "--status", "nope"), ("new", "PriceTag"), ("bogus",)])
+def test_usage_errors_are_json_under_json(capsys, args):
+    with pytest.raises(SystemExit) as e:
+        cli.main(["scenes.py", *args, "--json"])
+    assert e.value.code == 2
+    out = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert out["ok"] is False and out["error"]
+
+
+def test_usage_errors_stay_text_without_json(capsys):
+    with pytest.raises(SystemExit) as e:
+        cli.main(["scenes.py", "list", "--status", "nope"])
+    assert e.value.code == 2
+    cap = capsys.readouterr()
+    assert cap.out == "" and "usage:" in cap.err
+
+
 # ---- find -------------------------------------------------------------------------------------------------------
 
 def test_find_offers_usable_templates_per_beat(root, capsys):

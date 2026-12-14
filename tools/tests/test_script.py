@@ -50,6 +50,17 @@ def test_idea_type_is_validated_per_beat():
     assert sorted(f["beat"] for f in res["warnings"] if f["rule"] == "missing_idea") == sorted([s["beats"][2]["id"], s["beats"][3]["id"]])
 
 
+def test_unreadable_idea_types_add_one_warning(monkeypatch):
+    monkeypatch.setattr(S, "IDEA_TYPES_FILE", S.IDEA_TYPES_FILE.with_name("missing-idea-types.json"))
+    s = base()
+    s["beats"][2]["idea"] = "foo"
+    res = run(s)
+    assert rules(res["warnings"]).count("idea_types_missing") == 1
+    assert "bad_idea" not in rules(res["errors"])
+    monkeypatch.undo()
+    assert "idea_types_missing" not in rules(run(base())["warnings"])
+
+
 def test_hash_changes_when_idea_changes():
     a, b = base(), base()
     a["beats"][1]["idea"] = "number"

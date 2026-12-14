@@ -97,7 +97,7 @@ def test_load_state_rejects_bad_status(root):
         load_state(root)
 
 
-@pytest.mark.parametrize("raw", ["[]", '"x"', '{"templates": [1]}'])
+@pytest.mark.parametrize("raw", ["[]", '"x"', '{"templates": [1]}', '{"likedRecipes": 5}', '{"likedRecipes": "r1"}'])
 def test_load_state_rejects_wrong_shape(root, raw):
     (root / "scene-library.json").write_text(raw)
     with pytest.raises(ValueError, match="scene-library.json"):

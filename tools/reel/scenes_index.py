@@ -105,7 +105,10 @@ def load_state(root) -> dict:
         if not isinstance(e, dict) or e.get("status", "pending") not in STATUSES:
             raise ValueError(f"{STATE_FILE}: {name} status must be one of {list(STATUSES)}")
         out[name] = {**DEFAULT_ENTRY, **e}
-    return {**raw, "templates": out, "likedRecipes": list(raw.get("likedRecipes") or [])}
+    liked = raw.get("likedRecipes") or []
+    if not isinstance(liked, list):
+        raise ValueError(f"{STATE_FILE}: likedRecipes must be a list")
+    return {**raw, "templates": out, "likedRecipes": list(liked)}
 
 
 def usable(meta_id: str, state: dict, root_slug: str) -> bool:
