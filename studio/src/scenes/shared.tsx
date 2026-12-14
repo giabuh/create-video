@@ -43,22 +43,25 @@ export const emphasisType = (s: VideoStyle): React.CSSProperties => ({
   fontSize: '1.06em', letterSpacing: '-0.01em',
 });
 
-/** Cover footage with a slow move (scale and x% shift given per frame by the caller), around the focus point. Pair it with MediaCredit. */
-export const Backdrop: React.FC<{src: string; from?: number; focus: [number, number]; scale: number; x?: number; style?: React.CSSProperties}> = ({src, from, focus, scale, x = 0, style}) => (
+/** Cover footage with a slow move (scale and x% shift given per frame by the caller) around `origin` (default: the focus point).
+ *  Its built-in credit is off because it would be scaled and clipped: always pair it with MediaCredit. */
+export const Backdrop: React.FC<{src: string; from?: number; focus: [number, number]; origin?: [number, number]; scale: number; x?: number; style?: React.CSSProperties}> = ({src, from, focus, origin = focus, scale, x = 0, style}) => (
   <AbsoluteFill style={{overflow: 'hidden', ...style}}>
-    <AbsoluteFill style={{transform: `translateX(${x}%) scale(${scale})`, transformOrigin: `${focus[0] * 100}% ${focus[1] * 100}%`}}>
+    <AbsoluteFill style={{transform: `translateX(${x}%) scale(${scale})`, transformOrigin: `${origin[0] * 100}% ${origin[1] * 100}%`}}>
       <Footage src={src} from={from} focus={focus} credit="none" />
     </AbsoluteFill>
   </AbsoluteFill>
 );
 
-/** Credit of web media (nothing for local footage), unscaled, in the right corner of the content zone the text leaves free. */
-export const MediaCredit: React.FC<{src: string; at: 'top' | 'bottom'}> = ({src, at}) => {
+/** Credit of web media (nothing for local footage), unscaled and in the style's own surface, ink and body face,
+ *  in the top or bottom right corner of the content zone (or of the box given by `style`), whichever the text leaves free. */
+export const MediaCredit: React.FC<{src: string; at: 'top' | 'bottom'; style?: React.CSSProperties}> = ({src, at, style}) => {
+  const s = useStyle();
   const {content} = useKit();
   return (
     <div style={{position: 'absolute', left: content.x, top: content.y, width: content.w, height: content.h, display: 'flex',
-      justifyContent: 'flex-end', alignItems: at === 'top' ? 'flex-start' : 'flex-end'}}>
-      <Credit src={src} />
+      justifyContent: 'flex-end', alignItems: at === 'top' ? 'flex-start' : 'flex-end', ...style}}>
+      <Credit src={src} style={{background: s.color.surface, color: s.color.ink, fontFamily: s.font.body}} />
     </div>
   );
 };

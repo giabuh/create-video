@@ -187,9 +187,9 @@ def test_real_scene_templates_are_valid():
     metas = load_scenes(REAL)
     sources = sorted((REAL / "studio/src/scenes").glob("*/index.tsx"))
     assert [f.parent.name for f in sources] == [m["id"] for m in metas]  # no component folder without a meta.json
-    for f in sources:
+    for f in sorted((REAL / "studio/src/scenes").rglob("*.tsx")):  # shared helpers follow the same token rule as templates
         found = lint_scene_source(f.read_text(encoding="utf-8"))
-        assert found == [], f"scene template {f.parent.name}: {found}"
+        assert found == [], f"{f.relative_to(REAL)}: {found}"
     for m in metas:
         src = (REAL / "studio/src/scenes" / m["id"] / "index.tsx").read_text(encoding="utf-8")
         for lay in m["layouts"]:  # the zod layout choice covers every layout id of meta.json

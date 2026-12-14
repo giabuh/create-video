@@ -14,8 +14,8 @@ template (`OpeningLine/`) before building a new one. Nothing else is needed.
   (`footage` | `image` | `none`), `formats` (`doc`, `ngang`), `seconds` [min, max], `layouts` [{id, title}],
   `example` (props for the preview clip; `"@A"` / `"@B"` are the two sample photos). Design facts only, no status.
 - `shared.tsx` (this folder): `useFitLines` (size that fits, never under the floor), `splitMark` + `emphasisType`
-  (the one emphasised phrase), `displayType`, `Backdrop` (cover footage with a slow move). Use them; add to them
-  when a second template needs the same thing. `index.ts` is generated: never edit it.
+  (the one emphasised phrase), `displayType`, `Backdrop` (cover footage with a slow move; it turns the built-in credit
+  off, so always render `MediaCredit` next to it or web media loses its attribution). `index.ts` is generated.
 
 ## Token rule
 
@@ -29,11 +29,11 @@ Sizes are fractions of `useKit().short` or of the fitted font size, never fixed 
 
 1. Real footage stays the hero: it fills the frame or most of it, cover-fit, with a slow move. Never a letterboxed
    landscape clip in a vertical frame, never a small thumbnail.
-2. Surfaces under text are light (`surface`, `ground`, `accent`) or absent. No dark panel, no full-frame dark scrim;
-   a local shade under white text on footage is the most allowed (`OpeningLine` low).
+2. Surfaces under text are light (`surface`, `ground`, `accent`) or absent. No dark panel, no scrim or shade
+   over footage: white text on footage carries its own text shadow and sits where the footage is calm (`OpeningLine` low).
 3. No small white card with small grey text, and no fake app-UI panel. Type is large: aim for 8-11% of the short
    side, and nothing under the floor (2.6%, `useFitLines` and `FitText` enforce it).
-4. Text stays inside `<Content>` (clear of platform UI and the caption band) and clear of faces. A template cannot see
+4. Text stays inside `<Content>` (clear of platform UI and the caption band) and clear of heads and faces. A template cannot see
    faces, so its layouts must put text in different places (top, bottom, side) and take `focusX` / `focusY`.
 5. Captions are white: whatever lies under the caption band must be footage, not paper.
 6. Every layout has its own entrance. Used so far: lines rising out of masks, strips unrolled from the left, a line

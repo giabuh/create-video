@@ -1,4 +1,4 @@
-// Opening line over full-frame footage. low: white lines rise out of masks at the bottom of the content zone.
+// Opening line over full-frame footage. low: one or two white lines rise out of masks in the strip between the heads and the caption band.
 // stacked: each line is a light strip of tape, stepped down the top of the frame, unrolled from the left.
 import React from 'react';
 import {AbsoluteFill, interpolate} from 'remotion';
@@ -28,17 +28,14 @@ const Low: React.FC<P> = ({lines: raw, mark, itemTimes, layerSeconds, area}) => 
   const wide = area.width > area.height;
   const pad = short * 0.04;
   const boxW = (wide ? content.w * 0.62 : content.w) - pad;
-  const {size, shown, oneRow} = useFitLines(raw, boxW, content.h * 0.48, short * 0.112);
-  const textH = oneRow ? shown.length * size * 1.2 : content.h * 0.5;
+  // a low block: people's heads are usually around mid-frame, so the text keeps to the strip just above the caption band
+  const {size, shown, oneRow} = useFitLines(raw, boxW, content.h * (wide ? 0.34 : 0.26), short * 0.112);
   const out = exitAt(t, layerSeconds, K);
   return (
     <AbsoluteFill>
-      {/* a local shade centred on the text block, fading out above and below it (landscape: also to the right); the rest of the footage stays untouched */}
-      <div {...auditRole('decorative')} style={{position: 'absolute', left: 0, right: 0, top: content.y + content.h - textH - size * 2.2, height: textH + size * 4.2, opacity: enterAt(t, 0, K, 0.8) * out,
-        background: `linear-gradient(to bottom, transparent, ${s.color.scrim} 45%, ${s.color.scrim} 62%, transparent)`,
-        maskImage: wide ? 'linear-gradient(to right, black 45%, transparent 85%)' : undefined}} />
       <Content style={{display: 'flex', alignItems: 'flex-end', opacity: out}}>
-        <div style={{position: 'relative', paddingLeft: pad, marginBottom: size * 0.25, width: boxW, whiteSpace: oneRow ? 'nowrap' : undefined, color: s.color.inkOnMedia, textShadow: `0 2px 26px ${s.color.scrim}`, ...displayType(s, size)}}>
+        <div style={{position: 'relative', paddingLeft: pad, marginBottom: size * 0.25, width: boxW, whiteSpace: oneRow ? 'nowrap' : undefined, color: s.color.inkOnMedia,
+          textShadow: `0 2px 6px ${s.color.scrim}, 0 4px 30px ${s.color.scrim}`, /* no shade over the footage: the shadow carries the text */ ...displayType(s, size)}}>
           <div {...auditRole('decorative')} style={{position: 'absolute', left: 0, top: size * 0.16, bottom: size * 0.12, width: s.shape.stroke * 1.5,
             background: s.color.accentOnMedia, transform: `scaleY(${enterAt(t, 0.1, K, K.enter * 1.6)})`, transformOrigin: 'bottom'}} />
           {shown.map((line, i) => {
@@ -106,13 +103,14 @@ const OpeningLine: React.FC<P> = (p) => {
   const s = useStyle();
   const t = useSeconds();
   const k = Math.min(1, t / Math.max(0.1, p.layerSeconds));
-  // low: slow push in; stacked: the frame settles back from a closer start
-  const scale = p.layout === 'low' ? 1.03 + 0.07 * k : 1.04 + 0.1 * (1 - enterAt(t, 0, s.motion, 1.4)) + 0.02 * k;
+  // low: slow push in around the bottom edge, which lifts heads away from the text; stacked: the frame settles back from a closer start
+  const low = p.layout === 'low';
+  const scale = low ? 1.1 + 0.06 * k : 1.04 + 0.1 * (1 - enterAt(t, 0, s.motion, 1.4)) + 0.02 * k;
   return (
     <AbsoluteFill style={{background: s.color.ground}}>
-      <Backdrop src={p.src} from={p.from} focus={[p.focusX, p.focusY]} scale={scale} />
-      <MediaCredit src={p.src} at={p.layout === 'low' ? 'top' : 'bottom'} />
-      {p.layout === 'low' ? <Low {...p} /> : <Stacked {...p} />}
+      <Backdrop src={p.src} from={p.from} focus={[p.focusX, p.focusY]} origin={low ? [p.focusX, 1] : undefined} scale={scale} />
+      <MediaCredit src={p.src} at={low ? 'top' : 'bottom'} />
+      {low ? <Low {...p} /> : <Stacked {...p} />}
     </AbsoluteFill>
   );
 };

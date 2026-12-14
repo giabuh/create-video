@@ -4,8 +4,8 @@
   "ideaTypes": [
     "opening"
   ],
-  "useWhen": "Câu mở gồm một đến ba cụm ngắn, có hình quay phủ kín khung làm nền.",
-  "avoidWhen": "Câu dài hơn 14 từ, hoặc mặt người nằm đúng vùng chữ (đổi bố cục hoặc tâm hình).",
+  "useWhen": "Câu mở gồm một hoặc hai cụm ngắn, có hình quay phủ kín khung làm nền.",
+  "avoidWhen": "Câu dài hơn 10 từ hoặc quá hai dòng; đầu người nằm đúng vùng chữ (đổi bố cục hoặc tâm hình).",
   "needs": [
     "footage"
   ],
@@ -30,12 +30,11 @@
   "example": {
     "layout": "low",
     "lines": [
-      "Học mãi",
-      "mà vẫn chưa",
+      "Học mãi mà chưa",
       "tự làm được?"
     ],
     "mark": "tự làm được",
     "src": "@B",
-    "focusX": 1
+    "focusY": 1
   }
 }
