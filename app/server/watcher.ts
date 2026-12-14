@@ -57,7 +57,7 @@ export function startWatcher(bus: EventBus): () => void {
   const manifest = path.join(root, 'app/dist/assets/preview.json');
   const built = (stat: {size: number}) => { if (stat.size) fire(manifest); };
   watchFile(manifest, {interval: 500, persistent: false}, built);
-  const rootW = watch(root, (_ev, name) => { if (name?.toString() === 'config.json') fire(path.join(root, 'config.json')); });
+  const rootW = watch(root, (_ev, name) => { const n = name?.toString(); if (n === 'config.json' || n === 'scene-library.json') fire(path.join(root, n)); });
   rootW.on('error', err => { console.error('watcher error:', err.message); rootW.close(); });
   return () => { unwatchFile(manifest, built); watchers.forEach(w => w.close()); watchers.clear(); rootW.close(); timers.forEach(clearTimeout); timers.clear(); };
 }

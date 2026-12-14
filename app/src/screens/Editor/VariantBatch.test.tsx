@@ -119,6 +119,7 @@ it('lists the new scene templates each export would accept', async () => {
 
 it('does not read the scene library when no export uses a scene template', async () => {
   await open('Xuất video đã kiểm tra');
+  expect(document.activeElement).toBe(button('Đóng')); // not the corner close button, whose tooltip would cover it
   expect(fetchApi.mock.calls.some(([p]) => p === '/api/scene-templates')).toBe(false);
   expect(document.body.textContent).not.toContain('mẫu cảnh mới');
 });

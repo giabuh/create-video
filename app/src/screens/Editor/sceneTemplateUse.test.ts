@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import type {SceneTemplate} from '../../../shared/sceneTemplates.ts';
 import type {Storyboard} from '../../../shared/types.ts';
-import {pendingUsed, rejectRequest, rejectRequestStart, sceneTemplateOf, usedTemplateIds, usesVideoStyle} from './sceneTemplateUse.ts';
+import {pendingTemplates, pendingUsed, rejectRequest, rejectRequestStart, sceneTemplateOf, usedTemplateIds, usesVideoStyle} from './sceneTemplateUse.ts';
 
 const tpl = (id: string, status: SceneTemplate['status']): SceneTemplate => ({
   id, title: 'Mẫu ' + id, ideaTypes: [], useWhen: '', avoidWhen: '', needs: [], formats: ['doc'], seconds: [3, 7], layouts: [],
@@ -31,6 +31,15 @@ describe('scene templates used by a storyboard', () => {
     const all = [tpl('Alpha', 'pending'), tpl('Beta', 'accepted'), tpl('Gamma', 'pending'), tpl('Delta', 'pending'), tpl('Omega', 'rejected')];
     expect(pendingUsed(sb, all).map((t) => t.id)).toEqual(['Alpha', 'Gamma']);
     expect(pendingUsed(sb, [])).toEqual([]);
+  });
+  it('waits for a newer list when the video uses a template the cached list does not hold', () => {
+    const data = {templates: [tpl('Alpha', 'pending'), tpl('Beta', 'accepted')], styles: [], ideaTypes: []};
+    expect(pendingTemplates(sb, {data, isError: false})).toEqual({state: 'loading', list: []});
+    expect(pendingTemplates(sb, {data, isError: true}).state).toBe('failed');
+    expect(pendingTemplates(sb, {data, isError: false, absent: new Set(['Gamma'])})).toEqual({state: 'ready', list: [data.templates[0]]});
+    const all = {...data, templates: [...data.templates, tpl('Gamma', 'pending')]};
+    expect(pendingTemplates(sb, {data: all, isError: false}).list.map((t) => t.id)).toEqual(['Alpha', 'Gamma']);
+    expect(pendingTemplates({scenes: []}, {isError: false}).state).toBe('none');
   });
   it('offers the style control only where a style applies', () => {
     expect(usesVideoStyle(sb)).toBe(true);

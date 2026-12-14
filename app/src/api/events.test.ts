@@ -27,6 +27,15 @@ describe('keysForPath', () => {
     for (const f of ['storyboard.json', 'reel-v3.mp4', 'timings.json']) expect(keysForPath(`projects/p/${f}`)).toEqual([qk.project('p'), qk.projects, qk.workflow('p')]);
     expect(keysForPath('projects')).toHaveLength(1);
   });
+
+  it('a scene template made or decided outside the app refreshes the scene template list', () => {
+    expect(keysForPath('scene-library.json')).toEqual([qk.sceneTemplates]);
+    expect(keysForPath('studio/src/scenes/Alpha/meta.json')).toEqual([qk.templates, qk.sceneTemplates]);
+    expect(keysForPath('studio/src/scenes/Alpha')).toEqual([qk.templates, qk.sceneTemplates]);
+    expect(keysForPath('studio/src/motion/X.tsx')).toEqual([qk.templates]);
+    expect(keysForPath('studio/src/videos/v/Scene.tsx')).toEqual([qk.templates, qk.workflow('v')]);
+    expect(keysForPath('studio/node_modules/x.js')).toEqual([]);
+  });
 });
 
 describe('isLive', () => {

@@ -35,7 +35,9 @@ describe('watcher', () => {
     await writeFile(path.join(dir, 'studio/src/motion/X.tsx'), 'x');
     await writeFile(path.join(dir, 'projects/p1/storyboard.json'), '{}');
     await writeFile(path.join(dir, 'config.json'), '{}');
+    await writeFile(path.join(dir, 'scene-library.json'), '{}');
     await sleep(600);
+    expect(paths).toContain('scene-library.json');
     expect(paths).toContain('studio/src/motion/X.tsx');
     expect(paths).toContain('projects/p1/storyboard.json');
     expect(paths).toContain('config.json');

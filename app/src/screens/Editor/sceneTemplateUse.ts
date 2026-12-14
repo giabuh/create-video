@@ -26,13 +26,27 @@ export function pendingUsed(sb: Storyboard, templates: SceneTemplate[]): SceneTe
   return templates.filter((t) => t.status === 'pending' && used.has(t.id));
 }
 
+/** The library list as an export confirmation sees it. `absent`: used ids the list lacks even though it was read again
+ *  after they were first found missing (export accepts only templates that exist, so these are not new templates). */
+export type TemplateLibrary = {data?: SceneTemplatesResponse; isError: boolean; absent?: ReadonlySet<string>};
+
 /** What an export of this video would accept, as far as the app knows: 'none' when it uses no scene template (no need to
- *  read the library), 'loading', 'failed' (the library could not be read) or 'ready' with the pending templates it uses. */
+ *  read the library), 'loading', 'failed' (the library could not be read) or 'ready' with the pending templates it uses.
+ *  A used id the list does not hold yet (a template made after the list was read) keeps it 'loading' until a newer read. */
 export type PendingTemplates = {state: 'none' | 'loading' | 'failed' | 'ready'; list: SceneTemplate[]};
-export function pendingTemplates(sb: Storyboard | undefined, library: {data?: SceneTemplatesResponse; isError: boolean}): PendingTemplates {
-  if (!sb || !usedTemplateIds(sb).size) return {state: 'none', list: []};
-  if (library.data) return {state: 'ready', list: pendingUsed(sb, library.data.templates)};
+export function pendingTemplates(sb: Storyboard | undefined, library: TemplateLibrary): PendingTemplates {
+  const used = sb ? usedTemplateIds(sb) : new Set<string>();
+  if (!sb || !used.size) return {state: 'none', list: []};
+  if (library.data && !missingIds(used, library.data).some((id) => !library.absent?.has(id))) {
+    return {state: 'ready', list: pendingUsed(sb, library.data.templates)};
+  }
   return {state: library.isError ? 'failed' : 'loading', list: []};
+}
+
+/** Used ids the library list does not hold. */
+export function missingIds(used: Iterable<string>, data: SceneTemplatesResponse): string[] {
+  const listed = new Set(data.templates.map((t) => t.id));
+  return [...used].filter((id) => !listed.has(id));
 }
 
 /** Videos made before video styles keep their look: the style control is for videos that carry a style or use scene templates. */

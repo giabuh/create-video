@@ -1,16 +1,33 @@
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
+import {useQueryClient} from '@tanstack/react-query';
 import type {SceneTemplate} from '../../../shared/sceneTemplates.ts';
 import type {Storyboard} from '../../../shared/types.ts';
-import {useSceneTemplates} from '../../api/hooks.ts';
+import {qk, useSceneTemplates} from '../../api/hooks.ts';
 import {Button, Dialog} from '../../ui/index.ts';
-import {pendingTemplates, usedTemplateIds, type PendingTemplates} from './sceneTemplateUse.ts';
+import {missingIds, pendingTemplates, usedTemplateIds, type PendingTemplates, type TemplateLibrary} from './sceneTemplateUse.ts';
 import s from './ExportConfirm.module.css';
 
-/** The pending scene templates this video uses; the library is read only when the video uses a scene template. */
+/** The scene library for these storyboards, read only when one of them uses a scene template. A used id missing from the
+ *  cached list (made after it was read) makes it read the list once more; only ids still missing after that are `absent`. */
+export function useTemplateLibrary(storyboards: readonly (Storyboard | undefined)[]): TemplateLibrary & {retry(): void} {
+  const used = new Set(storyboards.flatMap((sb) => (sb ? [...usedTemplateIds(sb)] : [])));
+  const {data, isError, isFetching, refetch} = useSceneTemplates(used.size > 0);
+  // how many times the list has been read; a read counts for an id only when it came after the id was first found missing
+  const reads = useQueryClient().getQueryState(qk.sceneTemplates)?.dataUpdateCount ?? 0;
+  const seen = useRef(new Map<string, number>());
+  const missing = data ? missingIds(used, data) : [];
+  for (const id of seen.current.keys()) if (!missing.includes(id)) seen.current.delete(id);
+  for (const id of missing) if (!seen.current.has(id)) seen.current.set(id, reads);
+  const absent = new Set(missing.filter((id) => reads > seen.current.get(id)!));
+  const stale = missing.length > absent.size;
+  useEffect(() => { if (stale && !isFetching && !isError) void refetch(); }, [stale, isFetching, isError, refetch]);
+  return {data, isError, absent, retry: () => void refetch()};
+}
+
+/** The pending scene templates this video uses. */
 export function usePendingTemplates(sb: Storyboard | undefined): PendingTemplates & {retry(): void} {
-  const library = useSceneTemplates(!!sb && usedTemplateIds(sb).size > 0);
-  const {data, isError, refetch} = library;
-  return useMemo(() => ({...pendingTemplates(sb, {data, isError}), retry: () => void refetch()}), [sb, data, isError, refetch]);
+  const library = useTemplateLibrary([sb]);
+  return {...pendingTemplates(sb, library), retry: library.retry};
 }
 
 /** The list an export confirmation shows: these pending scene templates are accepted into the library when the render ends. */

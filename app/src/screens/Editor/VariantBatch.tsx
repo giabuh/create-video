@@ -5,12 +5,12 @@ import type {ProjectDetail, ScriptPayload, Storyboard, VideoWorkflow} from '../.
 import {useChatRuns} from '../../api/chat.ts';
 import {api} from '../../api/client.ts';
 import {isLive, useJobs} from '../../api/events.ts';
-import {qk, useSceneTemplates} from '../../api/hooks.ts';
+import {qk} from '../../api/hooks.ts';
 import type {ProjectSender} from '../../shell/ChatBody.tsx';
 import {Button, Dialog, Field, Input, Textarea, toast} from '../../ui/index.ts';
 import {APPROVE_MESSAGE, canApprove, searchable, STATUS_TEXT} from './scriptView.ts';
-import {FreshTemplates} from './ExportConfirm.tsx';
-import {pendingTemplates, usedTemplateIds} from './sceneTemplateUse.ts';
+import {FreshTemplates, useTemplateLibrary} from './ExportConfirm.tsx';
+import {pendingTemplates} from './sceneTemplateUse.ts';
 import s from './VariantBatch.module.css';
 
 type Variant = {slug: string; name: string; pages: string[]; status: string; published: boolean};
@@ -159,7 +159,7 @@ function BatchDialog({action, variants, root, sender, onRefresh, close}: Props &
     })),
   });
   // read only when a video to export uses a scene template; until then those videos wait
-  const library = useSceneTemplates(queries.some((q) => !!q.data?.storyboard && usedTemplateIds(q.data.storyboard).size > 0));
+  const library = useTemplateLibrary(queries.map((q) => q.data?.storyboard));
   const term = searchKey(search);
   const rows = variants.map((v, i) => {
     const {slug} = v;
@@ -255,7 +255,8 @@ function BatchDialog({action, variants, root, sender, onRefresh, close}: Props &
       }}
       footer={
         <>
-          <Button size="sm" variant="ghost" disabled={pending} onClick={close}>
+          {/* first focus here, not on the close button whose tooltip would cover the corner */}
+          <Button size="sm" variant="ghost" data-autofocus disabled={pending} onClick={close}>
             Đóng
           </Button>
           <Button

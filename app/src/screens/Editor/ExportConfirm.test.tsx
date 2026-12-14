@@ -4,6 +4,7 @@ import {createRoot} from 'react-dom/client';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import type {Storyboard} from '../../../shared/types.ts';
+import {qk} from '../../api/hooks.ts';
 import {useExportConfirm} from './ExportConfirm.tsx';
 
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT = true;
@@ -123,4 +124,28 @@ it('a list that empties while the dialog is open does not start the export', asy
   await act(async () => { await qc.invalidateQueries(); await new Promise(resolve => setTimeout(resolve, 15)); });
   expect(start).not.toHaveBeenCalled();
   expect(text()).toContain('Render video này?');
+});
+
+it('reads the list again when it lacks a template the video uses (made after the list was read)', async () => {
+  qc.setQueryData(qk.sceneTemplates, {templates: [], styles: [], ideaTypes: []});
+  let release!: () => void;
+  reply = () => new Promise(resolve => { release = () => resolve(Response.json({templates: [template('pending')], styles: [], ideaTypes: []})); });
+  show(withTemplate);
+  await settle();
+  click('Bấm render');
+  expect(text()).toContain('Đang tải danh sách mẫu cảnh mới');
+  expect(button('Render')!.disabled).toBe(true);
+  await act(async () => { release(); await new Promise(resolve => setTimeout(resolve, 15)); });
+  expect(start).not.toHaveBeenCalled();
+  expect(text()).toContain('Câu mở đầu trên hình quay');
+});
+
+it('reads a list that lacks a used template only once more, then goes on without it', async () => {
+  reply = async () => Response.json({templates: [], styles: [], ideaTypes: []});
+  show(withTemplate);
+  await settle();
+  await settle();
+  expect(fetchApi.mock.calls.filter(([p]) => p === '/api/scene-templates')).toHaveLength(2);
+  click('Bấm render');
+  expect(start).toHaveBeenCalledTimes(1);
 });

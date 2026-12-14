@@ -58,8 +58,12 @@ export function keysForPath(path: string): (readonly unknown[])[] {
     case 'sfx': return [qk.sfx];
     case 'brands': return [qk.brands];
     case 'config.json': return [qk.config, qk.voices, ['workflow']];
+    case 'scene-library.json': return [qk.sceneTemplates]; // also the pending count, keyed under it
     case 'voices': return [p[1] === 'tries' ? qk.tries : qk.voices];
-    case 'studio': return p[2] === 'videos' && p[3] ? [qk.templates, qk.workflow(p[3])] : p[1] === 'src' ? [qk.templates] : [];
+    case 'studio':
+      if (p[1] !== 'src') return [];
+      if (p[2] === 'videos' && p[3]) return [qk.templates, qk.workflow(p[3])];
+      return p[2] === 'scenes' ? [qk.templates, qk.sceneTemplates] : [qk.templates]; // a scene template folder or meta.json
     default: return [];
   }
 }
