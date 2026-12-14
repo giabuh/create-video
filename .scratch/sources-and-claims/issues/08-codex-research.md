@@ -1,6 +1,6 @@
 # 08 Research turns on Codex
 
-Status: claimed
+Status: resolved
 
 Depends on: 04
 
@@ -89,3 +89,7 @@ Codex and the reason is recorded here.
     `command/exec` under the same profile, not through a model turn. In-thread evidence is the failed sandboxed `sources.py`.
   - Hooks from the user's own config.toml are not switched off for the thread (plugin hooks are, with plugins).
   - An npm-installed `codex` (a JS wrapper) would resolve the wrong directory; sandboxed commands then fail, reads stay blocked.
+
+## Answer
+
+Done in `1b8d8e2`, `1775275` on branch `codex-research`. Reviewed and approved; the main session read the diff and ran `make test` (pytest 346 passed, app 564 passed and 1 skipped, type checks clean). Research turns run on Codex under the `reel-research` profile. Residual risks are listed under Comments; the allow rules in `~/.codex/rules` are the creator's to keep narrow.
