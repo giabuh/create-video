@@ -103,7 +103,7 @@ function Clip({clip, label, none}: {clip: ScenePreview | null; label: string; no
 type Decide = (id: string, action: SceneAction, reason?: string) => void;
 type Pending = {id: string; action: SceneAction; reason?: string} | undefined;
 
-function Actions({t, decide, busy, failed, error}: {t: SceneTemplate; decide: Decide; busy: Pending; failed: Pending; error: string}): React.JSX.Element {
+function Actions({t, decide, busy, failed}: {t: SceneTemplate; decide: Decide; busy: Pending; failed: Pending}): React.JSX.Element {
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('');
   const mine = busy?.id === t.id ? busy.action : null;
@@ -113,7 +113,7 @@ function Actions({t, decide, busy, failed, error}: {t: SceneTemplate; decide: De
     <div className={s.actions}>
       {failed?.id === t.id && (
         <div className={s.failed} role="alert">
-          <span><strong>{FAILED[failed.action]}</strong> {error} Trạng thái của mẫu vẫn như cũ.</span>
+          <span><strong>{FAILED[failed.action]}</strong> Hãy thử lại.</span>
           <Button size="sm" icon={<RotateCw size={15} aria-hidden />} onClick={() => decide(t.id, failed.action, failed.reason)}>Thử lại</Button>
         </div>
       )}
@@ -146,7 +146,7 @@ function Actions({t, decide, busy, failed, error}: {t: SceneTemplate; decide: De
 const USED_MAX = 8;
 
 function Detail({t, styles, ideaTypes, onBack, ...act}: {
-  t: SceneTemplate; styles: VideoStyleInfo[]; ideaTypes: IdeaType[]; onBack?: () => void; decide: Decide; busy: Pending; failed: Pending; error: string;
+  t: SceneTemplate; styles: VideoStyleInfo[]; ideaTypes: IdeaType[]; onBack?: () => void; decide: Decide; busy: Pending; failed: Pending;
 }): React.JSX.Element {
   const [layout, setLayout] = useState(() => (t.layouts.find((l) => t.previews.some((p) => p.layout === l.id)) ?? t.layouts[0]).id);
   const [style, setStyle] = useState<string | null>(() => (styles.find((x) => t.previews.some((p) => p.layout === layout && p.style === x.id)) ?? styles[0])?.id ?? null);
@@ -217,7 +217,7 @@ export function SceneTemplatesTab(): React.JSX.Element {
   const counts = statusCounts(matched);
   const hits = useMemo(() => sortScenes(status === 'all' ? matched : matched.filter((t) => t.status === status)), [matched, status]);
 
-  if (q.isError) return <ErrorState title="Không tải được thư viện mẫu cảnh" error={q.error} onRetry={() => void q.refetch()} />;
+  if (q.isError) return <ErrorState title="Không tải được thư viện mẫu cảnh" error="Thư viện đang gặp lỗi hoặc mất kết nối. Hãy thử lại sau ít phút." onRetry={() => void q.refetch()} />;
   if (!all) {
     return (
       <div className={s.wrap} aria-busy>
@@ -231,7 +231,7 @@ export function SceneTemplatesTab(): React.JSX.Element {
   }
   if (all.length === 0) {
     return <EmptyState icon={<Clapperboard size={28} />} title="Bộ mẫu cảnh đầu tiên đang được chuẩn bị"
-      description="Khi có mẫu, bạn xem từng mẫu chuyển động ở đây rồi duyệt hoặc loại. Chỉ mẫu đã duyệt mới được dùng lại cho video sau." />;
+      description="Khi có mẫu, bạn xem từng mẫu chuyển động ở đây rồi duyệt hoặc loại. Mẫu đã loại sẽ không được gợi ý cho video sau." />;
   }
 
   // The decided template stays open while the filter still shows it; under "Chờ duyệt" the next pending one takes its place.
@@ -242,9 +242,13 @@ export function SceneTemplatesTab(): React.JSX.Element {
   const chosen = hits.find((t) => t.id === id) ?? (narrow ? undefined : hits[0]);
   const reset = () => { setQuery(''); setIdea(ANY_IDEA); setStatus('all'); setId(''); };
   const usedIdeas = ideaTypes.filter((i) => all.some((t) => t.ideaTypes.includes(i.id)));
+  const statusOptions = [
+    {value: 'all' as StatusFilter, label: `Tất cả · ${counts.all}`},
+    ...(['pending', 'accepted', 'rejected'] as const).map((v) => ({value: v as StatusFilter, label: `${STATUS[v].label} · ${counts[v]}`})),
+  ];
   const detail = chosen && (
     <Detail key={chosen.id} t={chosen} styles={q.data?.styles ?? []} ideaTypes={ideaTypes} onBack={narrow ? () => setId('') : undefined} decide={decide}
-      busy={decision.isPending ? decision.variables : undefined} failed={decision.isError ? decision.variables : undefined} error={decision.error?.message ?? ''} />
+      busy={decision.isPending ? decision.variables : undefined} failed={decision.isError ? decision.variables : undefined} />
   );
   if (narrow && detail) return <div className={s.wrap}>{detail}</div>;
 
@@ -253,12 +257,10 @@ export function SceneTemplatesTab(): React.JSX.Element {
       <div className={s.filters}>
         <Input type="search" aria-label="Tìm mẫu cảnh" placeholder="Tìm theo tên hoặc cách dùng" value={query} onChange={(e) => setQuery(e.target.value)} />
         <Select aria-label="Loại ý" value={idea} onChange={setIdea} options={[{value: ANY_IDEA, label: 'Mọi loại ý'}, ...usedIdeas.map((i) => ({value: i.id, label: i.title}))]} />
-        <div className={s.status}>
-          <Segmented<StatusFilter> aria-label="Trạng thái" value={status} onChange={setStatus} options={[
-            {value: 'all', label: `Tất cả · ${counts.all}`},
-            ...(['pending', 'accepted', 'rejected'] as const).map((v) => ({value: v, label: `${STATUS[v].label} · ${counts[v]}`})),
-          ]} />
-        </div>
+        {/* four labelled counts do not fit a phone: there the same choices are a menu, so none hides off screen */}
+        {narrow ? <Select<StatusFilter> aria-label="Trạng thái" value={status} onChange={setStatus} options={statusOptions} /> : (
+          <div className={s.status}><Segmented<StatusFilter> aria-label="Trạng thái" value={status} onChange={setStatus} options={statusOptions} /></div>
+        )}
       </div>
       {hits.length === 0 ? (
         <EmptyState icon={<SearchX size={26} />} title={matched.length === 0 ? 'Chưa tìm thấy mẫu cảnh phù hợp' : `Không có mẫu nào ${STATUS[status as SceneStatus].label.toLowerCase()}`}

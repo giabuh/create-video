@@ -96,9 +96,11 @@ describe('SceneTemplatesTab', () => {
     expect(host.querySelector('input')).toBeNull();
   });
   it('offers a retry when the library cannot be read', async () => {
-    routes['GET /scene-templates'] = () => ({status: 500, body: {error: 'Thư viện mẫu cảnh có lỗi'}});
+    routes['GET /scene-templates'] = () => ({status: 500, body: {error: 'scene template Alpha: meta.json is not valid JSON'}});
     await show(<SceneTemplatesTab />);
-    expect(host.querySelector('[role="alert"]')?.textContent).toContain('Thư viện mẫu cảnh có lỗi');
+    const failed = host.querySelector('[role="alert"]')!.textContent!;
+    expect(failed).toContain('Không tải được thư viện mẫu cảnh');
+    expect(failed).not.toMatch(/meta\.json|Alpha/); // whatever the server says, the creator reads a fixed line
     routes['GET /scene-templates'] = () => ({body: library()});
     await click(button('Thử lại'));
     expect(rows()).toHaveLength(4);
@@ -134,12 +136,12 @@ describe('SceneTemplatesTab', () => {
   });
   it('a failed accept keeps the status and offers a retry that can succeed', async () => {
     routes['GET /scene-templates'] = () => ({body: library()});
-    routes['POST /scene-templates/Also/accept'] = () => ({status: 409, body: {error: 'Không ghi được.'}});
+    routes['POST /scene-templates/Also/accept'] = () => ({status: 409, body: {error: 'Không ghi được scene-library.json.'}});
     await show(<SceneTemplatesTab />);
     await click(button('Duyệt'));
     const alert = detail()!.querySelector('[role="alert"]')!;
     expect(alert.textContent).toContain('Chưa duyệt được mẫu này.');
-    expect(alert.textContent).toContain('Không ghi được.');
+    expect(alert.textContent).not.toMatch(/scene-library|vẫn như cũ/); // no file names, and no claim about a state it cannot know
     expect(statusOptions()[1]).toBe('Chờ duyệt · 2');
     expect(button('Duyệt')).toBeTruthy();
     routes['POST /scene-templates/Also/accept'] = () => ({body: {...library().templates[3], status: 'accepted'}});
@@ -172,6 +174,7 @@ describe('SceneTemplatesTab', () => {
     await show(<SceneTemplatesTab />);
     expect(detail()).toBeNull();
     expect(rows()).toHaveLength(4);
+    expect(host.querySelector('[aria-label="Trạng thái"]')!.getAttribute('role')).toBe('combobox'); // a menu: every status is reachable
     await click(rows()[0]);
     expect(detail()!.querySelector('h3')!.textContent).toBe('Cũng chờ');
     expect(host.querySelector('input[type="search"]')).toBeNull();

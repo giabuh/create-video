@@ -1,6 +1,6 @@
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
-import {describe, expect, it} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import type {RecipeLikes, SceneTemplate, SceneTemplatesResponse} from '../../shared/sceneTemplates.ts';
 import {recipes} from '../../shared/recipes.ts';
 import {makeTestRoot} from '../testRoot.ts';
@@ -31,6 +31,8 @@ const clip = (template: string, layout: string, style: string) =>
   ({group: 'scene', name: `${template}~${layout}~${style}`, template, layout, style, title: 't', description: 'd', file: `scene/${template}~${layout}~${style}.mp4`});
 const state = async (root: string) => JSON.parse(await readFile(path.join(root, 'scene-library.json'), 'utf8')) as {templates: Record<string, {status: string; reason: string}>; likedRecipes: string[]};
 const get = async () => await (await setup().req('/api/scene-templates')).json() as SceneTemplatesResponse;
+const logged = () => vi.spyOn(console, 'error').mockImplementation(() => {});
+afterEach(() => { vi.restoreAllMocks(); });
 const post = (p: string, json?: unknown) => setup().req(`/api/scene-templates/${p}`, {method: 'POST', ...(json !== undefined && {json})});
 
 describe('GET /api/scene-templates', () => {
@@ -69,9 +71,12 @@ describe('GET /api/scene-templates', () => {
   it('a broken template folder is a 500 with the tool\'s message, not an empty library', async () => {
     const root = await library(['Alpha']);
     await put(root, 'studio/src/scenes/Alpha/meta.json', '{nope');
+    const log = logged();
     const r = await setup().req('/api/scene-templates');
     expect(r.status).toBe(500);
-    expect((await r.json() as {error: string}).error).toContain('Alpha');
+    // the creator gets a fixed line; the tool's text (folder and file names) goes to the server log
+    expect(await r.json()).toEqual({error: 'Thư viện mẫu cảnh đang gặp lỗi nên chưa mở được.'});
+    expect(log.mock.calls.flat().join(' ')).toContain('Alpha');
   });
 });
 
@@ -106,21 +111,25 @@ describe('POST /api/scene-templates/:id/accept|reject|restore', () => {
     const root = await library();
     await post('Alpha/accept');
     const before = await readFile(path.join(root, 'scene-library.json'), 'utf8');
+    const log = logged();
     const refused = await post('Alpha/restore'); // only a rejected template can be restored
     expect(refused.status).toBe(409);
-    expect((await refused.json() as {error: string}).error).toMatch(/Alpha/);
+    expect(await refused.json()).toEqual({error: 'Chưa lưu được thay đổi cho mẫu cảnh này.'});
+    expect(log.mock.calls.flat().join(' ')).toContain('Alpha');
     const unknown = await post('Nope/accept');
     expect(unknown.status).toBe(409);
-    expect((await unknown.json() as {error: string}).error).toMatch(/Nope/);
+    expect(JSON.stringify(await unknown.json())).not.toMatch(/Nope|studio|scene-library/);
     for (const bad of ['alpha', '-x', 'A.b', 'A%20--root']) expect((await post(`${bad}/accept`)).status).toBe(400);
     expect(await readFile(path.join(root, 'scene-library.json'), 'utf8')).toBe(before);
   });
   it('a corrupt state file fails the decision and is left as it is', async () => {
     const root = await library();
     await put(root, 'scene-library.json', '{nope');
+    const log = logged();
     const r = await post('Alpha/accept');
     expect(r.status).toBe(409);
-    expect((await r.json() as {error: string}).error).toBeTruthy();
+    expect(await r.json()).toEqual({error: 'Chưa lưu được thay đổi cho mẫu cảnh này.'});
+    expect(log).toHaveBeenCalled();
     expect(await readFile(path.join(root, 'scene-library.json'), 'utf8')).toBe('{nope');
   });
 });

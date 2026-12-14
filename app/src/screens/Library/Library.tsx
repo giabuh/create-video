@@ -2,7 +2,7 @@ import {useEffect, useMemo, useState} from 'react';
 import {byUsage, projectCounts, usageLabel} from './usageCount.ts';
 import {ImageOff, SearchX} from 'lucide-react';
 import type {LibraryEntry} from '../../../shared/types.ts';
-import {useLibrary, useMusic, useSceneTemplates, useSfx} from '../../api/hooks.ts';
+import {useLibrary, useMusic, useSfx} from '../../api/hooks.ts';
 import {useUploads} from '../../api/upload.ts';
 import {Button, Drawer, DropZone, EmptyState, ErrorState, Input, PageHeader, Segmented, Skeleton, Tabs, fmtSec} from '../../ui/index.ts';
 import {Detail} from './Detail.tsx';
@@ -117,7 +117,6 @@ export function LibraryScreen(): React.JSX.Element {
   const lib = useLibrary();
   const music = useMusic();
   const sfx = useSfx();
-  const scenes = useSceneTemplates();
   const [drive, setDrive] = useState(false);
   return (
     <>
@@ -129,7 +128,7 @@ export function LibraryScreen(): React.JSX.Element {
           {value: 'music', label: `Nhạc${music.data ? ` · ${music.data.length}` : ''}`},
           {value: 'sfx', label: `Hiệu ứng âm thanh${sfx.data ? ` · ${sfx.data.length}` : ''}`},
           {value: 'effects', label: 'Chuyển cảnh & hiệu ứng'},
-          {value: 'scenes', label: `Mẫu cảnh${scenes.data ? ` · ${scenes.data.templates.length}` : ''}`},
+          {value: 'scenes', label: 'Mẫu cảnh'},
           {value: 'recipes', label: 'Công thức dựng cảnh'},
         ]} />
       </div>

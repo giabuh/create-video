@@ -121,10 +121,10 @@ export function useSetRecipeLike(): UseMutationResult<RecipeLikes, HttpError, {i
       return {prev};
     },
     onSuccess: (d) => qc.setQueryData(qk.recipeLikes, d),
-    onError: (e, {liked}, ctx) => {
+    onError: (_e, {liked}, ctx) => {
       qc.setQueryData<RecipeLikes>(qk.recipeLikes, ctx?.prev ?? {liked: []});
       void invalidate(qc, qk.recipeLikes);
-      toast({title: liked ? 'Chưa lưu được lượt thích' : 'Chưa bỏ được lượt thích', description: e.message, tone: 'error'});
+      toast({title: liked ? 'Chưa lưu được lượt thích' : 'Chưa bỏ được lượt thích', description: 'Hãy thử lại.', tone: 'error'});
     },
   });
 }

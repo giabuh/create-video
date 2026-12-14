@@ -10,17 +10,26 @@ import {HttpError, bodyOf, isObj} from './util.ts';
 const tool = path.resolve(import.meta.dirname, '../../../tools/scenes.py');
 const SCENE_ID = /^[A-Z][A-Za-z0-9]{0,63}$/;
 const REASON_MAX = 200;
+const TOOL_TIMEOUT_MS = 20_000;
+// What the creator reads. The tool's own text names files and folders, so it goes to the server log only.
+const LIBRARY_FAILED = 'Thư viện mẫu cảnh đang gặp lỗi nên chưa mở được.';
+const DECISION_FAILED = 'Chưa lưu được thay đổi cho mẫu cảnh này.';
+const LIKE_FAILED = 'Chưa lưu được lượt thích.';
 
 /** tools/scenes.py is the only writer of scene-library.json: every decision goes through it, against the app's root.
- *  Exit 1 carries {ok: false, error} (a Vietnamese line the UI shows) -> `status`; anything else is a server fault. */
-function scenes<T>(status: number, ...args: string[]): Promise<T> {
+ *  A refusal (exit 1 with {ok: false, error}) answers `status`, anything else 500; both carry only `message`, and the
+ *  tool's text is logged. */
+function scenes<T>(status: number, message: string, ...args: string[]): Promise<T> {
   return new Promise((resolve, reject) => {
-    execFile('python3', [tool, ...args, '--json', '--root', repoRoot()], {maxBuffer: 16 * 1024 * 1024}, (err, stdout) => {
+    execFile('python3', [tool, ...args, '--json', '--root', repoRoot()], {maxBuffer: 16 * 1024 * 1024, timeout: TOOL_TIMEOUT_MS}, (err, stdout) => {
       let out: unknown = null;
       try { out = JSON.parse(stdout); } catch { /* usage error or crash: no JSON */ }
       if (isObj(out) && out.ok === true) resolve(out as T);
-      else if (isObj(out) && typeof out.error === 'string') reject(new HttpError(status, out.error));
-      else reject(new HttpError(500, `Không chạy được công cụ mẫu cảnh${err ? `: ${err.message.split('\n')[0]}` : '.'}`));
+      else {
+        const refused = isObj(out) && typeof out.error === 'string';
+        console.error(`scenes.py ${args[0]}:`, refused ? (out as {error: string}).error : err?.message ?? 'no JSON output');
+        reject(new HttpError(refused ? status : 500, message));
+      }
     });
   });
 }
@@ -46,7 +55,7 @@ async function previews(): Promise<Map<string, ScenePreview[]>> {
 
 type Listed = Omit<SceneTemplate, 'previews'> & {example?: unknown};
 async function templates(): Promise<SceneTemplate[]> {
-  const [{templates: list}, clips] = await Promise.all([scenes<{templates: Listed[]}>(500, 'list'), previews()]);
+  const [{templates: list}, clips] = await Promise.all([scenes<{templates: Listed[]}>(500, LIBRARY_FAILED, 'list'), previews()]);
   return list.map(({example: _example, ...t}) => ({...t, previews: clips.get(t.id) ?? []}));
 }
 
@@ -72,7 +81,7 @@ export function sceneTemplateRoutes(): Hono {
         const line = (reason ?? '').replace(/\s+/g, ' ').trim().slice(0, REASON_MAX);
         if (line) args.push(`--reason=${line}`); // one token: a reason starting with "-" stays a value
       }
-      await scenes(409, ...args);
+      await scenes(409, DECISION_FAILED, ...args);
       const t = (await templates()).find(x => x.id === id);
       if (!t) throw new HttpError(404, 'Không còn mẫu cảnh này.');
       return c.json(t);
@@ -89,8 +98,8 @@ export function sceneTemplateRoutes(): Hono {
     const id = c.req.param('id');
     if (!recipes.some(r => r.id === id)) throw new HttpError(404, 'Không có công thức dựng cảnh này.');
     const {liked} = await bodyOf(c);
-    if (typeof liked !== 'boolean') throw new HttpError(400, 'liked must be a boolean');
-    const out = await scenes<{likedRecipes: string[]}>(409, liked ? 'like' : 'unlike', id);
+    if (typeof liked !== 'boolean') throw new HttpError(400, 'Thiếu lựa chọn thích hay bỏ thích.');
+    const out = await scenes<{likedRecipes: string[]}>(409, LIKE_FAILED, liked ? 'like' : 'unlike', id);
     return c.json({liked: out.likedRecipes} satisfies RecipeLikes);
   });
   return app;
