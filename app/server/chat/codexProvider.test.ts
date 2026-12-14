@@ -1,3 +1,5 @@
+import {chmod, copyFile, mkdir, mkdtemp} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import type {ChatEvent, LimitInfo} from '../../shared/types.ts';
@@ -163,6 +165,39 @@ it('never starts a research turn when the Codex executable cannot be found', asy
   const {events, threads} = await turn('research', {access: 'research', research: SCOPE});
   expect(events).toEqual([{kind: 'error', message: expect.stringContaining('Không tìm thấy tệp chạy Codex')}]);
   expect(threads).toEqual([]);
+});
+
+// The sandbox may read the whole directory of the Codex executable, so it must not be the home or repository tree.
+async function placeBin(dir: string, name = 'codex') {
+  await mkdir(dir, {recursive: true});
+  const file = path.join(dir, name);
+  await copyFile(path.join(import.meta.dirname, 'fixtures/codex-app-server.mjs'), file);
+  await chmod(file, 0o755);
+  return file;
+}
+
+it.each(['home', 'repo', 'repo parent'])('refuses a research turn when the Codex executable sits in the %s directory', async where => {
+  const tmp = await mkdtemp(path.join(tmpdir(), 'reel-bin-'));
+  vi.stubEnv('HOME', path.join(tmp, 'home'));
+  vi.stubEnv('REEL_ROOT', path.join(tmp, 'repo'));
+  await mkdir(path.join(tmp, 'home'), {recursive: true});
+  await mkdir(path.join(tmp, 'repo'), {recursive: true});
+  vi.stubEnv('REEL_CODEX_BIN', await placeBin(where === 'home' ? path.join(tmp, 'home') : where === 'repo' ? path.join(tmp, 'repo') : tmp));
+  vi.stubEnv('TEST_ACCESS', 'research');
+  const {events, threads} = await turn('research', {access: 'research', research: SCOPE});
+  expect(events).toEqual([{kind: 'error', message: expect.stringContaining('Không tìm thấy tệp chạy Codex')}]);
+  expect(threads).toEqual([]);
+});
+
+it('resolves a relative Codex path under the repository and accepts a normal bin directory', async () => {
+  const tmp = await mkdtemp(path.join(tmpdir(), 'reel-bin-'));
+  vi.stubEnv('REEL_ROOT', tmp);
+  await placeBin(path.join(tmp, 'bin'), 'codex-app-server.mjs');
+  vi.stubEnv('REEL_CODEX_BIN', 'bin/codex-app-server.mjs');
+  vi.stubEnv('TEST_ACCESS', 'research');
+  const {events, threads} = await turn('research', {access: 'research', research: SCOPE});
+  expect(events).toEqual([{kind: 'text', text: 'Đã lưu nguồn'}, {kind: 'done', durationMs: 80, costUsd: null}]);
+  expect(threads).toEqual(['thread-1']);
 });
 
 it('never resumes a thread in a research turn', async () => {

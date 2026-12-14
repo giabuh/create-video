@@ -1,6 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {realpathSync, statSync} from 'node:fs';
+import {homedir} from 'node:os';
 import path from 'node:path';
 import {createInterface} from 'node:readline';
 import type {ChatAnswer, ChatEvent, LimitInfo} from '../../shared/types.ts';
@@ -98,17 +99,25 @@ function researchConfig(binDir: string, mcpServers: string[]) {
   };
 }
 
-// The real directory of the Codex executable, found the way spawn finds it.
-function codexBinDir(env: NodeJS.ProcessEnv): string {
+const real = (p: string) => { try { return realpathSync(p); } catch { return path.resolve(p); } };
+// The real directory of the Codex executable, found the way spawn finds it (a relative path from cwd). The sandbox may
+// read that whole directory, so "/", the home directory, the repository and their parents are refused.
+function codexBinDir(env: NodeJS.ProcessEnv, cwd: string): string {
   const bin = codexBin();
-  const candidates = bin.includes('/') ? [bin] : (env.PATH ?? '').split(path.delimiter).filter(Boolean).map(dir => path.join(dir, bin));
+  const candidates = bin.includes('/') ? [path.resolve(cwd, bin)] : (env.PATH ?? '').split(path.delimiter).filter(Boolean).map(dir => path.resolve(cwd, dir, bin));
+  const notFound = new Error('Không tìm thấy tệp chạy Codex nên không giới hạn được quyền đọc của lượt đọc nguồn');
   for (const candidate of candidates) {
+    let dir: string;
     try {
-      const real = realpathSync(candidate);
-      if (statSync(real).isFile()) return path.dirname(real);
-    } catch { /* try the next PATH entry */ }
+      const file = realpathSync(candidate);
+      if (!statSync(file).isFile()) continue;
+      dir = path.dirname(file);
+    } catch { continue; /* try the next PATH entry */ }
+    const covers = (p: string) => p === dir || p.startsWith(dir.endsWith(path.sep) ? dir : dir + path.sep);
+    if (covers(real(homedir())) || covers(real(cwd))) throw notFound;
+    return dir;
   }
-  throw new Error('Không tìm thấy tệp chạy Codex nên không giới hạn được quyền đọc của lượt đọc nguồn');
+  throw notFound;
 }
 
 function input(text: string, images: string[]) {
@@ -194,7 +203,7 @@ async function runServer(o: ProviderTurn): Promise<Terminal> {
   if (research && o.resume) throw new Error(RESEARCH_RESUME);
   if (research && !o.research) throw new Error(RESEARCH_SCOPE);
   const started = Date.now(), cwd = repoRoot(), env = childEnv(o.account);
-  const binDir = research ? codexBinDir(env) : '';
+  const binDir = research ? codexBinDir(env, cwd) : '';
   const child = spawn(codexBin(), ['app-server'], {cwd, env, stdio: 'pipe'});
   background(child.pid);
   const exited = new Promise<void>(resolve => child.once('close', () => resolve()));
