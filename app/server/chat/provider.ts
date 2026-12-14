@@ -52,6 +52,12 @@ export function researchCommand(command: unknown, scope: ResearchScope | undefin
 export const RESEARCH_DENIED = 'Lượt đọc nguồn chỉ được chạy python3 tools/sources.py và tìm kiếm web';
 export const RESEARCH_RESUME = 'Lượt đọc nguồn luôn chạy trong phiên mới';
 export const RESEARCH_SCOPE = 'Lượt đọc nguồn thiếu dự án hoặc tệp được phép';
+export const RESEARCH_CODEX = 'Lượt đọc nguồn hiện chỉ chạy với Claude. Hãy chuyển sang Claude để đọc nguồn.';
+// NOT ENABLED. Codex research turns stay off: in its read-only sandbox Codex reads any local file without an approval
+// request, and an approved "sources.py add <url>" could carry that data out. The Codex policy code and tests are kept
+// for when narrower readable roots or a permission profile close this, verified live with a logged-in CLI.
+// Only tests flip this flag.
+export const codexResearch = {enabled: false};
 
 export type ProviderTurn = TurnOpts & {
   access: AccessMode;

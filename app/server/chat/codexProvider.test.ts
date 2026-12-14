@@ -3,12 +3,13 @@ import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import type {ChatEvent, LimitInfo} from '../../shared/types.ts';
 import type {ProviderControls, ProviderTurn} from './provider.ts';
 import {runCodex} from './codexProvider.ts';
+import {codexResearch} from './provider.ts';
 
 beforeEach(() => {
   vi.stubEnv('REEL_CODEX_BIN', path.join(import.meta.dirname, 'fixtures/codex-app-server.mjs'));
   vi.stubEnv('CLAUDECODE', 'strip-me');
 });
-afterEach(() => { vi.unstubAllEnvs(); });
+afterEach(() => { vi.unstubAllEnvs(); codexResearch.enabled = false; });
 
 const SCOPE = {slug: 'p1', files: ['/chat/a.pdf']};
 
@@ -134,7 +135,16 @@ it('refuses to send input when the effective sandbox is broader than requested',
   expect(threads).toEqual([]);
 });
 
+it('refuses a research turn while Codex research is not enabled', async () => {
+  vi.stubEnv('TEST_ACCESS', 'research');
+  const {events, threads} = await turn('research', {access: 'research', research: SCOPE});
+  expect(events).toEqual([{kind: 'error', message: 'Lượt đọc nguồn hiện chỉ chạy với Claude. Hãy chuyển sang Claude để đọc nguồn.'}]);
+  expect(threads).toEqual([]);
+});
+
+// The tests below cover the Codex research policy, kept but NOT ENABLED (codexResearch in provider.ts).
 it('runs a research turn read-only on a new thread and answers approvals by policy without asking', async () => {
+  codexResearch.enabled = true;
   vi.stubEnv('TEST_ACCESS', 'research');
   const {events, threads} = await turn('research', {access: 'research', research: SCOPE});
   expect(events.some(e => e.kind === 'request')).toBe(false);
@@ -143,6 +153,7 @@ it('runs a research turn read-only on a new thread and answers approvals by poli
 });
 
 it.each(['workspaceWrite', 'network', 'missing', 'profile'])('stops a research turn when the thread reports %s', async sandbox => {
+  codexResearch.enabled = true;
   vi.stubEnv('TEST_ACCESS', 'research');
   vi.stubEnv('TEST_SANDBOX', sandbox);
   const {events, threads} = await turn('research', {access: 'research', research: SCOPE});
@@ -151,12 +162,14 @@ it.each(['workspaceWrite', 'network', 'missing', 'profile'])('stops a research t
 });
 
 it('never resumes a thread in a research turn', async () => {
+  codexResearch.enabled = true;
   const {events, threads} = await turn('research', {access: 'research', research: SCOPE, resume: true, sessionId: 'saved'});
   expect(events).toEqual([{kind: 'error', message: expect.stringContaining('phiên')}]);
   expect(threads).toEqual([]);
 });
 
 it('surfaces a rejected setting as the provider error', async () => {
+  codexResearch.enabled = true;
   vi.stubEnv('TEST_ACCESS', 'research');
   vi.stubEnv('TEST_UNKNOWN_FLAG', '1');
   expect((await turn('research', {access: 'research', research: SCOPE})).events).toEqual([{kind: 'error', message: 'unknown configuration key: features.browser_use'}]);

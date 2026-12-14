@@ -5,6 +5,7 @@ import {beforeEach, describe, expect, it} from 'vitest';
 import type {ChatDetail, ChatMeta, ServerEvent} from '../../shared/types.ts';
 import {IMAGE_NAME_RE, MAX_IMAGE_BYTES, imageDir} from '../chat/images.ts';
 import {chatDir, updateIndex} from '../chat/store.ts';
+import {codexResearch} from '../chat/provider.ts';
 import {makeTestRoot} from '../testRoot.ts';
 import {makeClaudeHome} from '../chat/testHome.ts';
 import {setup} from './testApp.ts';
@@ -507,6 +508,7 @@ describe('research turns', () => {
   it.each([
     ['an empty topic', {topic: ''}],
     ['a long question', {topic: 'x', questions: ['q'.repeat(501)]}],
+    ['too many questions', {topic: 'x', questions: Array.from({length: 11}, (_, i) => 'q' + i)}],
     ['too many links', {topic: 'x', urls: Array.from({length: 11}, (_, i) => 'https://example.org/' + i)}],
     ['a link that is not http', {topic: 'x', urls: ['file:///etc/passwd']}],
     ['a file outside the chat attachments', {topic: 'x', files: ['/etc/passwd']}],
@@ -565,16 +567,45 @@ describe('research turns', () => {
     expect(meta.queue).toEqual([]);
   });
 
-  it('never stores the research thread on a Codex chat', async () => {
+  it('queues nothing in a Codex chat and says research runs only with Claude', async () => {
     const {req, chat} = setup();
     const c: ChatMeta = await (await req('/api/chats', {method: 'POST', json: {slug: 'p1', engine: 'codex'}})).json();
     await send(req, c.id, research({topic: 'tìm số liệu'}), 'codex');
     await chat.idle();
     const {events, chat: meta} = (await chat.get(c.id))!;
-    const [, reply, next] = texts(events, 'text');
-    expect(reply).toMatch(/^RESEARCH_REPLY mode=new thread=/);
-    expect(reply).not.toContain(meta.threadId!);
-    expect(next).toContain('mode=resume thread=' + meta.threadId);
-    expect(next).toContain('prompt=Đã đọc nguồn: 0 nguồn, 0 nhận định. ' + claims);
+    expect(texts(events, 'notice')).toEqual(['Lượt đọc nguồn hiện chỉ chạy với Claude. Hãy chuyển sang Claude để đọc nguồn.']);
+    expect(texts(events, 'user')).toHaveLength(1);
+    expect(texts(events, 'text')).toEqual(['Tôi sẽ đọc nguồn.']);
+    expect(meta.queue ?? []).toEqual([]);
+  });
+
+  it('drops a queued research item that cannot start and queues its failed follow-up', async () => {
+    const {req, chat} = setup();
+    const c = await newChat(req);
+    await send(req, c.id, 'first');
+    await chat.idle();
+    const queued = {text: 'Đọc nguồn: x', images: [], account: 'removed', access: 'research' as const, slug: 'p1', screen: '/p/p1',
+      id: '00000000-0000-4000-8000-00000000000c', research: {topic: 'x', questions: [], urls: [], files: [], returnAccess: 'full' as const}};
+    await updateIndex(list => list.map(x => (x.id === c.id ? {...x, queue: [queued]} : x)));
+    expect((await req('/api/chats/' + c.id + '/queue', {method: 'POST', json: {id: queued.id, action: 'run'}})).status).toBe(400);
+    expect((await chat.meta(c.id)).queue).toMatchObject([{access: 'full', slug: 'p1',
+      text: 'Lượt đọc nguồn không bắt đầu được. Đã lưu: 0 nguồn, 0 nhận định. Xem bằng: python3 tools/sources.py claims projects/p1'}]);
+    expect((await chat.meta(c.id)).queue?.[0]).not.toHaveProperty('research');
+  });
+
+  it('never stores the research thread on a Codex chat (policy kept, not enabled)', async () => {
+    codexResearch.enabled = true;
+    try {
+      const {req, chat} = setup();
+      const c: ChatMeta = await (await req('/api/chats', {method: 'POST', json: {slug: 'p1', engine: 'codex'}})).json();
+      await send(req, c.id, research({topic: 'tìm số liệu'}), 'codex');
+      await chat.idle();
+      const {events, chat: meta} = (await chat.get(c.id))!;
+      const [, reply, next] = texts(events, 'text');
+      expect(reply).toMatch(/^RESEARCH_REPLY mode=new thread=/);
+      expect(reply).not.toContain(meta.threadId!);
+      expect(next).toContain('mode=resume thread=' + meta.threadId);
+      expect(next).toContain('prompt=Đã đọc nguồn: 0 nguồn, 0 nhận định. ' + claims);
+    } finally { codexResearch.enabled = false; }
   });
 });

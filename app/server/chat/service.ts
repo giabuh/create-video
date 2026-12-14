@@ -1,7 +1,7 @@
 import {copyFile} from 'node:fs/promises';
 import path from 'node:path';
 import type {ChatMessage, ChatAnswer, ChatRun, QueuedMessage, ResearchRequest} from '../../shared/types.ts';
-import type {ProviderControls, ProviderTurn} from './provider.ts';
+import {RESEARCH_CODEX, codexResearch, type ProviderControls, type ProviderTurn} from './provider.ts';
 import {beginCheckpoint, finishCheckpoint, restoreCheckpoint} from './checkpoint.ts';
 
 import {randomUUID} from 'node:crypto';
@@ -354,6 +354,24 @@ export class ChatService {
     return added;
   }
   async #start(chat: ChatMeta, m: ChatMessage, mode: Mode, remaining?: QueuedMessage[]) {
+    try {
+      return await this.#begin(chat, m, mode, remaining);
+    } catch (err) {
+      // A queued research item that cannot start (account removed, project busy) must not hold the queue:
+      // drop it and queue its failed follow-up instead.
+      if (m.research && remaining !== undefined && 'id' in m) {
+        const item = m as QueuedMessage, slug = m.slug ?? chat.slug ?? '';
+        const followup: QueuedMessage = {
+          id: randomUUID(), text: `Lượt đọc nguồn không bắt đầu được. Đã lưu: 0 nguồn, 0 nhận định. Xem bằng: python3 tools/sources.py claims projects/${slug}`,
+          images: [], account: m.account, model: m.model, effort: m.effort, access: m.research.returnAccess, slug, screen: m.screen,
+        };
+        await updateIndex(l => l.map(c => (c.id === chat.id ? {...c, queue: [followup, ...(c.queue ?? []).filter(q => q.id !== item.id)]} : c)));
+        this.#bus.emit({type: 'chatChanged', chatId: chat.id});
+      }
+      throw err;
+    }
+  }
+  async #begin(chat: ChatMeta, m: ChatMessage, mode: Mode, remaining?: QueuedMessage[]) {
     const {id} = chat;
     const slug = m.slug ?? chat.slug;
     const research = m.research;
@@ -462,7 +480,9 @@ export class ChatService {
         if (studioSlug && studio) {
           const raw = e.text;
           writes = writes.then(async () => {
-            if (studio.research !== undefined) {
+            if (studio.research !== undefined && chat.engine === 'codex' && !codexResearch.enabled) {
+              await save({kind: 'notice', text: RESEARCH_CODEX});
+            } else if (studio.research !== undefined) {
               const fields = studio.research && await researchFiles(id, studio.research);
               if (!fields) await save({kind: 'notice', text: 'Yêu cầu đọc nguồn không hợp lệ nên đã bị bỏ qua.'});
               else if (requested) await save({kind: 'notice', text: 'Mỗi lượt chỉ xin được một lượt đọc nguồn nên yêu cầu sau bị bỏ qua.'});
@@ -554,7 +574,7 @@ export class ChatService {
             systemAppend: research && slug ? researchSystem(slug) :
               systemAppend(m.overview ? '/overview' : slug ? '/p/' + slug : m.screen, m.overview ? null : slug) +
               (!m.overview ? await videoWorkflow(slug, chat.engine, m.text, access) : '') +
-              (editableSlug ? await projectInstructions(editableSlug) : '') +
+              (editableSlug ? await projectInstructions(editableSlug, chat.engine) : '') +
               (slug ? '\n' + await variantInstructions(slug, !!m.overview) + '\n' : '') +
               ' Use structured questions when a choice is needed.' +
               ' Stay within the selected project. Follow the script approval gate. Respect permission mode ' +

@@ -6,7 +6,7 @@ import {repoRoot} from '../paths.ts';
 import {background} from '../resources.ts';
 import {childEnv} from './accounts.ts';
 import {shellCommand} from './codexStream.ts';
-import {RESEARCH_RESUME, RESEARCH_SCOPE, researchCommand, type ProviderTurn, type ResearchScope} from './provider.ts';
+import {RESEARCH_CODEX, RESEARCH_RESUME, RESEARCH_SCOPE, codexResearch, researchCommand, type ProviderTurn, type ResearchScope} from './provider.ts';
 import {codexAgents} from './agents.ts';
 import {codexBin} from './runner.ts';
 
@@ -157,6 +157,7 @@ export async function runCodex(o: ProviderTurn): Promise<void> {
 }
 
 async function runServer(o: ProviderTurn): Promise<Terminal> {
+  if (o.access === 'research' && !codexResearch.enabled) throw new Error(RESEARCH_CODEX);
   if (o.access === 'research' && o.resume) throw new Error(RESEARCH_RESUME);
   if (o.access === 'research' && !o.research) throw new Error(RESEARCH_SCOPE);
   const started = Date.now(), cwd = repoRoot();
