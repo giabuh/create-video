@@ -1,0 +1,62 @@
+[
+  {
+    "id": "opening",
+    "title": "Mở đầu",
+    "hint": "Câu mở gây chú ý: một câu hỏi hoặc tình huống người xem vừa gặp."
+  },
+  {
+    "id": "statement",
+    "title": "Ý chính",
+    "hint": "Một câu khẳng định người xem cần nhớ."
+  },
+  {
+    "id": "number",
+    "title": "Con số",
+    "hint": "Một số liệu là nhân vật chính của câu."
+  },
+  {
+    "id": "compare",
+    "title": "So sánh",
+    "hint": "Hai trạng thái đặt cạnh nhau: trước và sau, sai và đúng."
+  },
+  {
+    "id": "steps",
+    "title": "Các bước",
+    "hint": "Một trình tự có thứ tự."
+  },
+  {
+    "id": "list",
+    "title": "Danh sách",
+    "hint": "Nhiều mục ngang hàng: quyền lợi, nội dung học."
+  },
+  {
+    "id": "quote",
+    "title": "Trích dẫn",
+    "hint": "Lời của người khác hoặc một đoạn tài liệu có nguồn."
+  },
+  {
+    "id": "concept",
+    "title": "Khái niệm",
+    "hint": "Giải thích một thuật ngữ hay một cơ chế."
+  },
+  {
+    "id": "proof",
+    "title": "Bằng chứng thật",
+    "hint": "Hình quay thật: lớp học, thao tác, kết quả."
+  },
+  {
+    "id": "place-time",
+    "title": "Địa điểm và thời gian",
+    "hint": "Nơi học, lịch khai giảng."
+  },
+  {
+    "id": "offer",
+    "title": "Ưu đãi",
+    "hint": "Học phí, giảm giá, quà tặng đã xác nhận."
+  },
+  {
+    "id": "cta",
+    "title": "Kêu gọi hành động",
+    "hint": "Một việc người xem làm tiếp theo."
+  }
+]

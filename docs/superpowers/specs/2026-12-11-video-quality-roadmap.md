@@ -41,10 +41,14 @@ Prose guidance does not run by itself; prefer gates and tools that run.
 |---|------|--------|------|--------|
 | 1 | Brief, per-type script playbooks, script approval before building | no intro type, late script review | S-M | spec written: `2026-12-11-script-gate-and-playbooks-design.md`, spec approved 2026-12-11; plan `docs/superpowers/plans/2026-12-11-script-gate-and-playbooks.md` executed 2026-12-12 on branch `script-gate` (pytest, app unit tests, type checks and `e2e` pass; `e2e:chat` has one older failing test, broken on `main` since 9e086d0; owner acceptance in the app and merge pending); implement 1 before speccing 2-4 |
 | 2 | Source and media gathering, claims tied to sources, media search | manual gathering, weak claim checks, retrieval | M-L | not started |
-| 3 | Visual vocabulary and variety | thin knowledge visuals, shared skeleton | L | not started |
+| 3 | Visual vocabulary and variety | thin knowledge visuals, shared skeleton | L | design confirmed by the owner 2026-12-14 as a scene template library, pulled ahead of the 1 -> 2 -> 3 -> 4 order: `.scratch/scene-template-library/spec.md`, `docs/adr/0004-build-scenes-from-accepted-scene-templates.md`; plan not written |
 | 4 | Series and screen-tutorial support | copied projects, bare screen recordings | M | not started |
 
 ## Constraints carried into every spec
+
+- Decided 2026-12-14 (owner): new videos are assembled from an accepted scene template library (ADR 0004). This
+  supersedes "the per-video bespoke scene approach" in the Keep line below. For now only two video kinds are
+  made: course ads and knowledge-sharing videos.
 
 - Decided 2026-12-11 (owner): existing videos and projects are out of scope. No migration, no rework, do not
   bring them up; every sub-project targets videos made from now on.

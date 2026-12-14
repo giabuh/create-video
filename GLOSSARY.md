@@ -31,8 +31,14 @@ A proposed way to tell the story, including an opening line and an outline. Choo
 **Mạch hình xuyên suốt (visual throughline)**\
 An object or idea that connects the **scenes** of a video as the story develops.
 
+**Loại video (video kind)**\
+What a video is for, chosen when the creator starts it: a course ad or a knowledge-sharing video.
+
 **Nhịp kịch bản (beat)**\
 One spoken idea with its intended on-screen text and visual action.
+
+**Loại ý (idea type)**\
+What a **beat** conveys, such as a number, a comparison, a sequence of steps, a quote or a call to action. It decides which **scene templates** suit the beat.
 
 **Cảnh (scene)**\
 The part of the video that presents one **beat**. A scene may contain several shots, graphics and sound cues.
@@ -44,7 +50,13 @@ A visual group that presents a piece of information within a **scene**. A card c
 An existing image or moving example chosen to study a specific design choice, such as placement, typography or motion. A **style frame** shows how the current video interprets those choices.
 
 **Công thức dựng cảnh (scene recipe)**\
-A reusable way to communicate a particular idea through a sequence of visual actions. The same recipe can use different footage, colors, layouts and **cards** in different videos.
+A reusable way to communicate a particular idea through a sequence of visual actions. The same recipe can use different footage, colors, layouts and **cards** in different videos. A recipe is study material; a **scene template** is the ready-made form built from it.
+
+**Mẫu cảnh (scene template)**\
+A ready-made way to present one kind of **scene**, offered in several layouts. A new scene template can be reused in other videos once the creator has accepted it. A video fills it with its own words and footage and takes its colors and type from the **video style**.
+
+**Phong cách video (video style)**\
+The colors, typography, **card** surfaces and motion character shared by every **scene** of one video.
 
 **Khoảng giữ để đọc (reading hold)**\
 The interval after key information has settled during which the viewer can read it before attention shifts. Background footage may continue during a reading hold.
