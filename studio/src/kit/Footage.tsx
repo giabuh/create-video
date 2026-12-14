@@ -10,7 +10,8 @@ export const Credit: React.FC<{src: string; style?: React.CSSProperties}> = ({sr
   const {mediaMeta, floor} = useKit();
   const meta = mediaMeta[src];
   if (!meta?.sourceUrl) return null;
-  const parts = [meta.author, meta.license].filter(Boolean).join(' · ');
+  // a source shot (tools/sources.py shot) credits its publisher; other web media credit author and licence
+  const label = meta.license === 'Quotation' ? `Nguồn: ${meta.author ?? ''}` : `Ảnh: ${[meta.author, meta.license].filter(Boolean).join(' · ')}`;
   const size = Math.ceil(floor);
   return (
     <div
@@ -30,7 +31,7 @@ export const Credit: React.FC<{src: string; style?: React.CSSProperties}> = ({sr
         ...style,
       }}
     >
-      {`Ảnh: ${parts}`}
+      {label}
     </div>
   );
 };

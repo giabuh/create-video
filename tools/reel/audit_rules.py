@@ -2,6 +2,7 @@
 import re
 
 from .facts import is_confirmed, loose_numbers, strict_tokens
+from .sourcing import claims
 
 ERROR_RULES = frozenset({
     "text_overflow",
@@ -12,6 +13,7 @@ ERROR_RULES = frozenset({
     "unconfirmed_fact",
     "footage_unconfirmed_text",
     "missing_credit",
+    "quotation_unlinked",
 })
 WARNING_RULES = frozenset({
     "line_unread",
@@ -194,14 +196,23 @@ def _number_in_sources(num: str, sources: list[str]) -> bool:
     return any(pat.search(s) for s in sources)
 
 
-def fact_findings(texts: list[tuple[str, str | None, float]], confirmed: list[str], research: str) -> list[dict]:
-    """Check strict facts against confirmed lines and loose numbers against confirmed + research."""
+SOURCED_KINDS = ("percent", "date")  # strict tokens a cited source may state in a knowledge video
+
+
+def fact_findings(texts: list[tuple[str, str | None, float]], confirmed: list[str], research: str,
+                  sourced: list[str] = ()) -> list[dict]:
+    """Check strict facts against confirmed lines and loose numbers against confirmed + research.
+
+    `sourced` holds cited lines (a knowledge video's claims): a percentage or date found there is not an unconfirmed
+    fact. Phones, prices and URLs stay strict."""
     raw: list[dict] = []
     sources = list(confirmed) + ([research] if research else [])
     for text, scene, t in texts:
         if not text:
             continue
         for kind, norm in strict_tokens(text):
+            if kind in SOURCED_KINDS and is_confirmed((kind, norm), list(sourced)):
+                continue
             if not is_confirmed((kind, norm), confirmed):
                 raw.append(_finding("unconfirmed_fact", "error", scene, t, norm, f"unconfirmed {kind} in: {text[:80]}"))
         for num in loose_numbers(text):
@@ -255,6 +266,28 @@ def media_findings(uses: list[dict], media_index: dict, measure: dict, confirmed
                         t = int(fr["frame"]) / fps
                         raw.append(_finding("missing_credit", "error", scene, t, src, f"{src}: visible without credit block"))
 
+    return _dedup(raw)
+
+
+def quotation_findings(uses: list[dict], media_index: dict, script: dict | None) -> list[dict]:
+    """A source shot (licence Quotation) may only appear in a video whose script.json has a claim on its source.
+
+    `script` None means the project has no script.json: every quotation image is then an error."""
+    claimed = {c.get("source") for c in claims(script)} if isinstance(script, dict) else set()
+    raw: list[dict] = []
+    for use in uses:
+        src = use["src"]
+        ent = media_index.get(src)
+        if not isinstance(ent, dict) or ent.get("license") != "Quotation":
+            continue
+        sid = ent.get("source_id")
+        if script is None:
+            detail = f"{src}: quotation image of source {sid} in a project without script.json"
+        elif sid not in claimed:
+            detail = f"{src}: script.json has no claim on source {sid}"
+        else:
+            continue
+        raw.append(_finding("quotation_unlinked", "error", use.get("scene"), 0.0, src, detail))
     return _dedup(raw)
 
 

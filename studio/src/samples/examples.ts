@@ -1,4 +1,6 @@
 // Vietnamese example props for the effects gallery (tools/samples.mjs). One entry per shared card in motion-meta.json.
+import type {MediaMeta} from '../types';
+
 export const EXAMPLES: Record<string, Record<string, unknown>> = {
   Text: {text: 'Học tin học cấp tốc', size: 110, background: '#1E3A8A', reveal: 'words'},
   KineticText: {lines: ['Học thật', 'Làm thật', 'Có việc thật'], size: 130},
@@ -27,4 +29,13 @@ export const EXAMPLES: Record<string, Record<string, unknown>> = {
   FeedPhone: {mode: 'scroll', page: 'Trung tâm Tin học Sao Việt', postText: 'Khai giảng lớp Excel cấp tốc, đăng ký ngay!', image: '15-hoc-ve-autocad-tai-tphcm.jpg'},
   MaxPhone: {groups: ['0876', '123', '456']},
   MaxSteps: {title: 'Cách đăng ký', items: ['Nhắn tin cho trung tâm', 'Chọn lớp phù hợp', 'Đến học thử'], size: 60},
+};
+
+// Kit components in the gallery (group "kit"): their props and the mediaMeta the sample gives the library photo.
+export const KIT_EXAMPLES: Record<string, {props: Record<string, unknown>; meta: MediaMeta}> = {
+  SourceShot: {
+    props: {src: '15-hoc-ve-autocad-tai-tphcm.jpg', delay: 0.4},
+    meta: {type: 'image', width: 1280, height: 960, author: 'Báo minh họa', license: 'Quotation', sourceUrl: 'https://example.org/bai',
+      sourceId: 'bao-minh-hoa-00000000', quoteRects: [[0.08, 0.3, 0.84, 0.09], [0.08, 0.42, 0.55, 0.09]]},
+  },
 };

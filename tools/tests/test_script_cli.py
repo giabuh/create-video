@@ -31,6 +31,7 @@ def call(capsys, *args):
 def test_show_handles_missing_and_broken_files(proj, capsys):
     code, out = call(capsys, "show", str(proj))
     assert code == 0 and out["script"] is None and out["broken"] is None and out["titles"]["roles"]["hook"] == "Mở đầu"
+    assert out["sources"] == {}
     (proj / "script.json").write_text("{bad", encoding="utf-8")
     code, out = call(capsys, "show", str(proj))
     assert code == 0 and out["script"] is None and "không đọc được" in out["broken"]
@@ -84,3 +85,20 @@ def test_human_output_lists_findings(proj, capsys):
     assert cli.main(["script.py", "check", str(proj)]) == 1
     out = capsys.readouterr().out
     assert "Trạng thái: writing" in out and "LỖI [closing] câu offer" in out
+
+
+def test_show_sources_say_who_added_each(proj, capsys):
+    s = base("review")
+    s["sourcing"] = {"sources": ["tu-tao-11111111", "tro-ly-22222222", "khong-ro-33333333", "la-44444444"]}
+    put(proj, s)
+    lib = proj.parents[1] / "library"
+    lib.mkdir()
+    entry = {"kind": "web", "title": "T", "url": None, "publisher": "P", "retrieved": "2026-12-14"}
+    (lib / "sources-index.json").write_text(json.dumps({
+        "tu-tao-11111111": {**entry, "addedBy": "creator"}, "tro-ly-22222222": {**entry, "addedBy": "assistant"},
+        "khong-ro-33333333": entry, "la-44444444": {**entry, "addedBy": "someone"},
+    }), encoding="utf-8")
+    code, out = call(capsys, "show", str(proj))
+    assert code == 0
+    assert {i: v["addedBy"] for i, v in out["sources"].items()} == {
+        "tu-tao-11111111": "creator", "tro-ly-22222222": "assistant", "khong-ro-33333333": "assistant", "la-44444444": "assistant"}

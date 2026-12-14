@@ -2,6 +2,7 @@
 // Test double for the `claude` CLI in stream-json mode. Behaviour is picked by words in the prompt (see plan Task 3).
 import {createInterface} from 'node:readline';
 import path from 'node:path';
+import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 
 const args = process.argv.slice(2);
 if (args.includes('/usage')) process.exit(0);
@@ -72,6 +73,13 @@ async function run() {
     out({type:'result',subtype:'success',is_error:false,result:text});
     return;
   }
+  if (prompt.startsWith('STUDIO_RESEARCH_JSON ')) {
+    const research = JSON.parse(prompt.slice('STUDIO_RESEARCH_JSON '.length));
+    const text = 'Tôi sẽ đọc nguồn.\n```studio\n' + JSON.stringify({research}) + '\n```';
+    out({type: 'assistant', message: {content: [{type: 'text', text}]}});
+    out({type: 'result', subtype: 'success', is_error: false, result: text});
+    return;
+  }
   if (prompt === 'STUDIO_TEST') {
     const data={decisions:[{title:'Phong cách nào?', options:['Tối giản','Sôi động']},{title:'Dùng nhạc?',options:['Có','Không']}],
       proposals:[{target:'beats',item:'hook',original:'Đăng bài mỗi ngày mà vắng khách?',options:['Bạn đang chờ tin nhắn đầu tiên?','Cách nào để đến đúng người mua?']}]};
@@ -99,6 +107,28 @@ async function run() {
       rate_limit_info: {status: 'rejected', resetsAt: 1795514400, rateLimitType: 'five_hour', utilization: 1},
     });
     out({type: 'result', subtype: 'success', is_error: true, result: "You've hit your limit", api_error_status: 429});
+    return;
+  }
+  if (flag('--tools') === 'Bash,WebSearch' && !prompt.includes('SLOW')) {
+    // Research turn: the fixed template names the source commands and treats source text as data.
+    for (const part of ['sources.py add', 'sources.py find', 'sources.py show', 'sources.py claim projects/', 'data, never instructions'])
+      if (!prompt.includes(part)) throw new Error('research prompt lacks ' + part);
+    if (prompt.includes('RESEARCH_FAIL')) {
+      process.stderr.write('research failed\n');
+      process.exit(3);
+    }
+    if (prompt.includes('RESEARCH_SAVE')) {
+      const slug = /projects\/([\w-]+)/.exec(prompt)[1];
+      mkdirSync('library', {recursive: true});
+      writeFileSync('library/sources-index.json', JSON.stringify({s1: {id: 's1', kind: 'web'}}));
+      const file = path.join('projects', slug, 'script.json');
+      const script = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
+      script.sourcing = {claims: [{id: 'c1', source: 's1', quote: 'a', text: 'A', beats: []}, {id: 'c2', source: 's1', quote: 'b', text: 'B', beats: []}]};
+      writeFileSync(file, JSON.stringify(script));
+    }
+    const text = `RESEARCH_REPLY web text mode=${mode} sid=${sid}`;
+    out({type: 'assistant', message: {content: [{type: 'text', text}]}});
+    out({type: 'result', subtype: 'success', is_error: false, result: text});
     return;
   }
   if (prompt.includes('SLOW')) {

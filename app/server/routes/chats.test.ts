@@ -4,7 +4,7 @@ import path from 'node:path';
 import {beforeEach, describe, expect, it} from 'vitest';
 import type {ChatDetail, ChatMeta, ServerEvent} from '../../shared/types.ts';
 import {IMAGE_NAME_RE, MAX_IMAGE_BYTES, imageDir} from '../chat/images.ts';
-import {chatDir} from '../chat/store.ts';
+import {chatDir, updateIndex} from '../chat/store.ts';
 import {makeTestRoot} from '../testRoot.ts';
 import {makeClaudeHome} from '../chat/testHome.ts';
 import {setup} from './testApp.ts';
@@ -461,5 +461,137 @@ describe('interactive sessions', () => {
     await send(req, copy.id, 'Second', 'codex');
     await chat.idle();
     expect((await chat.get(copy.id))?.events.some(e => e.kind === 'text' && e.text.includes('First'))).toBe(true);
+  });
+});
+
+describe('research turns', () => {
+  const research = (fields: object) => 'STUDIO_RESEARCH_JSON ' + JSON.stringify(fields);
+  const claims = 'Xem bằng: python3 tools/sources.py claims projects/p1';
+  const texts = (events: ChatDetail['events'], kind: 'user' | 'text' | 'notice') =>
+    events.flatMap(e => (e.kind === kind ? [e.text] : []));
+
+  it('cannot be requested from the HTTP body', async () => {
+    const {req, chat} = setup();
+    const c = await newChat(req);
+    expect((await sendRaw(req, c.id, {text: 'hi', access: 'research'})).status).toBe(400);
+    expect((await sendRaw(req, c.id, {text: 'hi', research: {topic: 'RESEARCH_SAVE'}, access: 'full'})).status).toBe(202);
+    await chat.idle();
+    const {events, chat: meta} = (await chat.get(c.id))!;
+    expect(texts(events, 'user')).toEqual(['hi']);
+    expect(meta.access).toBe('full');
+    expect(meta.queue ?? []).toEqual([]);
+  });
+
+  it('runs in a new session, then sends the counts, not the reply, to the original session', async () => {
+    const {req, chat} = setup();
+    const c = await newChat(req);
+    const attachment = path.join(imageDir(c.id), '00000000-0000-4000-8000-000000000001.png');
+    await mkdir(imageDir(c.id), {recursive: true});
+    await writeFile(attachment, 'png');
+    const fields = {topic: 'RESEARCH_SAVE tỷ lệ', questions: ['Bao nhiêu?'], urls: ['https://example.org/a'], files: [attachment]};
+    expect((await send(req, c.id, research(fields))).status).toBe(202);
+    await chat.idle();
+    const {events, chat: meta} = (await chat.get(c.id))!;
+    const followup = 'Đã đọc nguồn: 1 nguồn, 2 nhận định. ' + claims;
+    expect(texts(events, 'user')).toEqual([research(fields), 'Đọc nguồn: RESEARCH_SAVE tỷ lệ', followup]);
+    const [summary, reply, next] = texts(events, 'text');
+    expect(summary).toBe('Tôi sẽ đọc nguồn.');
+    expect(reply).toMatch(/^RESEARCH_REPLY web text mode=new sid=/);
+    expect(reply).not.toContain(c.id);
+    expect(next).toBe('acc=default mode=resume sys=yes prompt=' + followup);
+    expect(texts(events, 'notice')).toContain('Đã xếp hàng lượt đọc nguồn: RESEARCH_SAVE tỷ lệ');
+    expect(meta).toMatchObject({access: 'workspace', queue: [], started: true});
+    expect(events.filter(e => e.kind === 'done')).toHaveLength(3);
+  });
+
+  it.each([
+    ['an empty topic', {topic: ''}],
+    ['a long question', {topic: 'x', questions: ['q'.repeat(501)]}],
+    ['too many questions', {topic: 'x', questions: Array.from({length: 11}, (_, i) => 'q' + i)}],
+    ['too many links', {topic: 'x', urls: Array.from({length: 11}, (_, i) => 'https://example.org/' + i)}],
+    ['a link that is not http', {topic: 'x', urls: ['file:///etc/passwd']}],
+    ['a file outside the chat attachments', {topic: 'x', files: ['/etc/passwd']}],
+    ['a missing attachment', {topic: 'x', files: ['/tmp/00000000-0000-4000-8000-000000000001.png']}],
+  ])('ignores a block with %s and says so', async (_, fields) => {
+    const {req, chat} = setup();
+    const c = await newChat(req);
+    await send(req, c.id, research(fields));
+    await chat.idle();
+    const {events, chat: meta} = (await chat.get(c.id))!;
+    expect(texts(events, 'user')).toHaveLength(1);
+    expect(texts(events, 'notice')).toEqual(['Yêu cầu đọc nguồn không hợp lệ nên đã bị bỏ qua.']);
+    expect(meta.queue ?? []).toEqual([]);
+  });
+
+  it('still queues a follow-up that says the research failed', async () => {
+    const {req, chat} = setup();
+    const c = await newChat(req);
+    await send(req, c.id, research({topic: 'RESEARCH_FAIL'}));
+    await chat.idle();
+    const {events, chat: meta} = (await chat.get(c.id))!;
+    expect(events.at(-1)).toMatchObject({kind: 'error'});
+    expect(meta.queue).toMatchObject([{text: 'Lượt đọc nguồn bị lỗi. Đã lưu: 0 nguồn, 0 nhận định. ' + claims, access: 'workspace', slug: 'p1'}]);
+    expect(meta.queue?.[0]).not.toHaveProperty('research');
+  });
+
+  it('still queues a follow-up when the research is stopped', async () => {
+    const {req, chat} = setup();
+    const c = await newChat(req);
+    await send(req, c.id, research({topic: 'RESEARCH_SLOW'}));
+    await expect.poll(() => chat.state().runs[0]?.access).toBe('research');
+    expect((await sendRaw(req, c.id, {text: 'thêm', mode: 'steer'})).status).toBe(409);
+    chat.stop(c.id);
+    await chat.idle();
+    expect((await chat.meta(c.id)).queue).toMatchObject([{text: 'Lượt đọc nguồn đã bị dừng. Đã lưu: 0 nguồn, 0 nhận định. ' + claims}]);
+  });
+
+  it('refuses a second request while one is queued and keeps the queued template fixed', async () => {
+    const {req, chat} = setup();
+    const c = await newChat(req);
+    await send(req, c.id, 'first');
+    await chat.idle();
+    const queued = {text: 'Đọc nguồn: RESEARCH_SAVE', images: [], account: 'claude', access: 'research' as const, slug: 'p1', screen: '/p/p1',
+      id: '00000000-0000-4000-8000-00000000000a', research: {topic: 'RESEARCH_SAVE', questions: [], urls: [], files: [], returnAccess: 'workspace' as const}};
+    const asking = {text: research({topic: 'khác'}), images: [], account: 'claude', access: 'workspace' as const, slug: 'p1', screen: '/p/p1',
+      id: '00000000-0000-4000-8000-00000000000b'};
+    await updateIndex(list => list.map(x => (x.id === c.id ? {...x, queue: [queued, asking]} : x)));
+    const post = (json: object) => req('/api/chats/' + c.id + '/queue', {method: 'POST', json});
+    expect((await post({id: queued.id, action: 'edit', text: 'đổi lệnh'})).status).toBe(409);
+    expect((await post({id: asking.id, action: 'run'})).status).toBe(200);
+    await chat.idle();
+    const {events, chat: meta} = (await chat.get(c.id))!;
+    expect(texts(events, 'notice')).toContain('Đã có một lượt đọc nguồn đang chờ nên yêu cầu mới bị từ chối.');
+    expect(texts(events, 'user').filter(t => t.startsWith('Đọc nguồn:'))).toEqual(['Đọc nguồn: RESEARCH_SAVE']);
+    expect(texts(events, 'user').at(-1)).toBe('Đã đọc nguồn: 1 nguồn, 2 nhận định. ' + claims);
+    expect(meta.queue).toEqual([]);
+  });
+
+  it('drops a queued research item that cannot start and queues its failed follow-up', async () => {
+    const {req, chat} = setup();
+    const c = await newChat(req);
+    await send(req, c.id, 'first');
+    await chat.idle();
+    const queued = {text: 'Đọc nguồn: x', images: [], account: 'removed', access: 'research' as const, slug: 'p1', screen: '/p/p1',
+      id: '00000000-0000-4000-8000-00000000000c', research: {topic: 'x', questions: [], urls: [], files: [], returnAccess: 'full' as const}};
+    await updateIndex(list => list.map(x => (x.id === c.id ? {...x, queue: [queued]} : x)));
+    expect((await req('/api/chats/' + c.id + '/queue', {method: 'POST', json: {id: queued.id, action: 'run'}})).status).toBe(400);
+    expect((await chat.meta(c.id)).queue).toMatchObject([{access: 'full', slug: 'p1',
+      text: 'Lượt đọc nguồn không bắt đầu được. Đã lưu: 0 nguồn, 0 nhận định. Xem bằng: python3 tools/sources.py claims projects/p1'}]);
+    expect((await chat.meta(c.id)).queue?.[0]).not.toHaveProperty('research');
+  });
+
+  it('queues a research turn in a Codex chat and never stores its thread', async () => {
+    const {req, chat} = setup();
+    const c: ChatMeta = await (await req('/api/chats', {method: 'POST', json: {slug: 'p1', engine: 'codex'}})).json();
+    await send(req, c.id, research({topic: 'tìm số liệu'}), 'codex');
+    await chat.idle();
+    const {events, chat: meta} = (await chat.get(c.id))!;
+    expect(texts(events, 'notice')).toEqual(['Đã xếp hàng lượt đọc nguồn: tìm số liệu']);
+    expect(texts(events, 'user').filter(t => t.startsWith('Đọc nguồn:'))).toHaveLength(1);
+    const [, reply, next] = texts(events, 'text');
+    expect(reply).toMatch(/^RESEARCH_REPLY mode=new thread=/);
+    expect(reply).not.toContain(meta.threadId!);
+    expect(next).toContain('mode=resume thread=' + meta.threadId);
+    expect(next).toContain('prompt=Đã đọc nguồn: 0 nguồn, 0 nhận định. ' + claims);
   });
 });

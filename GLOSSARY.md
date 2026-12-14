@@ -90,3 +90,15 @@ The editable preview that the creator reviews before requesting an export.
 
 **Bản render (render)**\
 A numbered video file exported from the **draft** of a **video variant**. Each export has its own acceptance and publication history.
+
+**Nguồn (source)**\
+A saved document, web page or image that a video cites. Sources are shared across **projects**, so any **video variant** can cite the same source, and the creator can object to one while reviewing the script.
+
+**Nhận định (claim)**\
+One factual statement in Vietnamese, backed by a short verbatim quote from a **source** and tied to the **beats** that say it. A line that only gives advice or connects two ideas is marked as such instead of carrying a claim.
+
+**Ảnh trích nguồn (source shot)**\
+A picture of the cited passage in a **source**, with the quote highlighted and the publisher credited. It may appear on screen only to show a **claim** the script makes.
+
+**Lượt đọc nguồn (research turn)**\
+An assistant turn that may only find, read and save **sources** and record **claims**. Material from the web is read only in such a turn, and later turns see the claims rather than the source text.

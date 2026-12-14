@@ -5,6 +5,10 @@ import readline from 'node:readline';
 const args = process.argv.slice(2);
 const flag = name => args[args.indexOf(name) + 1];
 const send = msg => console.log(JSON.stringify(msg));
+if (process.env.TEST_UNKNOWN_FLAG) {
+  console.error("error: unknown option '--restricted'");
+  process.exit(1);
+}
 const result = {type: 'result', subtype: 'success', total_cost_usd: 0.01, duration_ms: 190};
 const lines = readline.createInterface({input: process.stdin})[Symbol.asyncIterator]();
 async function read() {
@@ -38,6 +42,7 @@ if (prompt === 'resumed-with-notification') {
 } else if (prompt.startsWith('echo')) {
   assert(!args.includes('--dangerously-skip-permissions'));
   assert.equal(flag('--permission-mode'), 'manual');
+  assert(!args.includes('--disallowedTools') && !args.includes('--tools'));
   assert.equal(flag('--resume'), '11111111-1111-4111-8111-111111111111');
   assert.equal(flag('--model'), 'test-model');
   assert.equal(flag('--effort'), 'high');
@@ -69,10 +74,58 @@ if (prompt === 'resumed-with-notification') {
   const {response} = await read();
   assert.deepEqual(response.response, {behavior: 'allow', updatedInput: {...input, answers: {'Màu?': 'Đỏ, Cam', 'Tên?': 'Khác'}}});
   send(result);
+} else if (prompt === 'research') {
+  assert(args.includes('--restricted') && args.includes('--strict-mcp-config'));
+  assert.equal(flag('--tools'), 'Bash,WebSearch');
+  assert.equal(flag('--permission-mode'), 'manual');
+  assert(!args.includes('--allowedTools') && !args.includes('--disallowedTools') && !args.includes('--resume'));
+  assert.notEqual(flag('--session-id'), undefined);
+  const [hook] = JSON.parse(flag('--settings')).hooks.PreToolUse;
+  assert.equal(hook.matcher, 'Bash');
+  assert.match(hook.hooks[0].command, /researchHook\.ts' '\{"slug":"p1","files":\["\/chat\/a\.pdf"\]\}' \|\| exit 2$/);
+  const ask = async (id, tool_name, input) => {
+    send({type: 'control_request', request_id: id, request: {subtype: 'can_use_tool', tool_name, input}});
+    const reply = await read();
+    assert.equal(reply.response.request_id, id);
+    return reply.response.response;
+  };
+  const allowed = [
+    "python3 tools/sources.py find s1 'tỷ lệ thất nghiệp'",
+    "python3 tools/sources.py add 'https://example.org/a?b=1&c=2' --by creator",
+    "python3 tools/sources.py claim projects/p1 --source s1 --quote 'Một câu; có \"ngoặc\" và $HOME' --text 'Nhận định' --where 'trang 2'",
+    'python3 tools/sources.py list', 'python3 tools/sources.py list projects/p1', 'python3 tools/sources.py add /chat/a.pdf --by creator',
+    'python3 tools/sources.py show s1 --page 2 --from 10', 'python3 tools/sources.py claims projects/p1',
+  ];
+  for (const command of allowed)
+    assert.deepEqual(await ask('ok', 'Bash', {command, description: 'x', timeout: 1}), {behavior: 'allow', updatedInput: {command}});
+  const denied = [
+    'node tools/capture.mjs', 'cat library/sources/s1/text.txt', 'ls', "python3 -c 'print(1)'",
+    'python3 tools/sources.py find s1 a; cat x', 'python3 tools/sources.py find s1 $(cat x)', 'python3 tools/sources.py show s1 > out.txt',
+    'python3 tools/sources.py show s1\ncat x', 'FOO=1 python3 tools/sources.py list', 'python3 tools/sources.py label projects/p1 hook advice',
+    'python3 tools/sources.py find s1 *', "python3 tools/sources.py find s1 'a'\"b\"", 'python3 tools/sources.py show s1 && ls',
+    // Scope: another project, other local paths, other schemes, refused flags and forms.
+    "python3 tools/sources.py claim projects/p2 --source s1 --quote 'a' --text 'b'", 'python3 tools/sources.py claims projects/p1/../p2',
+    'python3 tools/sources.py claims /repo/projects/p1', 'python3 tools/sources.py list projects/p2',
+    "python3 tools/sources.py claim projects/p1 --source s1 --quote 'a' --text 'b' --unchecked",
+    "python3 tools/sources.py claim projects/p1 --source s1 --quote 'a' --text 'b' --beat hook",
+    "python3 tools/sources.py claim projects/p1 --source s1 --quote='a' --text 'b'", "python3 tools/sources.py claim projects/p1 --source s1 --quote 'a'",
+    'python3 tools/sources.py add /chat/b.pdf', 'python3 tools/sources.py add inbox/a.pdf', 'python3 tools/sources.py add ../chat/a.pdf',
+    "python3 tools/sources.py add 'file:///etc/passwd'", 'python3 tools/sources.py add ftp://example.org/a', 'python3 tools/sources.py add https://example.org/a --refresh',
+    'python3 tools/sources.py show ../s1', 'python3 tools/sources.py show s1 --page x', 'python3 tools/sources.py find s1',
+    'python3 tools/sources.py shot s1 a', "python3 tools/sources.py find s1 '--unchecked'", 'python3 tools/sources.py add https://example.org/a --by creator --by creator',
+  ];
+  for (const command of denied) assert.equal((await ask('no', 'Bash', {command})).behavior, 'deny', command);
+  assert.equal((await ask('bg', 'Bash', {command: 'python3 tools/sources.py list', run_in_background: true})).behavior, 'deny');
+  assert.deepEqual(await ask('web', 'WebSearch', {query: 'tỷ lệ'}), {behavior: 'allow', updatedInput: {query: 'tỷ lệ'}});
+  for (const tool of ['Read', 'Write', 'WebFetch', 'AskUserQuestion']) assert.equal((await ask(tool, tool, {file_path: 'a'})).behavior, 'deny');
+  send({type: 'assistant', message: {content: [{type: 'text', text: 'Đã lưu nguồn'}]}});
+  send(result);
 } else if (prompt === 'read' || prompt === 'full') {
   if (prompt === 'full') {
     assert.equal(flag('--permission-mode'), 'bypassPermissions');
+    assert.equal(flag('--disallowedTools'), 'Read(/' + process.cwd() + '/library/sources/**)');
   } else {
+    assert(!args.includes('--disallowedTools'));
     assert(args.includes('--restricted') && args.includes('--strict-mcp-config'));
     assert(!flag('--tools').split(',').some(name => ['Bash', 'Write', 'Edit', 'Agent', 'Skill'].includes(name)));
     assert(flag('--tools').includes('Read') && flag('--tools').includes('AskUserQuestion'));

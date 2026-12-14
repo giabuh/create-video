@@ -36,7 +36,10 @@ export type Brand = {name: string; logo: string | null; colors: {primary: string
 export type FullBrand = Omit<Brand, 'colors'> & {colors: Required<Brand['colors']>};
 export const BRAND_COLOR_DEFAULTS = {accent2: '#E11D2E', surface: '#FFFFFF'};
 export type SafeFractions = {top: number; bottom: number; left: number; right: number};
-export type MediaMeta = {type: 'video' | 'image'; width: number; height: number; author?: string; license?: string; sourceUrl?: string};
+export type MediaMeta = {
+  type: 'video' | 'image'; width: number; height: number; author?: string; license?: string; sourceUrl?: string;
+  sourceId?: string; quoteRects?: [number, number, number, number][]; // source shot (license 'Quotation'): fractions of the image
+};
 export type CaptionStyle = {font: string; size: number; color: string; highlightColor: string; box?: boolean; hide?: boolean; safe?: boolean};
 export type Music = {src: string; beats?:number[]; offsetFrames?:number; bpm?:number|null; beatConfidence?:number; beatUsable?:boolean; volume: number; duckTo: number; fadeOut: number; drops?: [number, number, number][]};
 export type Cta = {title: string; logoSize?: number; phone?: string; fanpage?: string; address?: string; duration: number};

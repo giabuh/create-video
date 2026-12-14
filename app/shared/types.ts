@@ -126,7 +126,9 @@ export type WorkerStatus = {state: 'starting' | 'idle' | 'loading' | 'ready' | '
 export type QuotaWindow = {used: number | null; resetsAt: number | null};
 export type ChatQuota = {fiveHour: QuotaWindow | null; week: QuotaWindow | null; fetchedAt: number; stale?: boolean};
 export type LimitInfo = {status: string; resetsAt: number | null; utilization: number | null; type: string | null}; // resetsAt = epoch seconds
-export type AccessMode = 'read' | 'workspace' | 'full';
+export type AccessMode = 'read' | 'workspace' | 'full' | 'research'; // research: set only by the server for a research turn
+/** A research turn's request, taken from an assistant's studio block; returnAccess is the access of the follow-up turn. */
+export type ResearchRequest = {topic: string; questions: string[]; urls: string[]; files: string[]; returnAccess: 'workspace' | 'full'};
 export type ChatQuestion = {id: string; text: string; options?: string[]; multiple?: boolean};
 export type ChatAnswer = {allow?: boolean; answers?: Record<string, string[]>};
 export type AgentActivity = {
@@ -161,7 +163,7 @@ export type ChatAccount = {name: string; engine: Engine; limit: LimitInfo | null
 export type ChatModelOption = {value: string; efforts: string[]};
 export type ChatModels = Record<Engine, ChatModelOption[]>;
 // ChatMeta.slug owns the conversation. A message and its run retain the selected variant.
-export type ChatMessage = {text:string; images:string[]; account:string; model?:string; effort?:string; access?:AccessMode; slug:string|null; overview?:boolean; screen:string; requestId?:string};
+export type ChatMessage = {text:string; images:string[]; account:string; model?:string; effort?:string; access?:AccessMode; slug:string|null; overview?:boolean; screen:string; requestId?:string; research?:ResearchRequest};
 export type QueuedMessage = ChatMessage & {id:string};
 export type ChatRun = {access:AccessMode; account:string; id:string; slug:string|null; projectRoot?:string; overview?:boolean; since:number; interactive:boolean};
 export type ChatMeta = {access?:AccessMode; pinned?:boolean; archived?:boolean; queue?:QueuedMessage[]; parent?:string;id: string; title: string; engine: Engine; account: string; model?: string; effort?: string; slug: string | null; started: boolean; threadId: string | null; createdAt: number; updatedAt: number};
@@ -175,7 +177,7 @@ export type ServerEvent =
   | {type:'chatChanged'; chatId:string};
 export type ApiError = {error: string; details?: unknown};
 /** GET /api/samples: effects gallery clips from samples/index.json plus how many projects use each. */
-export type SampleItem = {group: 'transition' | 'anim' | 'motion' | 'scene'; name: string; title: string; description: string; file: string; uses: number};
+export type SampleItem = {group: 'transition' | 'anim' | 'motion' | 'kit' | 'scene'; name: string; title: string; description: string; file: string; uses: number};
 export type SamplesResponse = {items: SampleItem[]; missing?: true};
 
 /** projects/<slug>/script.json (contract: docs/superpowers/specs/2026-12-11-script-gate-and-playbooks-design.md). */
@@ -187,13 +189,22 @@ export type ScriptFile = {
   brief?: {audience?: string; need?: string; promise?: string; proof?: string[]; action?: string; targetSeconds?: number; format?: string};
   directions?: ScriptDirection[]; chosen?: string | null; framework?: string | null; throughline?: string; beats?: ScriptBeat[];
   review?: {by: string; fixed: number; hash: string}; approved?: {at: string; by: 'app' | 'cli'; hash: string};
+  sourcing?: ScriptSourcing;
 };
+/** A factual line's source: a quote checked against the saved text of library/sources/<source>/ (not in the approval hash). */
+export type ScriptClaim = {id: string; source: string; quote: string; text: string; where?: string | null; beats: string[]};
+export type ScriptSourcing = {sources?: string[]; claims?: ScriptClaim[]; labels?: Record<string, 'advice' | 'bridge'>};
+/** One entry of library/sources-index.json as the script view shows it. */
+/** Missing title, publisher or retrieved date arrive as ""; url is null for a file source. */
+export type SourceInfo = {title: string; url: string | null; publisher: string; kind: 'web' | 'pdf' | 'image' | 'text'; retrieved: string; addedBy: 'creator' | 'assistant'};
 export type ScriptFinding = {rule: string; beat: string | null; message: string};
 export type ScriptCheck = {errors: ScriptFinding[]; warnings: ScriptFinding[]; estimate: {beats: Record<string, number>; total: number}; hash: string; approved: boolean};
 /** GET /api/projects/:slug/script. script null + broken null = the project has no script.json. */
 export type ScriptPayload = {
   script: ScriptFile | null; check: ScriptCheck | null; rev: string | null; broken: string | null;
   titles: {roles: Record<string, string>; frameworks: Record<string, string>};
+  /** Every known source id the script names (sourcing.sources or a claim); unknown ids are left out. */
+  sources: Record<string, SourceInfo>;
 };
 
 export type WorkflowTask = {

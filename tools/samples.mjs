@@ -44,7 +44,12 @@ const motions = meta.map(({name}) => {
   return [name, m[1], m[2] ?? m[1]];
 });
 
-const items = [['transition', transitions], ['anim', anims], ['motion', motions]]
+// kit components with a sample renderer in studio/src/samples/Sample.tsx (props in KIT_EXAMPLES)
+const kit = [
+  ['SourceShot', 'Ảnh trích nguồn', 'Ảnh chụp đoạn trích từ nguồn đã lưu, vệt dạ quang chạy qua câu trích, dòng "Nguồn: …" bên dưới. Chỉ dùng khi kịch bản có nhận định trích nguồn này.'],
+];
+
+const items = [['transition', transitions], ['anim', anims], ['motion', motions], ['kit', kit]]
   .flatMap(([group, list]) => list.map(([name, title, description]) => ({group, name, title, description, file: `${group}/${name}.mp4`})));
 // scene templates: every layout under every video style; the clip shows meta.example with that layout
 const readJson = (f) => JSON.parse(readFileSync(f, 'utf8'));

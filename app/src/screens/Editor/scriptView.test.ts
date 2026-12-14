@@ -5,7 +5,7 @@ import {APPROVE_MESSAGE, canApprove, chooseMessage, defaultStage, findingsFor, h
 
 const check = (over: Partial<ScriptCheck> = {}): ScriptCheck => ({errors: [], warnings: [], estimate: {beats: {}, total: 0}, hash: 'h', approved: false, ...over});
 const payload = (over: Partial<ScriptPayload> = {}): ScriptPayload => ({
-  script: {version: 1, status: 'review'}, check: check(), rev: 'r', broken: null, titles: {roles: {}, frameworks: {}}, ...over,
+  script: {version: 1, status: 'review'}, check: check(), rev: 'r', broken: null, titles: {roles: {}, frameworks: {}}, sources: {}, ...over,
 });
 
 describe('script view helpers', () => {

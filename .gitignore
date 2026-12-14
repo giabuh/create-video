@@ -2,6 +2,7 @@ VieNeu-TTS/.venv/
 node_modules/
 library/*
 !library/media-index.json
+!library/sources-index.json
 .sync-backup/
 projects/*/audit.json
 projects/*/audit-measure.json

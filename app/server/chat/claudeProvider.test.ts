@@ -2,7 +2,11 @@ import path from 'node:path';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import type {ChatEvent, LimitInfo} from '../../shared/types.ts';
 import type {ProviderControls, ProviderTurn} from './provider.ts';
-import {runClaude} from './claudeProvider.ts';
+import {spawnSync} from 'node:child_process';
+import {researchHookCommand, runClaude} from './claudeProvider.ts';
+import {researchCommand} from './provider.ts';
+
+const SCOPE = {slug: 'p1', files: ['/chat/a.pdf']};
 
 beforeEach(() => {
   vi.stubEnv('REEL_CLAUDE_BIN', path.join(import.meta.dirname, 'fixtures/claude-peer.mjs'));
@@ -72,6 +76,60 @@ it('round-trips multiple choices and free text by question, including in read mo
 it.each(['read', 'full'] as const)('enforces %s access even if the peer asks for a write', async access => {
   const {events} = await turn(access, {access});
   expect(events).toEqual([expect.objectContaining({kind: 'done'})]);
+});
+
+it('runs a research turn with Bash and WebSearch only, answering every tool call by server policy', async () => {
+  const {events} = await turn('research', {access: 'research', research: SCOPE});
+  expect(events.some(e => e.kind === 'request')).toBe(false);
+  expect(events.slice(-2)).toEqual([{kind: 'text', text: 'Đã lưu nguồn'}, expect.objectContaining({kind: 'done'})]);
+});
+
+it('never resumes a session in a research turn', async () => {
+  const {events, inits} = await turn('research', {access: 'research', research: SCOPE, resume: true});
+  expect(inits).toEqual([]);
+  expect(events).toEqual([{kind: 'error', message: expect.stringContaining('Không chạy được Claude')}]);
+});
+
+it('surfaces an unknown CLI flag as the provider error', async () => {
+  vi.stubEnv('TEST_UNKNOWN_FLAG', '1');
+  const {events} = await turn('research', {access: 'research', research: SCOPE});
+  expect(events).toEqual([{kind: 'error', message: expect.stringContaining("unknown option '--restricted'")}]);
+});
+
+it.each([
+  ['cat README.md', false], ['ls', false], ['node tools/capture.mjs', false], ['python3 tools/sources.py list; ls', false],
+  ["python3 tools/sources.py find s1 'tỷ lệ'", true], ['python3 tools/sources.py claims projects/p1', true],
+  ['python3 tools/sources.py claims projects/p2', false], ['python3 tools/sources.py add /chat/a.pdf', true], ['python3 tools/sources.py add /chat/b.pdf', false],
+])('the research hook refuses read-only commands before the CLI runs them (%s)', (command, allowed) => {
+  const run = (input: string) => spawnSync('/bin/sh', ['-c', researchHookCommand(SCOPE)], {input, encoding: 'utf8'});
+  const hook = run(JSON.stringify({hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: {command}}));
+  expect(hook.status).toBe(0);
+  if (allowed) expect(hook.stdout).toBe('');
+  else expect(JSON.parse(hook.stdout).hookSpecificOutput).toMatchObject({hookEventName: 'PreToolUse', permissionDecision: 'deny'});
+  expect(JSON.parse(run('not json').stdout).hookSpecificOutput.permissionDecision).toBe('deny');
+  const unscoped = spawnSync('/bin/sh', ['-c', researchHookCommand(SCOPE).replace(/'\{.*\}'/, "'null'")],
+    {input: JSON.stringify({tool_name: 'Bash', tool_input: {command}}), encoding: 'utf8'});
+  expect(JSON.parse(unscoped.stdout).hookSpecificOutput.permissionDecision).toBe('deny');
+});
+
+it('refuses a research turn without a scope', async () => {
+  const {events} = await turn('research', {access: 'research'});
+  expect(events).toEqual([{kind: 'error', message: expect.stringContaining('thiếu dự án')}]);
+});
+
+it('accepts only the source tool with plain or single-quoted arguments within the turn scope', () => {
+  expect(researchCommand("python3 tools/sources.py show s1 --page 2", SCOPE)).toBe(true);
+  expect(researchCommand("python3 tools/sources.py claims projects/p1  ", SCOPE)).toBe(true);
+  expect(researchCommand("python3 tools/sources.py add 'https://news.example.org/bai-viet?id=1&x=2'", SCOPE)).toBe(true);
+  expect(researchCommand('python3 tools/sources.py claims projects/p1', undefined)).toBe(false);
+  expect(researchCommand('python3 tools/sources.py claims projects/p2', {slug: 'p2', files: []})).toBe(true);
+  // control characters never pass inside a quoted argument (a NUL cannot be an argv word, a tab is not a space)
+  for (const ch of ['\0', '\t', '\x1b', '\x7f']) expect(researchCommand(`python3 tools/sources.py find s1 'a${ch}b'`, SCOPE)).toBe(false);
+  for (const bad of ['node tools/capture.mjs', 'python3 tools/sources.py', 'python3 tools/sources.pyx list', 'python3 tools/sources.py link projects/p1 c1 hook',
+    "python3 tools/sources.py find s1 'a\nb'", 'python3 tools/sources.py find s1 ~/x', 'python3 tools/sources.py find s1 `id`', '  python3 tools/sources.py list', 42])
+    expect(researchCommand(bad, SCOPE)).toBe(false);
+  for (const bad of ['add /chat/a.pdfx', 'add /chat', "add 'file:/chat/a.pdf'", 'add javascript:alert(1)', 'add https://', 'add /etc/passwd', 'add projects/p1/script.json'])
+    expect(researchCommand('python3 tools/sources.py ' + bad, SCOPE)).toBe(false);
 });
 
 it.each(['follow', 'lost'])('only acknowledges a live follow-up on its own replay (%s)', async prompt => {

@@ -31,6 +31,8 @@ _ACCEPTED_LICENSES = (
     re.compile(r"^pexels\s+license(?:\b|$)", re.I),
     re.compile(r"^pixabay\s+content\s+license(?:\b|$)", re.I),
 )
+QUOTATION = "Quotation"  # a source shot (tools/sources.py shot): needs source_id of a saved source
+SOURCES_INDEX = "sources-index.json"  # in the library folder
 
 
 class LicenseError(ValueError):
@@ -45,8 +47,25 @@ def _sidecar_path(media: Path) -> Path | None:
     return p2 if p2.is_file() else None
 
 
-def read_license(media: Path) -> dict | None:
-    """Read and validate an adjacent .license.json sidecar, or None if none exists."""
+def _quote_rects(value, name: str) -> list[list[float]]:
+    if not isinstance(value, list):
+        raise LicenseError(f"{name}: 'quoteRects' must be a list of [x, y, w, h]")
+    out = []
+    for r in value:
+        if not (isinstance(r, list) and len(r) == 4 and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in r)):
+            raise LicenseError(f"{name}: 'quoteRects' must be a list of [x, y, w, h]")
+        x, y, w, h = r
+        if not (0 <= x <= 1 and 0 <= y <= 1 and 0 < w and 0 < h and x + w <= 1 + 1e-6 and y + h <= 1 + 1e-6):
+            raise LicenseError(f"{name}: 'quoteRects' boxes must lie inside 0..1")
+        out.append(list(r))
+    return out
+
+
+def read_license(media: Path, sources_index: dict | None = None) -> dict | None:
+    """Read and validate an adjacent .license.json sidecar, or None if none exists.
+
+    `Quotation` (a source shot) is accepted only when its `source_id` is in `sources_index`
+    (library/sources-index.json); its `source_id` and `quoteRects` are kept."""
     sc = _sidecar_path(media)
     if sc is None:
         return None
@@ -70,6 +89,12 @@ def read_license(media: Path) -> dict | None:
             if v.strip():
                 out[k] = v.strip()
     lic = out["license"]
+    if lic.casefold() == QUOTATION.casefold():
+        sid = raw.get("source_id")
+        if not isinstance(sid, str) or not sid or sid not in (sources_index or {}):
+            raise LicenseError(f"{sc.name}: Quotation needs the source_id of a saved source (got {sid!r})")
+        out.update(license=QUOTATION, source_id=sid, quoteRects=_quote_rects(raw.get("quoteRects", []), sc.name))
+        return out
     if _NC_ND.search(lic):
         raise LicenseError(f"{sc.name}: NC/ND licence is not allowed ({lic!r})")
     if not any(pat.match(lic) for pat in _ACCEPTED_LICENSES):
@@ -145,6 +170,11 @@ def ingest(inbox: Path, library: Path) -> list[str]:
     index = json.loads(index_path.read_text(encoding="utf-8")) if index_path.exists() else {}
     done, added = inbox / "_done", []
     inbox.mkdir(parents=True, exist_ok=True)
+    try:
+        sources_index = json.loads((library / SOURCES_INDEX).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        sources_index = {}
+    sources_index = sources_index if isinstance(sources_index, dict) else {}
     for src in sorted(p for p in inbox.iterdir() if p.is_file()):
         ext = src.suffix.lower()
         if ext == ".json":
@@ -155,7 +185,7 @@ def ingest(inbox: Path, library: Path) -> list[str]:
             continue
         sidecar = _sidecar_path(src)
         try:
-            lic = read_license(src)
+            lic = read_license(src, sources_index)
         except LicenseError as e:
             print(f"FAILED {src.name}: {e}")
             continue

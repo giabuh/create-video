@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useState} from 'react';
-import {byUsage, projectCounts, usageLabel} from './usageCount.ts';
+import {projectCounts, usageLabel} from './usageCount.ts';
 import {ImageOff, SearchX} from 'lucide-react';
 import type {LibraryEntry} from '../../../shared/types.ts';
 import {useLibrary, useMusic, useSfx} from '../../api/hooks.ts';
@@ -11,6 +11,7 @@ import {RecipesTab} from './RecipesTab.tsx';
 import {SceneTemplatesTab} from './SceneTemplatesTab.tsx';
 import {DriveButton, DriveDrawer} from './DriveSync.tsx';
 import {MEDIA_EXTS} from '../../../shared/exts.ts';
+import {findMedia} from '../../../shared/search.ts';
 import {MusicTab} from './Music.tsx';
 import {SfxTab} from './Sfx.tsx';
 import {UploadRows} from './Uploads.tsx';
@@ -69,10 +70,10 @@ function MediaTab(): React.JSX.Element {
   const counts = useMemo(() => projectCounts(q.data?.usage ?? {}), [q.data?.usage]);
   const missing = entries.filter(([, e]) => noDesc(e)).length;
   const shown = useMemo(() => {
-    const t = search.trim().toLowerCase();
-    return entries.filter(([n, e]) => (kind === 'all' || e.type === kind) && (ori === 'all' || e.orientation === ori) && (!todo || noDesc(e))
-      && (!t || n.toLowerCase().includes(t) || e.description.toLowerCase().includes(t) || e.tags.some((x) => x.toLowerCase().includes(t)))).sort(byUsage(counts));
-  }, [entries, kind, ori, todo, search, counts]);
+    if (!data) return [];
+    const hits = findMedia(data, counts, {text: search, type: kind === 'all' ? undefined : kind, orientation: ori === 'all' ? undefined : ori});
+    return hits.map(({name}) => [name, data[name]] as const).filter(([, e]) => !todo || noDesc(e));
+  }, [data, kind, ori, todo, search, counts]);
   const reset = () => { setKind('all'); setOri('all'); setTodo(false); setSearch(''); };
   const current = q.data && sel && q.data.data[sel] ? sel : null;
   const detail = q.data && current ? <Detail key={current} name={current} lib={q.data} onGone={() => setSel(null)} /> : null;

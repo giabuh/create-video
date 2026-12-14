@@ -33,7 +33,7 @@ export function EffectsTab(): React.JSX.Element {
   return (
     <div className={s.stack}>
       <Segmented<Group> aria-label="Nhóm hiệu ứng" value={group} onChange={setGroup}
-        options={[{value: 'transition', label: 'Chuyển cảnh'}, {value: 'anim', label: 'Kiểu xuất hiện'}, {value: 'motion', label: 'Thẻ chuyển động'}]} />
+        options={[{value: 'transition', label: 'Chuyển cảnh'}, {value: 'anim', label: 'Kiểu xuất hiện'}, {value: 'motion', label: 'Thẻ chuyển động'}, {value: 'kit', label: 'Thành phần kit'}]} />
       <div className={s.grid} aria-busy={q.isPending}>
         {q.isPending && Array.from({length: 6}, (_, i) => (
           <div key={i} style={{display: 'flex', flexDirection: 'column', gap: 8}}><Skeleton height={220} radius={12} /><Skeleton height={14} width="70%" /><Skeleton height={12} width="50%" /></div>

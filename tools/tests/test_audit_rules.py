@@ -1,5 +1,8 @@
 from reel.audit_rules import (
+    ALL_RULES,
+    ERROR_RULES,
     apply_waivers,
+    quotation_findings,
     fact_findings,
     layout_findings,
     media_findings,
@@ -135,6 +138,14 @@ def test_fact_findings_strict_and_loose():
     assert not any(f["rule"] == "unsourced_number" and f["text"] == "45" for f in findings)
 
 
+def test_fact_findings_sourced_lines_confirm_only_percent_and_date():
+    sourced = ["Khảo sát: 70% người mua xem video, công bố ngày 12/3/2024, hotline 0911 222 333."]
+    texts = [("70% người mua, ngày 12/3/2024", "s1", 1.0), ("Gọi 0911 222 333", "s2", 2.0)]
+    found = [(f["rule"], f["text"]) for f in fact_findings(texts, [], "", sourced)]
+    assert [r for r, _ in found] == ["unconfirmed_fact"] and "0911222333" in found[0][1]
+    assert sum(f["rule"] == "unconfirmed_fact" for f in fact_findings(texts, [], "")) == 3
+
+
 def test_media_findings_rules():
     confirmed = ["- Hotline: 0900 111 222 — `status: đã xác nhận`"]
     index = {
@@ -189,3 +200,24 @@ def test_apply_waivers_and_scene_at():
     assert scene_at(props, 0.0) == "s1"
     assert scene_at(props, 2.5) == "s2"
     assert scene_at(props, 6.0) == "cta"
+
+
+def test_quotation_unlinked():
+    index = {
+        "bai-1.jpg": {"type": "image", "license": "Quotation", "source_id": "bai-bao-11111111", "source_url": "https://bao.example"},
+        "bai-2.jpg": {"type": "image", "license": "Quotation", "source_id": "khac-22222222", "source_url": "https://khac.example"},
+        "web.jpg": {"type": "image", "license": "CC BY 2.0", "source_url": "https://commons.wikimedia.org/a"},
+    }
+    uses = [{"src": "bai-1.jpg", "scene": "s1", "layer": "SourceShot"}, {"src": "bai-2.jpg", "scene": "s2", "layer": "SourceShot"},
+            {"src": "web.jpg", "scene": "s3", "layer": None}, {"src": "bai-1.jpg", "scene": "s1", "layer": "Other"}]
+    script = {"sourcing": {"sources": ["khac-22222222"],  # listed but never claimed: not enough
+                           "claims": [{"id": "c1", "source": "bai-bao-11111111", "quote": "q" * 20, "text": "t", "beats": []}]}}
+    found = quotation_findings(uses, index, script)
+    assert [(f["rule"], f["level"], f["text"], f["scene"]) for f in found] == [("quotation_unlinked", "error", "bai-2.jpg", "s2")]
+    assert "khac-22222222" in found[0]["detail"]
+    # no script.json: every quotation image is an error; other media never is
+    assert sorted(f["text"] for f in quotation_findings(uses, index, None)) == ["bai-1.jpg", "bai-2.jpg"]
+    assert quotation_findings([uses[2]], index, None) == []
+    assert "quotation_unlinked" in ERROR_RULES and "quotation_unlinked" in ALL_RULES
+    kept, waived = apply_waivers(found, [{"rule": "quotation_unlinked", "match": "bai-2.jpg", "reason": "ảnh minh họa"}])
+    assert kept == [] and waived[0]["reason"] == "ảnh minh họa"

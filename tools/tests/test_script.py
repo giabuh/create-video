@@ -346,7 +346,14 @@ def test_load_context_reads_brand_facts_research_and_pause(tmp_path):
     (tmp_path / "brands" / "acme" / "facts.md").write_text("# Facts\n" + CONFIRMED[0] + "\n- Giá 1.000.000đ (status: chưa xác nhận)\n", encoding="utf-8")
     (proj / "storyboard.json").write_text(json.dumps({"brand": "acme", "scenes": []}), encoding="utf-8")
     (proj / "research.md").write_text("13 cơ sở", encoding="utf-8")
-    assert S.load_context(proj) == {"confirmed": CONFIRMED, "research": "13 cơ sở", "pause": 0.5}
+    ctx = S.load_context(proj)
+    assert {k: ctx[k] for k in ("confirmed", "research", "pause")} == {"confirmed": CONFIRMED, "research": "13 cơ sở", "pause": 0.5}
+    assert ctx["index"] == {} and ctx["text_of"]("any-12345678") is None  # no source store here
     (proj / "storyboard.json").unlink()
     (proj / "research.md").unlink()
-    assert S.load_context(proj) == {"confirmed": [], "research": "", "pause": 0.5}  # default brand "demo" has no facts.md here
+    ctx = S.load_context(proj)
+    assert {k: ctx[k] for k in ("confirmed", "research", "pause")} == {"confirmed": [], "research": "", "pause": 0.5}  # default brand "demo" has no facts.md here
+    (tmp_path / "library").mkdir()
+    (tmp_path / "library" / "sources-index.json").write_text("{bad", encoding="utf-8")
+    ctx = S.load_context(proj)
+    assert ctx["index"] is None and ctx["text_of"]("any-12345678") is None  # unreadable index: claims show as unchecked

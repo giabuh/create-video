@@ -147,3 +147,35 @@
 .beat[data-selected]{border-color:var(--accent);background:var(--dock)}
 .beats[data-reading] .beat{border-radius:0;border:0;background:transparent}
 @container preview (max-width:750px){.directions{grid-template-columns:1fr}.art{height:118px}.head h2{font-size:22px}}
+
+/* Sources of each line and of the script (spec "Sources, claims and media search" section 4). */
+.sources { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-3) 0 0; padding: 0; list-style: none; }
+.sources li { min-width: 0; max-width: 100%; }
+.sourceChip, .sourceLabel {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 32px; padding: 0 12px;
+  border-radius: var(--r-pill); font: 600 var(--fs-xs)/1.2 var(--font); white-space: nowrap;
+}
+.sourceChip {
+  border: 1px solid var(--line-strong); background: var(--panel); color: var(--text); cursor: pointer;
+  transition: background var(--dur-fast), border-color var(--dur-fast);
+}
+.sourceChip svg { flex: none; color: var(--accent-text); }
+.sourceChip:hover { background: var(--panel-2); border-color: var(--accent); }
+.sourceChip[data-state=open] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+.sourceLabel { background: var(--panel-3); color: var(--text-2); font-weight: 500; }
+.sourceCard { width: min(24rem, calc(100vw - 48px)); max-height: min(70dvh, var(--radix-popover-content-available-height, 70dvh) - 24px); overflow-y: auto; display: grid; gap: var(--sp-3); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.sourceCard p { margin: 0; }
+.preview { display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: cover; object-position: top; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--bg-sunken); }
+.sourceName { font-weight: 700; line-height: 1.4; }
+.quote { margin: 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-sm); background: var(--accent-soft); line-height: 1.6; color: var(--text); }
+.quote cite { display: block; margin-top: 4px; font-style: normal; font-size: var(--fs-xs); color: var(--muted); }
+.claim { line-height: 1.6; color: var(--text-2); }
+.claim b { display: block; margin-bottom: 2px; font-size: var(--fs-xs); color: var(--muted); }
+.original { display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 32px; font-weight: 600; color: var(--accent-text); }
+.sourceList { margin: var(--sp-5) var(--gutter) var(--sp-7); }
+.sourceList ul { margin: 0; padding: 0; list-style: none; }
+.sourceList li { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2) var(--sp-4); flex-wrap: wrap; padding-block: var(--sp-3); border-top: 1px solid var(--line); font-size: var(--fs-sm); }
+.sourceList li > div { display: grid; gap: 2px; min-width: 0; flex: 1 1 16rem; }
+.sourceList a { font-weight: 600; color: var(--text); text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+.sourceList a:hover { color: var(--accent-text); }
+.cites { font-size: var(--fs-xs); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }

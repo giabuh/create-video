@@ -1,4 +1,4 @@
-import type {ScriptCheck, ScriptDirection, ScriptFinding, ScriptPayload, ScriptStatus} from '../../../shared/types.ts';
+import type {ScriptCheck, ScriptClaim, ScriptDirection, ScriptFile, ScriptFinding, ScriptPayload, ScriptStatus, SourceInfo} from '../../../shared/types.ts';
 import {needsFrameReview, type Workspace} from '../../../shared/workspace.ts';
 
 export const searchable = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('đ', 'd');
@@ -31,4 +31,60 @@ export const canApprove = (p: ScriptPayload): boolean => p.script?.status === 'r
 export function findingsFor(check: ScriptCheck | null, beat: string | null): {errors: ScriptFinding[]; warnings: ScriptFinding[]} {
   const of = (list: ScriptFinding[]) => list.filter((f) => f.beat === beat);
   return {errors: of(check?.errors ?? []), warnings: of(check?.warnings ?? [])};
+}
+
+
+// ---- Sources of the script (spec "Sources, claims and media search" section 4) ----
+// script.json is hand- and tool-written: every read below tolerates a malformed `sourcing`.
+
+const claimsOf = (script: ScriptFile): ScriptClaim[] => {
+  const list = script.sourcing?.claims;
+  return Array.isArray(list) ? list.filter((c): c is ScriptClaim => !!c && typeof c === 'object' && typeof c.source === 'string' && typeof c.quote === 'string' && typeof c.text === 'string' && Array.isArray(c.beats)) : [];
+};
+const sourceOf = (sources: Record<string, SourceInfo>, id: string): SourceInfo | null => (Object.hasOwn(sources, id) ? sources[id] : null);
+
+/** The claims of one beat with their source (null = not in the payload), and its "advice"/"bridge" label. */
+export function beatSources(script: ScriptFile, sources: Record<string, SourceInfo>, beatId: string): {
+  claims: {claim: ScriptClaim; source: SourceInfo | null}[]; label: 'advice' | 'bridge' | null;
+} {
+  const labels = script.sourcing?.labels;
+  const raw = labels && typeof labels === 'object' && !Array.isArray(labels) && Object.hasOwn(labels, beatId) ? labels[beatId] : null;
+  return {
+    claims: claimsOf(script).filter(c => c.beats.includes(beatId)).map(claim => ({claim, source: sourceOf(sources, claim.source)})),
+    label: raw === 'advice' || raw === 'bridge' ? raw : null,
+  };
+}
+
+/** Every known source the script names, with how many of its lines cite it; creator-supplied first, then by title. */
+export function scriptSources(script: ScriptFile, sources: Record<string, SourceInfo>): (SourceInfo & {id: string; claims: number})[] {
+  const listed = script.sourcing?.sources;
+  const claims = claimsOf(script);
+  const ids = new Set([...(Array.isArray(listed) ? listed.filter(id => typeof id === 'string') : []), ...claims.map(c => c.source)]);
+  const lines = new Set((script.beats ?? []).map(b => b.id));
+  const rank = (s: SourceInfo) => (s.addedBy === 'creator' ? 0 : 1);
+  const title = (s: SourceInfo & {id: string}) => (s.title ?? '').trim() || s.id;
+  return [...ids].flatMap(id => {
+    const info = sourceOf(sources, id);
+    if (!info) return [];
+    const cited = new Set(claims.filter(c => c.source === id).flatMap(c => c.beats.filter(b => lines.has(b))));
+    return [{...info, id, claims: cited.size}];
+  }).sort((a, b) => rank(a) - rank(b) || title(a).localeCompare(title(b), 'vi'));
+}
+
+/** Source title for a chip: the id when the title is blank, cut with an ellipsis past 28 characters. */
+export function chipTitle(title: string | null | undefined, id: string, max = 28): string {
+  const t = (title ?? '').trim() || id;
+  const chars = Array.from(t);
+  return chars.length > max ? chars.slice(0, max).join('').trimEnd() + '…' : t;
+}
+
+/** The url when it is http(s), else null: never link javascript:, data: or file: urls. */
+export function safeLink(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url);
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : null;
+  } catch {
+    return null;
+  }
 }

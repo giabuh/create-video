@@ -1,26 +1,43 @@
 import {spawn, type ChildProcessWithoutNullStreams} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
+import path from 'node:path';
 import readline from 'node:readline';
 import type {ChatAnswer, ChatEvent, ChatQuestion} from '../../shared/types.ts';
 import {repoRoot} from '../paths.ts';
 import {background} from '../resources.ts';
 import {childEnv} from './accounts.ts';
 import {promptWithImages} from './images.ts';
-import type {ProviderTurn} from './provider.ts';
+import {RESEARCH_DENIED, RESEARCH_RESUME, RESEARCH_SCOPE, researchCommand, type ProviderTurn, type ResearchScope} from './provider.ts';
 import {claudeAgentEvents} from './agents.ts';
 import {claudeBin} from './runner.ts';
 import {parseLine, toolSummary} from './stream.ts';
 
 const readTools = ['Read', 'Glob', 'Grep', 'AskUserQuestion', 'TodoWrite'];
+// Research turns get no pre-allowed rule: every call reaches the permission callback, which answers by policy.
+const researchTools = ['Bash', 'WebSearch'];
+const quote = (s: string) => "'" + s.replaceAll("'", "'\\''") + "'";
+/** The shell command of the research PreToolUse hook (researchHook.ts), run with this server's node. */
+// A hook that cannot start exits 2, which blocks the call instead of letting it through.
+export const researchHookCommand = (scope: ResearchScope) =>
+  [process.execPath, path.join(import.meta.dirname, 'researchHook.ts'), JSON.stringify(scope)].map(quote).join(' ') + ' || exit 2';
+// Read-only commands skip the permission callback in the CLI; the hook refuses them first (checked with CLI 2.1.346).
+const researchSettings = (scope: ResearchScope) =>
+  JSON.stringify({hooks: {PreToolUse: [{matcher: 'Bash', hooks: [{type: 'command', command: researchHookCommand(scope)}]}]}});
 
 function args(o: ProviderTurn): string[] {
   if (!o.sessionId || [o.sessionId, o.model, o.effort].some(v => v?.startsWith('-'))) {
     throw new Error('Tham số phiên Claude không hợp lệ');
   }
+  if (o.access === 'research' && o.resume) throw new Error(RESEARCH_RESUME);
+  if (o.access === 'research' && !o.research) throw new Error(RESEARCH_SCOPE);
+  const tools = o.access === 'read' ? readTools : o.access === 'research' ? researchTools : null;
   return ['-p', '--verbose', '--input-format', 'stream-json', '--output-format', 'stream-json',
     '--include-partial-messages', '--replay-user-messages', '--permission-prompt-tool', 'stdio',
     '--permission-mode', o.access === 'full' ? 'bypassPermissions' : 'manual',
-    ...(o.access === 'read' ? ['--restricted', '--strict-mcp-config', '--tools', readTools.join(',')] : []),
+    ...(tools ? ['--restricted', '--strict-mcp-config', '--tools', tools.join(',')] : []),
+    ...(o.access === 'research' && o.research ? ['--settings', researchSettings(o.research)] : []),
+    // Deny rules hold under bypassPermissions. Source text is read through tools/sources.py, never the Read tool.
+    ...(o.access === 'full' ? ['--disallowedTools', `Read(/${repoRoot()}/library/sources/**)`] : []),
     o.resume ? '--resume' : '--session-id', o.sessionId, '--append-system-prompt', o.systemAppend,
     ...(o.model ? ['--model', o.model] : []), ...(o.effort ? ['--effort', o.effort] : [])];
 }
@@ -294,6 +311,14 @@ export async function runClaude(o: ProviderTurn): Promise<void> {
           continue;
         }
         const input = object(req.input);
+        if (o.access === 'research') {
+          // Answered by server policy only: a research turn never asks the user, so nothing it reads can be approved.
+          const command = req.tool_name === 'Bash' && input?.run_in_background !== true ? input?.command : undefined;
+          const reply = req.tool_name === 'WebSearch' && input ? {behavior: 'allow', updatedInput: input}
+            : researchCommand(command, o.research) ? {behavior: 'allow', updatedInput: {command}} : {behavior: 'deny', message: RESEARCH_DENIED};
+          await send(response(id, reply));
+          continue;
+        }
         if (!input || typeof req.tool_name !== 'string' || (o.access === 'read' && !readTools.includes(req.tool_name))) {
           await send(response(id, {behavior: 'deny', message: 'Công cụ không được phép trong chế độ này'}));
           continue;

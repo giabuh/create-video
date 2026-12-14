@@ -1,3 +1,5 @@
+import {chmod, copyFile, mkdir, mkdtemp} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import type {ChatEvent, LimitInfo} from '../../shared/types.ts';
@@ -9,6 +11,8 @@ beforeEach(() => {
   vi.stubEnv('CLAUDECODE', 'strip-me');
 });
 afterEach(() => { vi.unstubAllEnvs(); });
+
+const SCOPE = {slug: 'p1', files: ['/chat/a.pdf']};
 
 async function turn(prompt: string, options: Partial<ProviderTurn> = {}) {
   const events: ChatEvent[] = [], limits: LimitInfo[] = [], threads: (string | null)[] = [];
@@ -129,6 +133,84 @@ it('refuses to send input when the effective sandbox is broader than requested',
   vi.stubEnv('TEST_SANDBOX', 'dangerFullAccess');
   const {events, threads} = await turn('Riêng tư');
   expect(events).toEqual([{kind: 'error', message: expect.stringContaining('quyền')}]);
+  expect(threads).toEqual([]);
+});
+
+it('runs a research turn under the research profile on a new thread and answers approvals by policy without asking', async () => {
+  vi.stubEnv('TEST_ACCESS', 'research');
+  const {events, threads} = await turn('research', {access: 'research', research: SCOPE});
+  expect(events.some(e => e.kind === 'request')).toBe(false);
+  expect(events).toEqual([{kind: 'text', text: 'Đã lưu nguồn'}, {kind: 'done', durationMs: 80, costUsd: null}]);
+  expect(threads).toEqual(['thread-1']);
+});
+
+it.each(['workspaceWrite', 'network', 'missing', 'profile', 'none', 'extends'])('stops a research turn when the thread reports %s', async sandbox => {
+  vi.stubEnv('TEST_ACCESS', 'research');
+  vi.stubEnv('TEST_SANDBOX', sandbox);
+  const {events, threads} = await turn('research', {access: 'research', research: SCOPE});
+  expect(events).toEqual([{kind: 'error', message: 'Codex trả về quyền truy cập rộng hơn yêu cầu'}]);
+  expect(threads).toEqual([]);
+});
+
+it('stops a research turn when an MCP server starts', async () => {
+  vi.stubEnv('TEST_ACCESS', 'research');
+  vi.stubEnv('TEST_MCP', '1');
+  const {events, threads} = await turn('research', {access: 'research', research: SCOPE});
+  expect(events).toEqual([{kind: 'error', message: 'Codex trả về quyền truy cập rộng hơn yêu cầu'}]);
+  expect(threads).toEqual([]);
+});
+
+it('never starts a research turn when the Codex executable cannot be found', async () => {
+  vi.stubEnv('REEL_CODEX_BIN', '/missing-test-bin/codex');
+  const {events, threads} = await turn('research', {access: 'research', research: SCOPE});
+  expect(events).toEqual([{kind: 'error', message: expect.stringContaining('Không tìm thấy tệp chạy Codex')}]);
+  expect(threads).toEqual([]);
+});
+
+// The sandbox may read the whole directory of the Codex executable, so it must not be the home or repository tree.
+async function placeBin(dir: string, name = 'codex') {
+  await mkdir(dir, {recursive: true});
+  const file = path.join(dir, name);
+  await copyFile(path.join(import.meta.dirname, 'fixtures/codex-app-server.mjs'), file);
+  await chmod(file, 0o755);
+  return file;
+}
+
+it.each(['home', 'repo', 'repo parent'])('refuses a research turn when the Codex executable sits in the %s directory', async where => {
+  const tmp = await mkdtemp(path.join(tmpdir(), 'reel-bin-'));
+  vi.stubEnv('HOME', path.join(tmp, 'home'));
+  vi.stubEnv('REEL_ROOT', path.join(tmp, 'repo'));
+  await mkdir(path.join(tmp, 'home'), {recursive: true});
+  await mkdir(path.join(tmp, 'repo'), {recursive: true});
+  vi.stubEnv('REEL_CODEX_BIN', await placeBin(where === 'home' ? path.join(tmp, 'home') : where === 'repo' ? path.join(tmp, 'repo') : tmp));
+  vi.stubEnv('TEST_ACCESS', 'research');
+  const {events, threads} = await turn('research', {access: 'research', research: SCOPE});
+  expect(events).toEqual([{kind: 'error', message: expect.stringContaining('Không tìm thấy tệp chạy Codex')}]);
+  expect(threads).toEqual([]);
+});
+
+it('resolves a relative Codex path under the repository and accepts a normal bin directory', async () => {
+  const tmp = await mkdtemp(path.join(tmpdir(), 'reel-bin-'));
+  vi.stubEnv('REEL_ROOT', tmp);
+  await placeBin(path.join(tmp, 'bin'), 'codex-app-server.mjs');
+  vi.stubEnv('REEL_CODEX_BIN', 'bin/codex-app-server.mjs');
+  vi.stubEnv('TEST_ACCESS', 'research');
+  const {events, threads} = await turn('research', {access: 'research', research: SCOPE});
+  expect(events).toEqual([{kind: 'text', text: 'Đã lưu nguồn'}, {kind: 'done', durationMs: 80, costUsd: null}]);
+  expect(threads).toEqual(['thread-1']);
+});
+
+it('never resumes a thread in a research turn', async () => {
+  const {events, threads} = await turn('research', {access: 'research', research: SCOPE, resume: true, sessionId: 'saved'});
+  expect(events).toEqual([{kind: 'error', message: expect.stringContaining('phiên')}]);
+  expect(threads).toEqual([]);
+});
+
+it('ends a research turn in Vietnamese when Codex rejects the profile, without falling back', async () => {
+  vi.stubEnv('TEST_ACCESS', 'research');
+  vi.stubEnv('TEST_UNKNOWN_FLAG', '1');
+  const {events, threads} = await turn('research', {access: 'research', research: SCOPE});
+  expect(events).toEqual([{kind: 'error', message: expect.stringMatching(/^Codex không áp dụng được giới hạn quyền cho lượt đọc nguồn.*unknown configuration key: default_permissions/)}]);
   expect(threads).toEqual([]);
 });
 

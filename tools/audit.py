@@ -21,6 +21,7 @@ from reel.audit_rules import (  # noqa: E402
     fact_findings,
     layout_findings,
     media_findings,
+    quotation_findings,
     scene_at,
 )
 from reel.config import ROOT as DEFAULT_ROOT, load_json, write_json  # noqa: E402
@@ -28,6 +29,7 @@ from reel.facts import confirmed_lines  # noqa: E402
 from reel.workflow import draft_revision, revision  # noqa: E402
 from reel.review import publish, review_plan  # noqa: E402
 from reel.media_refs import media_uses  # noqa: E402
+from reel.sourcing import research_text  # noqa: E402
 
 
 def _precondition(msg: str) -> int:
@@ -177,6 +179,15 @@ def _audit(args, work: Path | None) -> int:
 
     research_path = proj / "research.md"
     research = research_path.read_text(encoding="utf-8") if research_path.is_file() else ""
+    script_path = proj / "script.json"
+    try:
+        script = load_json(script_path) if script_path.is_file() else {}
+    except (OSError, ValueError):
+        script = {}  # a broken script.json is the script gate's finding, not the audit's
+    claims_text = research_text(script) if isinstance(script, dict) else ""
+    research = "\n".join(x for x in (research, claims_text) if x)
+    # a knowledge video may state a percentage or date its claims cite; ads and intros keep them strict
+    sourced = claims_text.splitlines() if isinstance(script, dict) and script.get("kind") == "knowledge" else []
 
     idx_path = root / "library" / "media-index.json"
     media_index = load_json(idx_path) if idx_path.is_file() else {}
@@ -198,10 +209,11 @@ def _audit(args, work: Path | None) -> int:
 
     uses = media_uses(storyboard)
     l_findings, decorative = layout_findings(measure, props["safe"], props)
-    f_findings = fact_findings(texts, confirmed, research)
+    f_findings = fact_findings(texts, confirmed, research, sourced)
     m_findings = media_findings(uses, media_index, measure, confirmed)
+    q_findings = quotation_findings(uses, media_index, script if script_path.is_file() else None)
 
-    kept, waived = apply_waivers(l_findings + f_findings + m_findings, allow)
+    kept, waived = apply_waivers(l_findings + f_findings + m_findings + q_findings, allow)
     errors = [f for f in kept if f["level"] == "error"]
     warnings = [f for f in kept if f["level"] == "warning"]
     elapsed = round(time.monotonic() - t0, 2)

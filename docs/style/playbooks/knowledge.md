@@ -1,7 +1,7 @@
 # Playbook: knowledge sharing (`kind: "knowledge"`)
 
 Tips, experience sharing, how-to guides and explanations. The viewer should leave with one thing they can repeat or do.
-Sources come first: write `projects/<slug>/research.md` as `docs/style/knowledge-video.md` requires before the script.
+Sources come first: save sources and record claims with `tools/sources.py` as `docs/style/knowledge-video.md` requires before the script.
 
 ## Frameworks
 
@@ -38,7 +38,7 @@ Lengths are defaults. A length the owner states goes into `brief.targetSeconds` 
 - Tips: the tip must work today, with what the viewer already has. Show the result of using it.
 - Sharing: first person. Say that it is experience or opinion, never present it as a rule from a source.
 - Guides: one action per step, each step starts with a verb, steps are numbered on screen. Long guides get one `section` per step.
-- Knowledge: one main idea. Every factual sentence maps to a claim in `research.md`; advice is marked as advice.
+- Knowledge: one main idea. Every factual sentence is linked to a claim; advice is labelled `advice`.
 
 ## Long form
 - Give every beat a `section` (the chapter title). Each chapter ends on a one-line `takeaway`.

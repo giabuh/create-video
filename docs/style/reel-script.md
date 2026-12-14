@@ -3,10 +3,10 @@
 1. Read the brand's confirmed facts, taste, pronunciation and missing shots, the concept log, the relevant
    `docs/style/playbooks/<kind>.md` and the scene kit's banned defaults once. Determine `kind` (ad, intro, knowledge)
    and `form` (short or long). Ask once if genuinely ambiguous. For knowledge videos follow
-   `docs/style/knowledge-video.md` and create a sourced `research.md` first.
+   `docs/style/knowledge-video.md`: save sources and record claims with `tools/sources.py` first (no `research.md`).
 2. **Brief** (in `projects/<YYYY-MM-DD>-<slug>/script.json`; the app creates the file with a new project, otherwise create
    it as `{"version": 1, "status": "brief"}`): `kind`, `form`, and `brief` = `audience`, `need` (their pain or
-   question), `promise`, `proof` (confirmed facts or `research.md` claims), one closing `action`, `targetSeconds`
+   question), `promise`, `proof` (confirmed facts or recorded claims), one closing `action`, `targetSeconds`
    (playbook default unless the user gave a length), `format` (`1080x1920` or `1920x1080`). Ask once for any missing
    ad fact; never invent. Template (default `free`), voice, brand and music stay in `storyboard.json`.
 3. **Directions (first stop).** Write 2-3 `directions` using different frameworks that suit the brief. Include `id`,
@@ -25,6 +25,8 @@
    - Each beat carries `idea`, one id from `studio/src/scenes/idea-types.json` (the idea type that picks its scene
      template). Set it before approval; `check` errors on an unknown id and warns when it is missing. Retagging a beat
      changes the approval hash, so it needs renewed approval.
+   - Knowledge videos: attach claims to beats and label advice or bridge beats
+     (`python3 tools/sources.py link|unlink|label projects/<slug> ...`).
    - `python3 tools/script.py check projects/<slug>`: fix every error; fix or answer every warning.
    - Review the script yourself once against `docs/style/script-review.md`. Apply the findings together.
      Record the real reviewer and number of fixes via `python3 tools/script.py reviewed projects/<slug> --by <reviewer> --fixed <n>`
