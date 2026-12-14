@@ -16,6 +16,7 @@ import {jobRoutes} from './routes/jobs.ts';
 import {libraryRoutes} from './routes/library.ts';
 import {projectRoutes} from './routes/projects.ts';
 import {samplesRoutes} from './routes/samples.ts';
+import {sceneTemplateRoutes} from './routes/sceneTemplates.ts';
 import {scriptRoutes} from './routes/script.ts';
 import {settingsRoutes} from './routes/settings.ts';
 import {syncRoutes} from './routes/sync.ts';
@@ -50,7 +51,7 @@ export function createApp(deps: Deps): Hono {
     {type: 'worker', status: deps.worker.status()},
     deps.chat.state(true),
   ]));
-  for (const r of [variantRoutes, projectRoutes, scriptRoutes, libraryRoutes, uploadRoutes, voiceRoutes, settingsRoutes, jobRoutes, syncRoutes, chatRoutes, chatMediaRoutes, samplesRoutes]) api.route('/', r(deps));
+  for (const r of [variantRoutes, projectRoutes, scriptRoutes, libraryRoutes, uploadRoutes, voiceRoutes, settingsRoutes, jobRoutes, syncRoutes, chatRoutes, chatMediaRoutes, samplesRoutes, sceneTemplateRoutes]) api.route('/', r(deps));
   api.route('/', workspaceRoutes(deps));
   api.route('/', homeRoutes());
   app.route('/api', api);

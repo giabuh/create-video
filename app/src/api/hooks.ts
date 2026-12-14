@@ -3,6 +3,7 @@ import type {
   BrandFile, BrandSummary, Config, DriveStatus, Job, Json, LibraryEntry, LibraryResponse, MusicFile, SamplesResponse, PreviewResult, ProjectDetail, ProjectMeta,
   ProjectSummary, Tries, Versioned, VideoWorkflow, VoiceInfo,
 } from '../../shared/types.ts';
+import type {RecipeLikes, SceneAction, SceneTemplate, SceneTemplatesResponse} from '../../shared/sceneTemplates.ts';
 import {toast} from '../ui/index.ts';
 import {api, type HttpError} from './client.ts';
 import {dropJob} from './events.ts';
@@ -19,6 +20,7 @@ export const qk = {
   variants: ['variants'] as const,
   workflow: (slug: string) => ['workflow', slug] as const,
   script: (slug: string) => ['script', slug] as const,
+  sceneTemplates: ['scene-templates'], recipeLikes: ['recipe-likes'],
 } as const;
 
 const useGet = <T>(key: readonly unknown[], path: string): UseQueryResult<T> => useQuery({queryKey: key, queryFn: ({signal}) => api<T>(path, {signal})});
@@ -96,6 +98,33 @@ export function useDeleteLibraryEntry(history = ''): UseMutationResult<void, Htt
 }
 
 export const useSamples = () => useGet<SamplesResponse>(qk.samples, '/samples');
+export const useSceneTemplates = () => useGet<SceneTemplatesResponse>(qk.sceneTemplates, '/scene-templates');
+/** Accept, reject or restore a scene template. Not optimistic: the list changes only once the server has recorded the decision. */
+export function useSceneDecision(): UseMutationResult<SceneTemplate, HttpError, {id: string; action: SceneAction; reason?: string}> {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({id, action, reason}) => api(`/scene-templates/${enc(id)}/${action}`, {method: 'POST', body: action === 'reject' ? {reason: reason ?? ''} : undefined}),
+    onSuccess: (t) => qc.setQueryData<SceneTemplatesResponse>(qk.sceneTemplates, (d) => d && {...d, templates: d.templates.map((x) => (x.id === t.id ? t : x))}),
+  });
+}
+export const useRecipeLikes = () => useGet<RecipeLikes>(qk.recipeLikes, '/recipes/likes');
+export function useSetRecipeLike(): UseMutationResult<RecipeLikes, HttpError, {id: string; liked: boolean}, {prev: RecipeLikes | undefined}> {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({id, liked}) => api(`/recipes/likes/${enc(id)}`, {method: 'PUT', body: {liked}}),
+    onMutate: async ({id, liked}) => {
+      await qc.cancelQueries({queryKey: qk.recipeLikes});
+      const prev = qc.getQueryData<RecipeLikes>(qk.recipeLikes);
+      qc.setQueryData<RecipeLikes>(qk.recipeLikes, {liked: [...(prev?.liked ?? []).filter((x) => x !== id), ...(liked ? [id] : [])]});
+      return {prev};
+    },
+    onSuccess: (d) => qc.setQueryData(qk.recipeLikes, d),
+    onError: (e, {liked}, ctx) => {
+      qc.setQueryData(qk.recipeLikes, ctx?.prev);
+      toast({title: liked ? 'Chưa lưu được lượt thích' : 'Chưa bỏ được lượt thích', description: e.message, tone: 'error'});
+    },
+  });
+}
 export const useMusic = () => useGet<MusicFile[]>(qk.music, '/music');
 export const useSfx = () => useGet<MusicFile[]>(qk.sfx, '/sfx');
 export const useDeleteSfx = (history = '') => useByIdMutation(qk.sfx, (name) => `/sfx/${enc(name)}` + history, 'DELETE');

@@ -2,12 +2,13 @@ import {useEffect, useMemo, useState} from 'react';
 import {byUsage, projectCounts, usageLabel} from './usageCount.ts';
 import {ImageOff, SearchX} from 'lucide-react';
 import type {LibraryEntry} from '../../../shared/types.ts';
-import {useLibrary, useMusic, useSfx} from '../../api/hooks.ts';
+import {useLibrary, useMusic, useSceneTemplates, useSfx} from '../../api/hooks.ts';
 import {useUploads} from '../../api/upload.ts';
 import {Button, Drawer, DropZone, EmptyState, ErrorState, Input, PageHeader, Segmented, Skeleton, Tabs, fmtSec} from '../../ui/index.ts';
 import {Detail} from './Detail.tsx';
 import {EffectsTab} from './Effects.tsx';
 import {RecipesTab} from './RecipesTab.tsx';
+import {SceneTemplatesTab} from './SceneTemplatesTab.tsx';
 import {DriveButton, DriveDrawer} from './DriveSync.tsx';
 import {MEDIA_EXTS} from '../../../shared/exts.ts';
 import {MusicTab} from './Music.tsx';
@@ -16,6 +17,11 @@ import {UploadRows} from './Uploads.tsx';
 import s from './Library.module.css';
 
 type Kind = 'all' | 'video' | 'image';
+type Tab = 'media' | 'music' | 'sfx' | 'effects' | 'scenes' | 'recipes';
+const initialTab = (): Tab => {
+  const t = new URLSearchParams(window.location.search).get('tab');
+  return t === 'recipes' || t === 'scenes' ? t : 'media';
+};
 type Ori = 'portrait' | 'landscape' | 'all';
 const noDesc = (e: LibraryEntry) => !e.description.trim();
 const stem = (n: string) => n.replace(/\.[^.]+$/, '');
@@ -107,25 +113,27 @@ function MediaTab(): React.JSX.Element {
 }
 
 export function LibraryScreen(): React.JSX.Element {
-  const [tab, setTab] = useState<'media' | 'music' | 'sfx' | 'effects' | 'recipes'>(() => new URLSearchParams(window.location.search).get('tab') === 'recipes' ? 'recipes' : 'media');
+  const [tab, setTab] = useState<Tab>(initialTab);
   const lib = useLibrary();
   const music = useMusic();
   const sfx = useSfx();
+  const scenes = useSceneTemplates();
   const [drive, setDrive] = useState(false);
   return (
     <>
       <PageHeader title="Thư viện" subtitle="Quản lý tư liệu, nghe nhạc và xem thử hiệu ứng cho video." actions={<DriveButton onClick={() => setDrive(true)} />} />
       <DriveDrawer open={drive} onOpenChange={setDrive} />
       <div className={s.tabs}>
-        <Tabs<'media' | 'music' | 'sfx' | 'effects' | 'recipes'> aria-label="Loại thư viện" value={tab} onChange={setTab} tabs={[
+        <Tabs<Tab> aria-label="Loại thư viện" value={tab} onChange={setTab} tabs={[
           {value: 'media', label: `Ảnh & video${lib.data ? ` · ${Object.keys(lib.data.data).length}` : ''}`},
           {value: 'music', label: `Nhạc${music.data ? ` · ${music.data.length}` : ''}`},
           {value: 'sfx', label: `Hiệu ứng âm thanh${sfx.data ? ` · ${sfx.data.length}` : ''}`},
           {value: 'effects', label: 'Chuyển cảnh & hiệu ứng'},
+          {value: 'scenes', label: `Mẫu cảnh${scenes.data ? ` · ${scenes.data.templates.length}` : ''}`},
           {value: 'recipes', label: 'Công thức dựng cảnh'},
         ]} />
       </div>
-      {tab === 'media' ? <MediaTab /> : tab === 'music' ? <MusicTab /> : tab === 'sfx' ? <SfxTab /> : tab === 'recipes' ? <RecipesTab /> : <EffectsTab />}
+      {tab === 'media' ? <MediaTab /> : tab === 'music' ? <MusicTab /> : tab === 'sfx' ? <SfxTab /> : tab === 'scenes' ? <SceneTemplatesTab /> : tab === 'recipes' ? <RecipesTab /> : <EffectsTab />}
     </>
   );
 }

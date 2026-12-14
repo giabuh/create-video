@@ -1,6 +1,7 @@
 import {useState} from 'react';
-import {SearchX} from 'lucide-react';
+import {Heart, SearchX} from 'lucide-react';
 import {findRecipes, recipes, type Recipe} from '../../../shared/recipes.ts';
+import {useRecipeLikes, useSetRecipeLike} from '../../api/hooks.ts';
 import {Button, EmptyState, Input, Select} from '../../ui/index.ts';
 import s from './RecipesTab.module.css';
 
@@ -10,7 +11,7 @@ const all = 'Mọi mục đích',
   any = 'Mọi cường độ',
   length = 'Mọi thời lượng';
 
-function Preview({item}: {item: Recipe}) {
+function Preview({item, liked, onLike}: {item: Recipe; liked: boolean; onLike(liked: boolean): void}) {
   const [key, setKey] = useState(item.variants[0].key);
   const clip = item.variants.find((v) => v.key === key)!;
   const [broken, setBroken] = useState('');
@@ -19,7 +20,18 @@ function Preview({item}: {item: Recipe}) {
       <div className={s.meta}>
         {item.group} · {item.energy} · Gợi ý {item.seconds} giây
       </div>
-      <h3>{item.title}</h3>
+      <div className={s.title}>
+        <h3>{item.title}</h3>
+        <Button
+          size="sm"
+          aria-pressed={liked}
+          className={liked ? s.liked : undefined}
+          icon={<Heart size={16} fill={liked ? 'currentColor' : 'none'} aria-hidden />}
+          onClick={() => onLike(!liked)}
+        >
+          {liked ? 'Đã thích' : 'Thích'}
+        </Button>
+      </div>
       {item.variants.length > 1 && (
         <Select
           aria-label="Biến thể"
@@ -64,8 +76,13 @@ export function RecipesTab() {
   const [energy, setEnergy] = useState(any);
   const [duration, setDuration] = useState(length);
   const [id, setId] = useState('');
+  const [onlyLiked, setOnlyLiked] = useState(false);
+  const likes = useRecipeLikes();
+  const setLike = useSetRecipeLike();
+  const liked = new Set(likes.data?.liked);
   const hits = findRecipes(query).filter(
     (r) =>
+      (!onlyLiked || liked.has(r.id)) &&
       (group === all || r.group === group) &&
       (energy === any || r.energy === energy) &&
       (duration === length ||
@@ -81,6 +98,7 @@ export function RecipesTab() {
     setGroup(all);
     setEnergy(any);
     setDuration(length);
+    setOnlyLiked(false);
     setId('');
   };
   return (
@@ -110,27 +128,44 @@ export function RecipesTab() {
           options={options([length, 'Dưới 3 giây', '3–5 giây', 'Trên 5 giây'])}
         />
       </div>
-      <div className={s.meta} role="status">
-        {hits.length} công thức · {hits.reduce((n, r) => n + r.variants.length, 0)} biến thể · Video mẫu từ Shotcraft
+      <div className={s.bar}>
+        <div className={s.meta} role="status">
+          {hits.length} công thức · {hits.reduce((n, r) => n + r.variants.length, 0)} biến thể · Video mẫu từ Shotcraft
+        </div>
+        <button type="button" className={s.pill} aria-pressed={onlyLiked} onClick={() => setOnlyLiked(!onlyLiked)}>
+          <Heart size={15} fill={onlyLiked ? 'currentColor' : 'none'} aria-hidden />
+          Đã thích · {liked.size}
+        </button>
       </div>
       {chosen ? (
         <div className={s.split}>
           <div className={s.list}>
             {hits.map((r) => (
               <button key={r.id} type="button" aria-pressed={chosen.id === r.id} onClick={() => setId(r.id)}>
-                <strong>{r.title}</strong>
+                <strong>
+                  {r.title}
+                  {liked.has(r.id) && <Heart className={s.mark} size={13} fill="currentColor" aria-label="Đã thích" />}
+                </strong>
                 <span>
                   {r.group} · {r.energy} · {r.seconds} giây
                 </span>
               </button>
             ))}
           </div>
-          <Preview key={chosen.id} item={chosen} />
+          <Preview
+            key={chosen.id}
+            item={chosen}
+            liked={liked.has(chosen.id)}
+            onLike={(v) => setLike.mutate({id: chosen.id, liked: v})}
+          />
         </div>
       ) : (
         <EmptyState
           icon={<SearchX size={26} />}
-          title="Chưa tìm thấy công thức phù hợp"
+          title={onlyLiked && liked.size === 0 ? 'Bạn chưa thích công thức nào' : 'Chưa tìm thấy công thức phù hợp'}
+          description={
+            onlyLiked && liked.size === 0 ? 'Mở một công thức rồi bấm Thích để lưu lại và tìm nhanh ở đây.' : undefined
+          }
           action={<Button onClick={reset}>Xóa bộ lọc</Button>}
         />
       )}

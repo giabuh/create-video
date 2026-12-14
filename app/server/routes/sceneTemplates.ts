@@ -1,0 +1,97 @@
+import {execFile} from 'node:child_process';
+import {readFile, stat} from 'node:fs/promises';
+import path from 'node:path';
+import {Hono} from 'hono';
+import {repoRoot, safeJoin} from '../paths.ts';
+import {recipes} from '../../shared/recipes.ts';
+import type {IdeaType, RecipeLikes, ScenePreview, SceneTemplate, SceneTemplatesResponse, VideoStyleInfo} from '../../shared/sceneTemplates.ts';
+import {HttpError, bodyOf, isObj} from './util.ts';
+
+const tool = path.resolve(import.meta.dirname, '../../../tools/scenes.py');
+const SCENE_ID = /^[A-Z][A-Za-z0-9]{0,63}$/;
+const REASON_MAX = 200;
+
+/** tools/scenes.py is the only writer of scene-library.json: every decision goes through it, against the app's root.
+ *  Exit 1 carries {ok: false, error} (a Vietnamese line the UI shows) -> `status`; anything else is a server fault. */
+function scenes<T>(status: number, ...args: string[]): Promise<T> {
+  return new Promise((resolve, reject) => {
+    execFile('python3', [tool, ...args, '--json', '--root', repoRoot()], {maxBuffer: 16 * 1024 * 1024}, (err, stdout) => {
+      let out: unknown = null;
+      try { out = JSON.parse(stdout); } catch { /* usage error or crash: no JSON */ }
+      if (isObj(out) && out.ok === true) resolve(out as T);
+      else if (isObj(out) && typeof out.error === 'string') reject(new HttpError(status, out.error));
+      else reject(new HttpError(500, `Không chạy được công cụ mẫu cảnh${err ? `: ${err.message.split('\n')[0]}` : '.'}`));
+    });
+  });
+}
+
+const readList = async <T>(file: string): Promise<T[]> => {
+  const v: unknown = await readFile(path.join(repoRoot(), file), 'utf8').then(JSON.parse).catch(() => []);
+  return Array.isArray(v) ? v as T[] : [];
+};
+
+/** Clips the gallery rendered for scene templates, by template id. A clip listed in the index but gone from disk is dropped. */
+async function previews(): Promise<Map<string, ScenePreview[]>> {
+  const raw: unknown = await readFile(safeJoin('samples', 'index.json'), 'utf8').then(JSON.parse).catch(() => null);
+  const items = isObj(raw) && Array.isArray(raw.items) ? raw.items : [];
+  const out = new Map<string, ScenePreview[]>();
+  await Promise.all(items.map(async (i: unknown) => {
+    if (!isObj(i) || i.group !== 'scene' || typeof i.template !== 'string' || typeof i.layout !== 'string' || typeof i.style !== 'string' || typeof i.file !== 'string') return;
+    const ok = await stat(safeJoin('samples', i.file)).then(s => s.isFile(), () => false);
+    if (ok) out.set(i.template, [...(out.get(i.template) ?? []), {layout: i.layout, style: i.style, file: i.file}]);
+  }));
+  for (const list of out.values()) list.sort((a, b) => a.file.localeCompare(b.file));
+  return out;
+}
+
+type Listed = Omit<SceneTemplate, 'previews'> & {example?: unknown};
+async function templates(): Promise<SceneTemplate[]> {
+  const [{templates: list}, clips] = await Promise.all([scenes<{templates: Listed[]}>(500, 'list'), previews()]);
+  return list.map(({example: _example, ...t}) => ({...t, previews: clips.get(t.id) ?? []}));
+}
+
+export function sceneTemplateRoutes(): Hono {
+  const app = new Hono();
+
+  app.get('/scene-templates', async c => {
+    const [list, styles, ideaTypes] = await Promise.all([
+      templates(), readList<VideoStyleInfo>('studio/src/styles/styles.json'), readList<IdeaType>('studio/src/scenes/idea-types.json'),
+    ]);
+    return c.json({templates: list, styles, ideaTypes} satisfies SceneTemplatesResponse);
+  });
+
+  for (const action of ['accept', 'reject', 'restore'] as const) {
+    app.post(`/scene-templates/:id/${action}`, async c => {
+      const id = c.req.param('id');
+      if (!SCENE_ID.test(id)) throw new HttpError(400, 'Mã mẫu cảnh không hợp lệ.');
+      const args: string[] = [action, id];
+      if (action === 'reject') {
+        const body: unknown = await c.req.json().catch(() => ({})); // the reason is optional, and so is the body
+        const reason = isObj(body) ? body.reason : undefined;
+        if (reason !== undefined && typeof reason !== 'string') throw new HttpError(400, 'Lý do phải là một dòng chữ.');
+        const line = (reason ?? '').replace(/\s+/g, ' ').trim().slice(0, REASON_MAX);
+        if (line) args.push(`--reason=${line}`); // one token: a reason starting with "-" stays a value
+      }
+      await scenes(409, ...args);
+      const t = (await templates()).find(x => x.id === id);
+      if (!t) throw new HttpError(404, 'Không còn mẫu cảnh này.');
+      return c.json(t);
+    });
+  }
+
+  app.get('/recipes/likes', async c => {
+    // reading is not writing: the likes stay readable while a scene template's meta.json is being edited
+    const raw: unknown = await readFile(path.join(repoRoot(), 'scene-library.json'), 'utf8').then(JSON.parse).catch(() => null);
+    const liked = isObj(raw) && Array.isArray(raw.likedRecipes) ? raw.likedRecipes.filter((x): x is string => typeof x === 'string') : [];
+    return c.json({liked} satisfies RecipeLikes);
+  });
+  app.put('/recipes/likes/:id', async c => {
+    const id = c.req.param('id');
+    if (!recipes.some(r => r.id === id)) throw new HttpError(404, 'Không có công thức dựng cảnh này.');
+    const {liked} = await bodyOf(c);
+    if (typeof liked !== 'boolean') throw new HttpError(400, 'liked must be a boolean');
+    const out = await scenes<{likedRecipes: string[]}>(409, liked ? 'like' : 'unlike', id);
+    return c.json({liked: out.likedRecipes} satisfies RecipeLikes);
+  });
+  return app;
+}
