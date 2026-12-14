@@ -3,7 +3,7 @@
 // Renders studio composition "Sample" per item into samples/<group>/<name>.mp4 and writes samples/index.json.
 // Scene templates (studio/src/scenes/<Id>/meta.json): one clip per layout and video style, samples/scene/<Id>~<layout>~<style>.mp4.
 import {spawnSync} from 'node:child_process';
-import {existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -63,10 +63,15 @@ for (const id of readdirSync(scenesDir).filter(d => existsSync(path.join(scenesD
 const todo = items.filter(i => !only || only === `${i.group}/${i.name}` || (i.group === 'scene' && only === `scene/${i.template}`));
 if (only && !todo.length) { console.error(`Không có mục ${only}`); process.exit(1); }
 
+// a scene clip is stale once its template, the shared helpers or its video style changed after it was rendered
+const sourcesOf = (it) => it.group !== 'scene' ? [] : [path.join(scenesDir, it.template, 'index.tsx'), path.join(scenesDir, it.template, 'meta.json'),
+  path.join(scenesDir, 'shared.tsx'), path.join(studio, 'src/styles', `${it.style}.ts`)];
+const stale = (it, dest) => sourcesOf(it).some((f) => existsSync(f) && statSync(f).mtimeMs > statSync(dest).mtimeMs);
+
 const failed = [];
 for (const it of todo) {
   const dest = path.join(out, it.file);
-  if (existsSync(dest) && !force) { console.log(`skip ${it.file}`); continue; }
+  if (existsSync(dest) && !force && !stale(it, dest)) { console.log(`skip ${it.file}`); continue; }
   mkdirSync(path.dirname(dest), {recursive: true});
   const tmp = dest.replace(/\.mp4$/, '.tmp.mp4');
   console.log(`render ${it.file}`);
