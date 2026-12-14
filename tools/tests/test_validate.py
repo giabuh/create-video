@@ -293,7 +293,26 @@ def test_scene_template_rejected_is_warning(root, cfg):
     sb = _scene_root(root, {"status": "rejected", "origin": "seed"})
     assert validate(sb, cfg, root, project=root / "projects/p1") == []
     r = check(sb, cfg, root, project=root / "projects/p1")
-    assert r["errors"] == [] and any("scene/Alpha" in w for w in r["warnings"])
+    assert r["errors"] == [] and len([w for w in r["warnings"] if "scene/Alpha" in w]) == 1
+    warns = []  # the prepare path: validate() hands the warning over too
+    assert validate(sb, cfg, root, root / "projects/p1", warns) == [] and len(warns) == 1 and "rejected" in warns[0]
+
+
+@pytest.mark.parametrize("raw", ["[]", "{nope", '{"templates": {"Alpha": {"status": "maybe"}}}'])
+def test_broken_scene_library_is_an_error_only_for_storyboards_with_scene_layers(root, cfg, raw):
+    sb = _scene_root(root)
+    (root / "scene-library.json").write_text(raw)
+    errs = validate(sb, cfg, root, project=root / "projects/p1")
+    assert len(errs) == 1 and errs[0].startswith("scene library: ")
+    assert not any("scene library" in e for e in validate({"scenes": GOOD}, cfg, root, project=root / "projects/p1"))
+
+
+def test_broken_scene_meta_is_an_error_only_for_storyboards_with_scene_layers(root, cfg):
+    sb = _scene_root(root)
+    (root / "studio/src/scenes/Alpha/meta.json").write_text("{nope")
+    errs = validate(sb, cfg, root, project=root / "projects/p1")
+    assert len(errs) == 1 and errs[0].startswith("scene library: ") and "Alpha" in errs[0]
+    assert not any("scene library" in e for e in validate({"scenes": GOOD}, cfg, root, project=root / "projects/p1"))
 
 
 def test_video_style_unknown_is_error(root, cfg):

@@ -299,3 +299,67 @@ def test_music_sync_recomputes_after_voice_timing_changes_and_respects_manual_ed
     manual = prepare(False)
     assert manual["music"]["offsetFrames"] == 15
     assert manual["scenes"] == faster["scenes"]
+
+
+def _scene_folder(root, name, meta=None):
+    d = root / "studio/src/scenes" / name
+    d.mkdir(parents=True)
+    (d / "index.tsx").write_text("export default defineScene({});\n")
+    (d / "meta.json").write_text(json.dumps(meta if meta is not None else {
+        "id": name, "title": "T", "ideaTypes": ["opening"], "useWhen": "x", "avoidWhen": "y", "needs": ["none"],
+        "formats": ["doc"], "seconds": [3, 7], "layouts": [{"id": "low", "title": "L"}], "example": {"layout": "low"}}))
+    idea = root / "studio/src/scenes/idea-types.json"
+    if not idea.exists():
+        idea.write_text((ROOT / "studio/src/scenes/idea-types.json").read_text(encoding="utf-8"), encoding="utf-8")
+    return d
+
+
+def _use_scene(proj, name):
+    sb = json.loads((proj / "storyboard.json").read_text(encoding="utf-8"))
+    sb["scenes"][1]["motion"] = [{"component": f"scene/{name}", "props": {"layout": "low"}}]
+    (proj / "storyboard.json").write_text(json.dumps(sb, ensure_ascii=False), encoding="utf-8")
+
+
+def test_prepare_registers_a_new_scene_template_folder(proj):
+    root = proj.parents[1]
+    _scene_folder(root, "Alpha")
+    _use_scene(proj, "Alpha")
+    res = pipeline.prepare(proj, synth=False)
+    assert res["ok"], res["errors"]
+    assert "'scene/Alpha': {...v0," in (root / "studio/src/scenes/index.ts").read_text()
+    assert {"name": "Alpha", "ownsExit": False, "slug": "scene"} in json.loads((root / "studio/src/motion-meta.json").read_text())
+
+
+def test_prepare_drops_a_deleted_scene_template_folder(proj):
+    import shutil
+    root = proj.parents[1]
+    gone = _scene_folder(root, "Alpha")
+    _scene_folder(root, "Beta")
+    assert pipeline.prepare(proj, synth=False)["ok"]
+    shutil.rmtree(gone)
+    assert pipeline.prepare(proj, synth=False)["ok"]  # a project without scene layers keeps working
+    index = (root / "studio/src/scenes/index.ts").read_text()
+    assert "Alpha" not in index and "'scene/Beta': {...v0," in index
+    assert [e["name"] for e in json.loads((root / "studio/src/motion-meta.json").read_text()) if e["slug"] == "scene"] == ["Beta"]
+    _use_scene(proj, "Alpha")
+    res = pipeline.prepare(proj, synth=False)
+    assert not res["ok"] and res["stage"] == "validate" and any("scene/Alpha" in e and "not found" in e for e in res["errors"])
+
+
+def test_prepare_with_a_broken_scene_meta_blocks_only_projects_that_use_scene_templates(proj):
+    root = proj.parents[1]
+    _scene_folder(root, "Alpha")
+    _scene_folder(root, "Broken", meta={"id": "Broken"})
+    assert pipeline.prepare(proj, synth=False)["ok"]
+    _use_scene(proj, "Alpha")
+    res = pipeline.prepare(proj, synth=False)
+    assert not res["ok"] and res["stage"] == "validate" and any(e.startswith("scene library: ") and "Broken" in e for e in res["errors"])
+
+
+def test_prepare_reports_a_rejected_scene_template_as_a_warning(proj):
+    root = proj.parents[1]
+    _scene_folder(root, "Alpha")
+    (root / "scene-library.json").write_text(json.dumps({"templates": {"Alpha": {"status": "rejected", "origin": "seed"}}, "likedRecipes": []}))
+    _use_scene(proj, "Alpha")
+    res = pipeline.prepare(proj, synth=False)
+    assert res["ok"] and any("scene/Alpha" in w and "rejected" in w for w in res["warnings"])

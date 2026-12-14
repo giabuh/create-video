@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from reel import pipeline  # noqa: E402
 from reel.config import apply_template, load_json  # noqa: E402
 from reel.validate import check  # noqa: E402
+from reel.scenes_index import write_scenes_index  # noqa: E402
 from reel.videos_index import write_videos_index  # noqa: E402
 
 SLUG = re.compile(r"^[a-z0-9_][a-z0-9_-]{0,63}$")
@@ -72,6 +73,7 @@ class Worker:
             if not isinstance(sb, dict):
                 sb = load_json(pipeline.ROOT / "projects" / slug / "storyboard.json")
             write_videos_index(pipeline.ROOT)  # new per-video components must be known
+            write_scenes_index(pipeline.ROOT)  # and scene template folders added or removed
             cfg = apply_template(load_json(pipeline.ROOT / "config.json"), sb)
             return {"id": rid, "ok": True, **check(sb, cfg, pipeline.ROOT, pipeline.ROOT / "projects" / slug)}
         if cmd == "try":

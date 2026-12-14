@@ -32,9 +32,16 @@ def motion_meta(root: Path) -> list[dict]:
     for idx in sorted((root / "studio/src/videos").glob("*/index.ts")):
         out += [{"name": n, "ownsExit": o, "slug": idx.parent.name} for n, o in _entries(idx)]
     # scene templates (studio/src/scenes/<Id>/index.tsx) are addressed as scene/<Id>
-    out += [{"name": idx.parent.name, "ownsExit": bool(OWNS.search(idx.read_text())), "slug": "scene"}
-            for idx in sorted((root / "studio/src/scenes").glob("*/index.tsx"))]
+    out += [{"name": d.name, "ownsExit": bool(OWNS.search((d / "index.tsx").read_text())), "slug": "scene"}
+            for d in scene_folders(root)]
     return out
+
+
+def scene_folders(root: Path) -> list[Path]:
+    """studio/src/scenes/<Id>/ folders that hold both index.tsx and meta.json, sorted. The one rule for which scene
+    templates exist: motion-meta.json (here) and the generated scenes/index.ts (scenes_index.py) both follow it."""
+    return [d for d in sorted((Path(root) / "studio/src/scenes").glob("*"))
+            if (d / "index.tsx").is_file() and (d / "meta.json").is_file()]
 
 
 _META_CACHE: dict = {}  # one parsed file per process, invalidated by mtime/size

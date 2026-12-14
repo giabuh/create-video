@@ -23,8 +23,9 @@ KEYFRAME_KEYS = {"t", "x", "y", "scale", "rotate", "opacity"}
 BACKDROPS = {"auto", "scrim", "none"}
 
 
-def validate(storyboard: dict, config: dict, root, project=None) -> list[str]:
-    """Errors for a storyboard. `project` (projects/<slug>) lets a pending scene template of another project be told apart."""
+def validate(storyboard: dict, config: dict, root, project=None, warnings: list | None = None) -> list[str]:
+    """Errors for a storyboard. `project` (projects/<slug>) lets a pending scene template of another project be told apart.
+    `warnings`: a list that receives the non-blocking findings (a rejected scene template in use)."""
     root = Path(root)
     config = apply_template(config, storyboard)
     errs = []
@@ -188,7 +189,10 @@ def validate(storyboard: dict, config: dict, root, project=None) -> list[str]:
                 errs += _mix_errors(owner, sid)
     if storyboard.get("cta"):
         errs += _mix_errors(storyboard["cta"], "cta")
-    errs += _scene_template_issues(storyboard, root, project)[0]
+    scene_errs, scene_warns = _scene_template_issues(storyboard, root, project)
+    errs += scene_errs
+    if warnings is not None:
+        warnings += scene_warns
     ids = {sc.get("id") for sc in scenes}
     for i, mo in enumerate(storyboard.get("motion") or []):
         where = f"motion track[{i}]"
@@ -246,11 +250,12 @@ def check(storyboard: dict, config: dict, root, project=None) -> dict:
     """{errors, warnings} for the app's save-time validation."""
     sb = migrate(storyboard)
     # an empty storyboard is a valid draft while editing; prepare/render still reject it
-    errors = [e for e in validate(sb, config, root, project) if e != "scenes: storyboard has no scenes"]
+    warnings: list[str] = []
+    errors = [e for e in validate(sb, config, root, project, warnings) if e != "scenes: storyboard has no scenes"]
     _, brand = resolve_names(apply_template(config, sb), sb)
     known = frozenset(w.lower() for written, _ in load_pronounce(Path(root) / "brands" / brand / "pronounce.md")
                       for w in re.findall(r"[^\W\d_]+", written))
-    return {"errors": errors, "warnings": lint_say(sb, known) + _scene_template_issues(sb, Path(root), project)[1]}
+    return {"errors": errors, "warnings": lint_say(sb, known) + warnings}
 
 
 def _video_style_errors(storyboard: dict, root: Path) -> list[str]:

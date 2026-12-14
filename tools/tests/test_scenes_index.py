@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from reel.scenes_index import lint_scene_source, load_scenes, load_state, root_slug, scene_key, usable, write_scenes_index
+from reel.scenes_index import SLUG, lint_scene_source, load_scenes, load_state, root_slug, scene_key, usable, write_scenes_index
 
 REAL = Path(__file__).resolve().parents[2]
 META = {
@@ -55,6 +55,8 @@ def test_load_scenes_empty(root):
     ({"seconds": [7, 3]}, "seconds"),
     ({"example": {"layout": "ghost"}}, "example"),
     ({"layouts": [{"id": "a", "title": "A"}, {"id": "a", "title": "B"}], "example": {"layout": "a"}}, "layouts"),
+    ({"layouts": [{"id": "a~b", "title": "A"}], "example": {"layout": "a~b"}}, "layouts ids"),
+    ({"layouts": [{"id": "a/b", "title": "A"}], "example": {"layout": "a/b"}}, "layouts ids"),
 ])
 def test_load_scenes_rejects(root, over, needle):
     scene(root, "Alpha", **over)
@@ -93,6 +95,20 @@ def test_load_state_rejects_bad_status(root):
     (root / "scene-library.json").write_text(json.dumps({"templates": {"Alpha": {"status": "maybe"}}}))
     with pytest.raises(ValueError, match="status"):
         load_state(root)
+
+
+@pytest.mark.parametrize("raw", ["[]", '"x"', '{"templates": [1]}'])
+def test_load_state_rejects_wrong_shape(root, raw):
+    (root / "scene-library.json").write_text(raw)
+    with pytest.raises(ValueError, match="scene-library.json"):
+        load_state(root)
+
+
+def test_load_state_does_not_alter_the_file_view(root):
+    scene(root, "Alpha")
+    (root / "scene-library.json").write_text(json.dumps({"templates": {}, "likedRecipes": []}))
+    load_state(root)
+    assert json.loads((root / "scene-library.json").read_text()) == {"templates": {}, "likedRecipes": []}
 
 
 def test_usable(root):
@@ -149,6 +165,24 @@ def test_lint_scene_source_allows_style_tokens():
                              "import {choice} from '../../motion/schema';") == []
 
 
+def test_index_and_motion_meta_follow_folders_even_with_a_broken_meta(root):
+    # registry (scenes/index.ts) and motion-meta.json always list the same folders; a broken meta.json never raises here
+    from reel.videos_index import load_motion_meta, motion_key
+    scene(root, "Alpha")
+    scene(root, "Broken", id="Broken", ideaTypes=["nope"])
+    assert write_scenes_index(root) is True
+    text = (root / "studio/src/scenes/index.ts").read_text()
+    assert "'scene/Alpha'" in text and "'scene/Broken'" in text
+    assert {motion_key(e) for e in load_motion_meta(root)} == {"scene/Alpha", "scene/Broken"}
+    with pytest.raises(ValueError, match="Broken"):
+        load_scenes(root)
+    shutil.rmtree(root / "studio/src/scenes/Alpha")
+    (root / "studio/src/scenes/Broken/meta.json").unlink()  # a folder without meta.json is in neither
+    assert write_scenes_index(root) is True
+    assert "import" not in (root / "studio/src/scenes/index.ts").read_text().split("MotionDef} from")[1]
+    assert load_motion_meta(root) == []
+
+
 def test_real_scene_templates_are_valid():
     metas = load_scenes(REAL)
     sources = sorted((REAL / "studio/src/scenes").glob("*/index.tsx"))
@@ -179,6 +213,7 @@ def test_real_styles_list():
     index = (REAL / "studio/src/styles/index.ts").read_text(encoding="utf-8")
     for s in styles:
         assert set(s) == {"id", "title", "description", "defaultFor"} and set(s["defaultFor"]) <= {"ad", "knowledge"}
+        assert SLUG.match(s["id"])  # the id is part of a preview clip's file name
         assert (REAL / "studio/src/styles" / f"{s['id']}.ts").is_file()
         assert re.search(rf"STYLES[^=]*=\s*\{{[^}}]*\b{s['id']}\b", index), f"style {s['id']} is not in STYLES"
     default = re.search(r"DEFAULT_STYLE = '([^']+)'", index).group(1)

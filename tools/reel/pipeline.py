@@ -12,6 +12,7 @@ from .shots import shots
 from .props import AnchorError, build_render_props, sfx_files_for
 from .pronounce import apply_pronounce, load_pronounce
 from .tts import postprocess, probe_duration, synth_raw, synth_to_file
+from .scenes_index import write_scenes_index
 from .validate import validate
 from .verify import CHARS_PER_SECOND, scene_seed, score_take  # CHARS_PER_SECOND also estimates scenes not synthesized yet
 from .videos_index import write_videos_index
@@ -159,7 +160,9 @@ def prepare(proj: Path, get_model=None, synth: bool = True, on_progress=None) ->
     sb = load_json(proj / "storyboard.json")
     cfg = apply_template(load_json(ROOT / "config.json"), sb)
     write_videos_index(ROOT)
-    errs = validate(sb, cfg, ROOT, proj)
+    write_scenes_index(ROOT)  # the studio registry follows the scene folders, like motion-meta.json does
+    scene_warns: list[str] = []
+    errs = validate(sb, cfg, ROOT, proj, scene_warns)
     if errs:
         return {"ok": False, "stage": "validate", "errors": errs, "stale": [], "totalSeconds": None,
                 "targetSeconds": sb.get("targetSeconds")}
@@ -174,7 +177,7 @@ def prepare(proj: Path, get_model=None, synth: bool = True, on_progress=None) ->
     old = load_json(proj / "timings.json").get("scenes", {}) if (proj / "timings.json").exists() else {}
 
     spoken = [sc["id"] for sc in sb["scenes"] if sc.get("say") is not None]
-    models, audio, timings, failed, stale, scenes, warnings = [], {}, {}, [], [], [], []
+    models, audio, timings, failed, stale, scenes, warnings = [], {}, {}, [], [], [], scene_warns
     model_once = lambda: models[0] if models else models.append(get_model()) or models[0]  # load the model on first use only
     refs: dict[Path, bytes] = {}
     saids: dict[str, str] = {}

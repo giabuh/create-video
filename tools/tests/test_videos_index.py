@@ -78,6 +78,11 @@ def test_motion_meta_covers_scene_templates(tmp_path):
     (tmp_path / "studio/src/scenes/Plain").mkdir()
     (tmp_path / "studio/src/scenes/Plain/index.tsx").write_text("export default defineScene({});\n")
     (tmp_path / "studio/src/scenes/NoIndex").mkdir()
+    (tmp_path / "studio/src/scenes/NoIndex/meta.json").write_text("{}")
+    (tmp_path / "studio/src/scenes/NoMeta").mkdir()  # not registered in scenes/index.ts either
+    (tmp_path / "studio/src/scenes/NoMeta/index.tsx").write_text("export default defineScene({});\n")
+    for n in ("Alpha", "Plain"):
+        (tmp_path / "studio/src/scenes" / n / "meta.json").write_text("{}")
     write_videos_index(tmp_path)
     meta = load_motion_meta(tmp_path)
     assert {motion_key(e): e["ownsExit"] for e in meta} == {"scene/Alpha": True, "scene/Plain": False}
