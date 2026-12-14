@@ -73,12 +73,13 @@ const Typed: React.FC<P> = ({text, mark, layerSeconds, area, src, from, focusX, 
   const line = shown[0].normalize('NFC');
   const parts = splitMark(line, mark?.normalize('NFC')) ?? [line, '', ''];
   const total = line.length;
-  const typing = clamp((t - TYPE_AT) / Math.min(1.5, Math.max(0.5, total * 0.045)));
+  const typeFor = Math.min(1.5, Math.max(0.5, total * 0.045)); // seconds the typing takes
+  const typing = clamp((t - TYPE_AT) / typeFor);
   const n = Math.floor(typing * total);
   const out = exitAt(t, layerSeconds, K);
   const k = Math.min(1, t / Math.max(0.1, layerSeconds));
   // the caret stays while typing, blinks a few times, then leaves
-  const rest = t - TYPE_AT - Math.min(1.5, Math.max(0.5, total * 0.045));
+  const rest = t - TYPE_AT - typeFor;
   const caretOn = t >= TYPE_AT - 0.2 && (rest < 0 || (rest < 1.4 && Math.floor(rest / 0.28) % 2 === 1));
   const caret = (
     // an empty inline span: unlike an inline block it adds no place where the row may break

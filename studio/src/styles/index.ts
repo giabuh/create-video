@@ -9,7 +9,9 @@ import {sang} from './sang';
 
 export type VideoStyle = {
   id: string;
-  // accentInk: text on an accent fill; accentOnMedia: the emphasis colour for text on footage; scrim: local shade under text on footage
+  // accent: a light fill (every style keeps it light enough that ink reads on it, so a large accent block is never a dark panel);
+  // accentInk: text on an accent fill; accentOnMedia: the emphasis colour for text on footage;
+  // scrim: the shadow colour that carries text and thin marks on footage (text and drop shadows only, never a shade or panel)
   color: {ground: string; surface: string; ink: string; inkOnMedia: string; muted: string; accent: string; accentInk: string; accentOnMedia: string; scrim: string};
   // emphasis*: the face of the one emphasised phrase in a line
   font: {display: string; body: string; displayWeight: number; bodyWeight: number; upper: boolean; emphasis: string; emphasisWeight: number; emphasisItalic: boolean};

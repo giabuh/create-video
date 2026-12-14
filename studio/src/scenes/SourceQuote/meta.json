@@ -5,7 +5,7 @@
     "quote"
   ],
   "useWhen": "Một câu trích ngắn của người khác hoặc từ tài liệu, có dòng ghi nguồn và hình quay đi cùng.",
-  "avoidWhen": "Lời trích dài hơn 16 từ hoặc quá bốn dòng; chưa có nguồn thật để ghi (không tự đặt nguồn).",
+  "avoidWhen": "Lời trích dài hơn 16 từ hoặc quá bốn dòng; dòng nguồn dài hơn 48 ký tự (quá thì bị từ chối); chưa có nguồn thật để ghi (không tự đặt nguồn).",
   "needs": [
     "footage"
   ],

@@ -1,19 +1,21 @@
-// A quote with its source, with footage. bubble: a quote mark pops at the top of the frame and a light card grows out of it in a circle.
+// A quote with its source, with footage. bubble: a quote mark pops at the top of the frame and a light card inflates out of it like a speech
+// bubble, wide first and then tall.
 // page: a paper page; the quote is set faint and inked word by word as it is read; the footage fills the frame below.
 import React from 'react';
 import {AbsoluteFill} from 'remotion';
 import {fitFontSize, widthOf} from '../../fit';
 import {auditRole, enterAt, exitAt, itemTime, itemsAtShape, useKit, useSeconds} from '../../kit';
-import {choice, media, numDefault, optText, text, z, type MotionProps} from '../../motion/schema';
+import {choice, media, numDefault, optText, z, type MotionProps} from '../../motion/schema';
 import {useStyle} from '../../styles';
 import {defineScene} from '../define';
 import {Backdrop, LH, Marked, MediaCredit, PageFootage, displayType, firstMarked, markStroke, markedWords, runsOf, twoRowWidth, useFitLines, useSpringAt} from '../shared';
 
+const SOURCE_MAX = 48; // characters: a longer source no longer fits one row under the quote at the size floor
 const schema = z.object({
   layout: choice('Bố cục', ['bubble', 'page'], 'bubble', {bubble: 'Lời trích trên hình', page: 'Lời trích trên nền giấy'}),
   lines: z.array(z.string()).min(1).max(4).meta({title: 'Lời trích (mỗi dòng một cụm nghĩa)', ui: 'lines'}), // lines() with a cap: a longer quote cannot be read
   mark: optText('Cụm từ nhấn (có trong một dòng)'),
-  source: text('Dòng nguồn (ví dụ: Nguồn: tên tài liệu)'),
+  source: z.string().min(1).max(SOURCE_MAX).meta({title: 'Dòng nguồn (ví dụ: Nguồn: tên tài liệu)'}), // one row under or beside the quote
   src: media('Hình quay'),
   from: numDefault('Bắt đầu từ giây', 0, {min: 0, step: 0.1}),
   focusX: numDefault('Tâm hình ngang', 0.5, {min: 0, max: 1, step: 0.05}),
@@ -62,7 +64,7 @@ const Source: React.FC<{source: string; px: number; at: number; side?: boolean}>
       <div {...auditRole('decorative')} style={{flex: 'none', background: s.color.accent, ...(side
         ? {width: s.shape.stroke * 0.75, transform: 'scaleY(' + enterAt(t, at, K) + ')', transformOrigin: 'top'}
         : {width: DASH + 'em', height: s.shape.stroke * 0.75, alignSelf: 'flex-start', marginTop: px * LH / 2 - s.shape.stroke * 0.375, transform: 'scaleX(' + enterAt(t, at, K) + ')', transformOrigin: 'left'})}} />
-      <div style={{fontFamily: s.font.body, fontWeight: s.font.bodyWeight, fontSize: px, lineHeight: LH, letterSpacing: 0,
+      <div style={{fontFamily: s.font.body, fontWeight: s.font.bodyWeight, fontSize: px, lineHeight: LH, letterSpacing: 0, whiteSpace: side ? 'nowrap' : undefined,
         clipPath: 'inset(-10% ' + (1 - p) * 100 + '% -10% 0)', transform: 'translateX(' + (p - 1) * 0.4 + 'em)'}}>{source}</div>
     </div>
   );
@@ -84,7 +86,8 @@ const Bubble: React.FC<P> = ({lines: raw, mark, source, itemTimes, layerSeconds,
   const cardW = wide && !oneRow ? Math.min(content.w, twoRowWidth(shown[0], size, s.font.displayWeight, s.font.display) * 1.08 + 2 * PAD * size) : content.w;
   const {px} = useSource(source, cardW - 2 * PAD * size, size);
   const at = itemTime(itemTimes, 0, 0.3);
-  const grow = enterAt(t, at, K, K.enter * 1.5);
+  // the card inflates out of the quote disc: it springs wide first, then tall, like a speech bubble filling with air
+  const wideP = pop(at), tallP = pop(at + 0.08);
   const out = exitAt(t, layerSeconds, K, K.enter * 0.6);
   const k = Math.min(1, t / Math.max(0.1, layerSeconds));
   const markAt = wide ? at + 0.5 : itemTime(itemTimes, Math.max(0, marked), at + 0.5);
@@ -95,9 +98,9 @@ const Bubble: React.FC<P> = ({lines: raw, mark, source, itemTimes, layerSeconds,
       <MediaCredit src={src} at="bottom" />
       <div style={{position: 'absolute', left: content.x, top: content.y, width: content.w, opacity: out, color: s.color.ink, ...displayType(s, size)}}>
         <div style={{position: 'relative', display: 'inline-block', maxWidth: cardW, marginTop: DISC / 2 + 'em'}}>
-          {/* the card grows out of the quote mark: a circle centred on the disc */}
           <div style={{background: s.color.surface, borderRadius: s.shape.radius, padding: DISC / 2 + 0.16 + 'em ' + PAD + 'em 0.4em',
-            clipPath: 'circle(' + grow * 145 + '% at ' + (PAD + DISC / 2) + 'em 0)', whiteSpace: oneRow ? 'nowrap' : undefined}}>
+            visibility: wideP > 0 ? 'visible' : 'hidden', transformOrigin: (PAD + DISC / 2) + 'em 0', transform: 'scale(' + Math.max(0.001, wideP) + ', ' + Math.max(0.001, tallP) + ')',
+            whiteSpace: oneRow ? 'nowrap' : undefined}}>
             {shown.map((line, i) => (
               <div key={i}><Marked text={line} mark={i === marked ? mark : undefined} drawn={enterAt(t, markAt + K.enter * 0.6, K, K.enter * 1.2)} /></div>
             ))}
@@ -130,16 +133,14 @@ const Page: React.FC<P> = ({lines: raw, mark, source, itemTimes, layerSeconds, a
   const lines = wide ? raw.map((l) => (s.font.upper ? l.toLocaleUpperCase('vi') : l)) : shown; // the author's lines keep their own start times on the joined row
   const marked = firstMarked(lines, mark);
   const under = useSource(source, textW, size);
-  // landscape: when the quote leaves a column free on its right, the source stands there (on one row or two),
+  // landscape: when the quote leaves a column free on its right, the source stands there on one row,
   // so the strip of paper is one row lower and the footage keeps about two thirds of the frame
   const quoteH = oneRow ? shown.length * size * LH : boxH;
   const quoteW = wide ? Math.min(textW, (oneRow ? widthOf(shown[0], size, s.font.displayWeight, s.font.display) : twoRowWidth(shown[0], size, s.font.displayWeight, s.font.display)) * 1.08) : textW;
   const sideW = textW - quoteW - 0.35 * size;
-  // on one row, or two when the column is narrow: never a tall stack of single words
+  // always on one row: when it does not fit there at or above the floor, it goes under the quote instead
   const sideRoom = sideW - 0.2 * size - s.shape.stroke;
-  const sideRows = widthOf(source, short * 0.042, s.font.bodyWeight, s.font.body) <= sideRoom || quoteH < 2 * size ? 1 : 2;
-  const sideUnit = (sideRows === 1 ? widthOf(source, 100, s.font.bodyWeight, s.font.body) : twoRowWidth(source, 100, s.font.bodyWeight, s.font.body) * 1.08) / 100;
-  const sidePx = !wide || sideW < short * 0.2 ? 0 : Math.min(short * 0.042, sideRoom / sideUnit);
+  const sidePx = !wide || sideW < short * 0.2 ? 0 : Math.min(short * 0.042, sideRoom / (widthOf(source, 100, s.font.bodyWeight, s.font.body) / 100));
   const side = sidePx >= Math.max(floor, short * 0.03);
   const px = side ? sidePx : under.px;
   const textH = quoteH + (side ? 0 : under.h) + (wide ? 0 : (disc + 0.22) * size);

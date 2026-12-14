@@ -2,7 +2,7 @@
 // upright bold serif headlines with the one emphasised phrase in upright sans, cream paper and ink-navy text, thin strokes and
 // near-square corners, and an unhurried motion that settles without a bounce.
 // Nothing comes from the brand: the terracotta accent is the style's own, so a knowledge video does not repeat the ad palette.
-// Text on the accent is ink, not paper: templates switch a phrase to accentInk while its accent fill is still sweeping in over the surface.
+// Text on the accent is ink, not paper: the terracotta is light enough for ink (5.3:1), so a large accent block is never a dark panel.
 import {Easing} from 'remotion';
 import {fontFamily, paperSerif} from '../fonts';
 import {makeTokens} from '../kit/tokens';

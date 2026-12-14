@@ -1,5 +1,5 @@
-// Two states side by side, each with its own footage. seam: the second picture pushes in behind an accent seam and the two texts
-// open out of the seam like tabs, one each way. paper: a paper page; the pictures roll down like blinds and each text is assembled
+// Two states side by side, each with its own footage. seam: the second picture slides in and pushes the first along (which keeps its crop),
+// an accent seam on its leading edge, and the two texts open out of the seam like tabs, one each way. paper: a paper page; the pictures roll down like blinds and each text is assembled
 // above its own picture from slats sliding in from both sides; the first is struck through when the second is said.
 import React from 'react';
 import {AbsoluteFill} from 'remotion';
@@ -75,9 +75,10 @@ const Seam: React.FC<P> = ({before, after, mark, itemTimes, layerSeconds, area, 
   };
   return (
     <AbsoluteFill style={{background: s.color.ground}}>
-      {/* the first picture gives way as the second pushes in */}
+      {/* the first picture keeps its crop (only the slow move): the second slides in over it and pushes it along by half as much,
+          so its middle ends up in the middle of its own half and no ground ever shows */}
       <Backdrop src={src} from={from} focus={[focusX, focusY]} scale={1.04 + 0.04 * k}
-        style={wide ? {width: area.width - (area.width - seam) * pushed} : {height: area.height - (area.height - seam) * pushed}} />
+        style={{transform: (wide ? 'translateX(' : 'translateY(') + -pushed * rest / 2 + 'px)'}} />
       <Backdrop src={src2} from={from2} focus={[focus2X, focus2Y]} scale={1.08 - 0.04 * k}
         style={wide ? {left: seam, width: rest, transform: 'translateX(' + shift + 'px)'} : {top: seam, height: rest, transform: 'translateY(' + shift + 'px)'}} />
       <MediaCredit src={src} at={wide ? 'bottom' : 'top'} style={wide ? {width: half - short * 0.02} : undefined} />
@@ -119,7 +120,7 @@ const Paper: React.FC<P> = ({before, after, mark, itemTimes, layerSeconds, area,
   const textH = (oneRow ? 1 : 2) * size * LH;
   const struck = enterAt(t, times[1] - 0.1, K, K.enter * 1.1);
   const text = (i: number) => {
-    const settled = times[i] + (SLATS - 1) * K.stagger + K.enter * 1.2;
+    const settled = times[i] + (SLATS - 1) * K.stagger * 0.4 + K.enter * 0.5;
     const body = <Marked text={shown[i]} mark={i === marked ? mark : undefined} drawn={enterAt(t, settled, K, K.enter * 1.2)} />;
     // the first side is struck through when the second is said: the stroke is a background, so it follows a wrapped text
     const line = i === 0 ? <span style={{backgroundImage: 'linear-gradient(' + s.color.accent + ', ' + s.color.accent + ')', backgroundRepeat: 'no-repeat', backgroundPosition: '0 56%',
@@ -130,11 +131,12 @@ const Paper: React.FC<P> = ({before, after, mark, itemTimes, layerSeconds, area,
         <div style={{opacity: t >= settled ? 1 : 0}}>{line}</div>
         {/* until it has settled the text is shown as slats that slide in from alternate sides and line up; the end slats keep room for diacritics */}
         {moving ? Array.from({length: SLATS}, (_, n) => {
-          const q = enterAt(t, times[i] + n * K.stagger, K, K.enter * 1.2);
+          // quick and close: the text reads within about 0.2 s, while it is said
+          const q = enterAt(t, times[i] + n * K.stagger * 0.4, K, K.enter * 0.5);
           return (
             <div key={n} {...auditRole('decorative')} aria-hidden style={{position: 'absolute', left: 0, top: 0, width: '100%', opacity: Math.min(1, q * 2.5),
               clipPath: 'inset(' + (n ? (n / SLATS) * 100 + '%' : '-0.4em') + ' -0.4em ' + (n < SLATS - 1 ? (1 - (n + 1) / SLATS) * 100 + '%' : '-0.4em') + ' -0.4em)',
-              transform: 'translateX(' + (n % 2 ? 1 : -1) * (1 - q) * 0.7 + 'em)'}}>{line}</div>
+              transform: 'translateX(' + (n % 2 ? 1 : -1) * (1 - q) * 0.3 + 'em)'}}>{line}</div>
           );
         }) : null}
       </div>

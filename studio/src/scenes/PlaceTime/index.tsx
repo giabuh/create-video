@@ -1,12 +1,14 @@
 // Where and when, with footage. pin: a round marker drops onto the top of the frame for the time and for the place, and a light plate
-// grows out of each marker in a circle (rows stacked in both formats). sweep: a paper page; a long hand turns round each marker like a clock's and uncovers the row as it passes; the footage fills the frame below.
+// swings open from behind each marker like a door on an upright hinge (rows stacked in both formats). sweep: a paper page; a long hand turns
+// round each marker like a clock's and uncovers the row as it passes; the rows stack in both formats; the footage fills the frame below.
 import React from 'react';
 import {AbsoluteFill} from 'remotion';
 import {Content, auditRole, enterAt, exitAt, itemTime, itemsAtShape, useKit, useSeconds} from '../../kit';
 import {choice, media, numDefault, optText, z, type MotionProps} from '../../motion/schema';
+import {widthOf} from '../../fit';
 import {useStyle} from '../../styles';
 import {defineScene} from '../define';
-import {Backdrop, Chip, LH, Marked, MediaCredit, PageFootage, displayType, firstMarked, useFitItems, useFitLines, useLabelSize, useSpringAt} from '../shared';
+import {Backdrop, Chip, LH, clamp, Marked, MediaCredit, PageFootage, displayType, firstMarked, useFitItems, useLabelSize, useSpringAt} from '../shared';
 
 const schema = z.object({
   layout: choice('Bố cục', ['pin', 'sweep'], 'pin', {pin: 'Ghim trên hình', sweep: 'Kim quét trên nền giấy'}),
@@ -77,21 +79,23 @@ const Pin: React.FC<P> = (props) => {
           {rows.map((row, i) => {
             const land = pop(at(i));
             const ring = enterAt(t, at(i) + 0.2, K, 0.55);
-            const open = enterAt(t, at(i) + 0.24, K, K.enter * 1.3) * out;
+            // the plate swings open from behind the marker (with the style's spring) and shuts again first on the way out
+            const swing = pop(at(i) + 0.24) * clamp((out - 0.4) / 0.6);
             const disc: React.CSSProperties = {position: 'absolute', left: `${IN}em`, top: '50%', width: `${BADGE}em`, height: `${BADGE}em`, marginTop: `${-BADGE / 2}em`, borderRadius: '50%'};
             return (
               <div key={row.kind} style={{position: 'relative', maxWidth: colW}}>
                 <div {...auditRole('decorative')} style={{...disc, boxSizing: 'border-box', border: `${s.shape.stroke * 0.6}px solid ${s.color.accentOnMedia}`,
                   transform: `scale(${1 + 1.6 * ring})`, opacity: ring > 0 ? 1 - ring : 0}} />
-                {/* the plate grows out of the marker in a circle */}
+                {/* the plate is hinged on an upright axis through the marker's centre, so the marker hides the hinge */}
                 <div style={{padding: `0.2em ${END}em 0.2em ${IN + BADGE + GAP}em`, borderRadius: s.shape.radius * 0.5, background: s.color.surface, color: s.color.ink,
-                  whiteSpace: oneRow ? 'nowrap' : undefined, clipPath: `circle(${open * colW * 1.08}px at ${(IN + BADGE / 2) * size}px 50%)`}}>
+                  whiteSpace: oneRow ? 'nowrap' : undefined, visibility: swing > 0.02 ? 'visible' : 'hidden', backfaceVisibility: 'hidden',
+                  transformOrigin: `${(IN + BADGE / 2) * size}px 50%`, transform: `perspective(${short * 1.6}px) rotateY(${(swing - 1) * 90}deg)`}}>
                   <Marked text={shown[i]} mark={i === marked ? mark : undefined} drawn={enterAt(t, at(i) + 0.24 + K.enter, K, K.enter * 1.2)} />
                 </div>
                 <div style={{...disc, display: 'flex', alignItems: 'center', justifyContent: 'center', background: s.color.accent, color: s.color.accentInk,
                   opacity: t >= at(i) ? 1 : 0,
-                  // on the way out the marker shrinks with the plate's circle, never ahead of it
-                  transform: `translateY(${(land - 1) * fall}px) scale(${out < 1 ? Math.min(1, (open * colW * 1.08) / ((BADGE / 2) * size)) : 1})`}}>
+                  // on the way out the marker shrinks once its plate has shut
+                  transform: `translateY(${(land - 1) * fall}px) scale(${clamp(out / 0.4)})`}}>
                   <Icon kind={row.kind} p={enterAt(t, at(i) + 0.15, K, 0.7)} />
                 </div>
               </div>
@@ -117,17 +121,17 @@ const Sweep: React.FC<P> = (props) => {
   const labelSize = useLabelSize();
   const texts = rows.length ? rows.map((r) => r.text) : [' '];
   const n = texts.length;
-  const pad = short * 0.05, gutter = short * 0.04;
-  const max = short * (wide ? 0.094 : 0.09);
-  // vertical: rows down the page; landscape: side by side on one line, so the footage keeps most of the height
-  const colW = wide && n > 1 ? (content.w - gutter) / 2 : content.w;
-  const boxH = content.h * 0.34;
-  const down = useFitLines(texts, colW, boxH - (n - 1) * ROW * max, max, {padX: (BADGE + GAP) / 2});
-  const across = useFitItems(texts, colW, 2 * max * LH, max, BADGE + GAP, 0.6);
-  const {size, shown, oneRow} = wide ? across : down;
+  const pad = short * 0.05;
+  // rows down the page in both formats, each on one line, or on two when that keeps the type large
+  const max = short * (wide ? 0.088 : 0.09);
+  const {size, shown} = useFitItems(texts, content.w, 2 * max * LH, max, BADGE + GAP, 1);
   const marked = firstMarked(shown, mark);
+  // how many lines each row takes at that size: its width with the display face's -0.02em tracking, 6% spare on the row with the emphasised
+  // phrase (set in another face); a row counted as one line is kept on one line
+  const lineCount = shown.map((x, i) => ((widthOf(x, size, s.font.displayWeight, s.font.display) - 0.02 * size * [...x].length) * (i === marked ? 1.06 : 1)
+    <= content.w - (BADGE + GAP) * size ? 1 : 2));
   const labelH = label?.trim() ? labelSize * (LH + 0.28) + size * 0.24 : 0;
-  const textH = wide ? (oneRow ? size : 2 * max) * LH : oneRow ? (n * LH + (n - 1) * ROW) * size : boxH;
+  const textH = (lineCount.reduce((a, b) => a + b, 0) * LH + (n - 1) * ROW) * size;
   const at = (i: number) => itemTime(itemTimes, i, 0.4 + i * 0.9);
   const out = exitAt(t, layerSeconds, K);
   const k = Math.min(1, t / Math.max(0.1, layerSeconds));
@@ -139,14 +143,15 @@ const Sweep: React.FC<P> = (props) => {
       <PageFootage src={src} from={from} focus={[focusX, focusY]} top={top} height={area.height - top} pad={pad} scale={1 + 0.04 * k} />
       <div style={{position: 'absolute', left: content.x, top: content.y, width: content.w, display: 'flex', flexDirection: 'column', color: s.color.ink, opacity: out, ...displayType(s, size)}}>
         {label?.trim() ? <Chip text={label.trim()} p={pop(0.1)} style={{alignSelf: 'flex-start', marginBottom: size * 0.24}} /> : null}
-        <div style={{display: 'flex', flexDirection: wide ? 'row' : 'column', gap: wide ? gutter : `${ROW}em`}}>
+        <div style={{display: 'flex', flexDirection: 'column', gap: `${ROW}em`}}>
           {rows.map((row, i) => {
             // a long hand turns round the marker from twelve o'clock, slows as it crosses the row and uncovers what it has passed
             const swept = enterAt(t, at(i) + 0.15, K, 0.9);
+            const oneRow = lineCount[i] === 1;
             const deg = swept < 0.2 ? swept * 360 : 72 + ((swept - 0.2) / 0.8) * (oneRow ? 52 : 85);
             const mask = swept < 1 ? `conic-gradient(from 0deg at ${-(GAP + BADGE / 2) * size}px ${(BADGE / 2) * size}px, black ${deg}deg, transparent ${deg}deg)` : undefined;
             return (
-              <div key={row.kind} style={{display: 'flex', gap: `${GAP}em`, width: colW, whiteSpace: oneRow ? 'nowrap' : undefined}}>
+              <div key={row.kind} style={{display: 'flex', gap: `${GAP}em`, width: content.w, whiteSpace: oneRow ? 'nowrap' : undefined}}>
                 <div style={{position: 'relative', flex: 'none', width: `${BADGE}em`, height: `${BADGE}em`}}>
                   <div {...auditRole('decorative')} style={{position: 'absolute', left: '50%', top: '50%', width: hand, height: '5em', marginLeft: -hand / 2, borderRadius: hand,
                     background: s.color.ink, transformOrigin: '50% 0', transform: `rotate(${deg - 180}deg)`, opacity: Math.max(0, Math.min(1, swept * 6, (1 - swept) * 5))}} />

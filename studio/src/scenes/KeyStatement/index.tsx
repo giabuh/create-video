@@ -55,14 +55,15 @@ const Band: React.FC<P> = ({lines: raw, mark, itemTimes, layerSeconds, area, src
               <div key={i}>
                 {runsOf(row).map((run, r) => {
                   if (!run[0].hit) return <React.Fragment key={r}>{r > 0 ? ' ' : null}{run.map(word)}</React.Fragment>;
-                  // the highlighter sweeps once the last emphasised word has landed
+                  // the highlighter sweeps once the last emphasised word has landed; the phrase stays ink, which every style's accent carries,
+                  // so no part of it changes colour before the highlighter has reached it
                   const swept = enterAt(t, run[run.length - 1].at + K.enter * 0.8, K, K.enter * 1.1);
                   return (
                     <React.Fragment key={r}>{r > 0 ? ' ' : null}
                       {/* the highlighter is a background, so the phrase can wrap like any other text */}
                       <span style={{padding: '0 0.14em', margin: '0 -0.14em', borderRadius: s.shape.radius * 0.2, boxDecorationBreak: 'clone', WebkitBoxDecorationBreak: 'clone',
                         backgroundImage: `linear-gradient(${s.color.accent}, ${s.color.accent})`, backgroundRepeat: 'no-repeat', backgroundPosition: '0 55%',
-                        backgroundSize: `${swept * 100}% 80%`, color: swept > 0.5 ? s.color.accentInk : s.color.ink, ...emphasisType(s)}}>{run.map(word)}</span>
+                        backgroundSize: `${swept * 100}% 80%`, color: s.color.ink, ...emphasisType(s)}}>{run.map(word)}</span>
                     </React.Fragment>
                   );
                 })}

@@ -51,6 +51,7 @@ const Pill: React.FC<P> = ({text, mark, layerSeconds, area, src, from, focusX, f
   const out = exitAt(t, layerSeconds, K, K.enter * 0.6);
   const k = Math.min(1, t / Math.max(0.1, layerSeconds));
   const shut = `calc((50% - ${DOT}em) * ${1 - open})`;
+  const round = Math.min(DOT * size, s.shape.radius * 4); // corner radius: a full pill in a round style, a rounded button in a square one
   return (
     <AbsoluteFill style={{background: s.color.ground}}>
       {/* push in around the bottom edge, which lifts heads away from the pill; vertical starts closer because the pill is taller there */}
@@ -58,11 +59,11 @@ const Pill: React.FC<P> = ({text, mark, layerSeconds, area, src, from, focusX, f
       <MediaCredit src={src} at="top" />
       <Content style={{display: 'flex', alignItems: 'flex-end', justifyContent: wide ? 'flex-end' : 'flex-start', color: s.color.ink, ...displayType(s, size)}}>
         <div style={{position: 'relative', width: oneRow ? undefined : boxW, maxWidth: boxW, opacity: out, transform: `scale(${pop(DOT_AT) * (1 - 0.045 * press) * (0.92 + 0.08 * out)})`}}>
-          <div {...auditRole('decorative')} style={{position: 'absolute', inset: `${-ripple * 0.5}em`, borderRadius: `${DOT + ripple * 0.5}em`,
+          <div {...auditRole('decorative')} style={{position: 'absolute', inset: `${-ripple * 0.5}em`, borderRadius: round + ripple * 0.5 * size,
             border: `${s.shape.stroke * 0.6}px solid ${s.color.surface}`, opacity: ripple > 0 ? 1 - ripple : 0}} />
           {/* the pill starts as a dot at its centre and stretches out to its full size */}
           <div style={{display: 'flex', alignItems: 'center', gap: `${GAP}em`, padding: `${PAD_Y}em ${PAD_R}em ${PAD_Y}em ${PAD_L}em`, minHeight: `${2 * DOT}em`, boxSizing: 'border-box',
-            background: s.color.surface, borderRadius: `${DOT}em`, clipPath: `inset(${shut} ${shut} round ${DOT}em)`}}>
+            background: s.color.surface, borderRadius: round, clipPath: `inset(${shut} ${shut} round ${round}px)`}}>
             <div {...auditRole('cta')} style={{flex: 1, minWidth: 0, whiteSpace: oneRow ? 'nowrap' : undefined, opacity: lettered, transform: `scale(${0.9 + 0.1 * lettered})`, transformOrigin: 'left center'}}>
               <Marked text={shown[0]} mark={mark} drawn={enterAt(t, OPEN_AT + K.enter * 1.3, K, K.enter * 1.2)} />
             </div>
@@ -95,8 +96,8 @@ const Page: React.FC<P> = ({text, mark, layerSeconds, area, src, from, focusX, f
   return (
     <AbsoluteFill style={{background: s.color.ground, display: 'flex', flexDirection: 'column'}}>
       <div style={{position: 'relative', flex: 'none', padding: `${content.y}px ${area.width - content.x - content.w}px ${pad}px ${content.x}px`}}>
-        {/* the accent floods in as a circle growing from the top left corner */}
-        <div {...auditRole('decorative')} style={{position: 'absolute', inset: 0, background: s.color.accent, clipPath: `circle(${flood * 150}% at 0 0)`}} />
+        {/* the accent floods in as a circle growing from the top left corner, and draws back into it with the text on the way out */}
+        <div {...auditRole('decorative')} style={{position: 'absolute', inset: 0, background: s.color.accent, clipPath: `circle(${flood * out * 150}% at 0 0)`}} />
         <div {...auditRole('cta')} style={{position: 'relative', whiteSpace: oneRow ? 'nowrap' : undefined, color: s.color.accentInk, opacity: clamp((t - LAND_AT) / 0.1) * out,
           transformOrigin: 'left center', transform: `scale(${1.25 - 0.25 * land})`, ...displayType(s, size)}}>
           <Marked text={shown[0]} mark={mark} stroke={s.color.surface} drawn={enterAt(t, LAND_AT + K.enter, K, K.enter * 1.2)} />

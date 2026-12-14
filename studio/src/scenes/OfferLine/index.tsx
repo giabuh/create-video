@@ -50,7 +50,7 @@ const Tag: React.FC<P> = ({label, lines: raw, mark, itemTimes, layerSeconds, are
       <div style={{position: 'absolute', left: content.x, top: 0, width: wide ? 'fit-content' : tagW, maxWidth: tagW, paddingTop: tagTop, transformOrigin: '50% 0',
         transform: `translateY(${(lowered - 1) * (tagTop + content.h * 0.6)}px) rotate(${swing}deg)`}}>
         <div {...auditRole('decorative')} style={{position: 'absolute', left: '50%', top: -short * 0.3, height: short * 0.3 + tagTop + head / 2 - hole * 0.9, width: thread, marginLeft: -thread / 2,
-          background: s.color.inkOnMedia, boxShadow: `0 0 ${short * 0.006}px ${s.color.scrim}`}} />
+          background: s.color.inkOnMedia}} />
         {/* the hole shows the footage through the tag */}
         <div style={{padding: `${head}px ${padX}px ${size * 0.42}px`, background: s.color.surface, color: s.color.ink, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center',
           borderRadius: `0 0 ${s.shape.radius * 0.5}px ${s.shape.radius * 0.5}px`,
@@ -60,9 +60,9 @@ const Tag: React.FC<P> = ({label, lines: raw, mark, itemTimes, layerSeconds, are
           {label?.trim() ? <Chip text={label.trim()} style={{whiteSpace: 'nowrap', marginBottom: size * 0.24}} /> : null}
           <div style={{whiteSpace: oneRow ? 'nowrap' : undefined}}>
             {lines.map((line, i) => (
-              // a line is printed pale and darkens when it is said
+              // a line is printed pale but readable and darkens when it is said
               <React.Fragment key={i}>{wide && i > 0 ? ' ' : null}
-                <span style={{display: wide ? 'inline' : 'block', opacity: 0.38 + 0.62 * enterAt(t, at(i), K, K.enter * 0.7)}}>
+                <span style={{display: wide ? 'inline' : 'block', opacity: 0.62 + 0.38 * enterAt(t, at(i), K, K.enter * 0.7)}}>
                   <Marked text={line} mark={i === marked ? mark : undefined} drawn={enterAt(t, at(i) + K.enter * 0.6, K, K.enter * 1.2)} />
                 </span>
               </React.Fragment>
