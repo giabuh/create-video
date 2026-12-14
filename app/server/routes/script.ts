@@ -19,6 +19,7 @@ const ID_RE = /^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$/;
 const REV_RE = /^[0-9a-f]{64}$/;
 const payloadOf = (r: ScriptReply): ScriptPayload => ({
   script: r.script ?? null, check: r.check ?? null, rev: r.rev ?? null, broken: r.broken ?? null, titles: r.titles ?? {roles: {}, frameworks: {}},
+  sources: r.sources ?? {},
 });
 
 /** An owner action from the app: the state is saved here; the client sends the chat message afterwards. */

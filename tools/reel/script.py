@@ -7,12 +7,15 @@ import json
 import re
 from datetime import datetime
 from pathlib import Path
+from typing import Callable
 
 from .align import tokens
 from .audit_rules import fact_findings
 from .config import load_json
 from .facts import confirmed_lines
 from .playbooks import closing_role, framework, playbook, required_roles, roles_match
+from .sources import SourceError, load_index, source_text
+from .sourcing import findings as sourcing_findings, research_text
 
 STATUSES = ("brief", "directions", "writing", "review", "approved")
 BRIEF_TEXT = ("audience", "need", "promise", "action", "format")
@@ -70,8 +73,12 @@ def _target(s: dict) -> float | None:
     return t if isinstance(t, (int, float)) and not isinstance(t, bool) and t > 0 else None
 
 
-def check(s: dict, confirmed: list[str], research: str, pause: float = 0.3) -> dict:
-    """Errors block submit and approval; warnings are shown and the owner decides."""
+def check(s: dict, confirmed: list[str], research: str, pause: float = 0.3, *, index: dict | None = None,
+          text_of: Callable[[str], str | None] | None = None) -> dict:
+    """Errors block submit and approval; warnings are shown and the owner decides.
+
+    `index` and `text_of` come from the source store (load_context); None means the store was not read, and every
+    claim's quote then counts as unchecked."""
     errors: list[dict] = []
     warnings: list[dict] = []
     est = estimate(s, pause) if isinstance(s.get("beats"), list) else {"beats": {}, "total": 0.0}
@@ -94,6 +101,9 @@ def check(s: dict, confirmed: list[str], research: str, pause: float = 0.3) -> d
         _check_directions(s, pb, errors)
     else:
         _check_beats(s, pb, confirmed, research, est, errors, warnings)
+        e, w = sourcing_findings(s, index, text_of or (lambda _id: None))
+        errors += e
+        warnings += w
     if status == "review" and _record(s, "review").get("hash") != content_hash(s):
         # edited after submit (or "review" written by hand): the owner must not approve what no reviewer saw
         errors.append(_f("review_stale", "Kịch bản đã thay đổi sau khi nộp: cần quay lại viết (revise), chấm lại rồi nộp lại."))
@@ -166,7 +176,9 @@ def _check_beats(s: dict, pb: dict, confirmed: list[str], research: str, est: di
         if n > pb["hookWords"]:
             warnings.append(_f("hook_long", f"Câu mở đầu dài {n} từ (nên tối đa {pb['hookWords']}).", ids[0]))
     # Ads and course introductions state the centre's own facts: phone, price, date, percentage and URL must be
-    # confirmed in facts.md (the audit's rule). Knowledge videos cite research.md, and a missing source is a warning.
+    # confirmed in facts.md (the audit's rule). Knowledge videos cite claims (sourcing) or research.md, and a missing
+    # source is a warning. Claim text never counts as a confirmed fact: it comes from outside material.
+    research = "\n".join(x for x in (research, research_text(s)) if x)
     knowledge = s.get("kind") == "knowledge"
     sources = confirmed + research.splitlines() if knowledge else confirmed
     for b in beats:
@@ -177,7 +189,7 @@ def _check_beats(s: dict, pb: dict, confirmed: list[str], research: str, est: di
             if f["rule"] == "unconfirmed_fact" and not knowledge:
                 errors.append(_f("unconfirmed_fact", f'"{f["text"]}" chưa có trong facts.md đã xác nhận.', b["id"]))
             else:
-                warnings.append(_f("unsourced_number", f'Số liệu "{f["text"]}" chưa có nguồn trong facts.md hoặc research.md.', b["id"]))
+                warnings.append(_f("unsourced_number", f'Số liệu "{f["text"]}" chưa có nguồn trong facts.md, nhận định có nguồn hoặc research.md.', b["id"]))
         sentences = [x for x in _SENTENCE.split(b["text"].strip()) if x]
         if len(sentences) > 2:
             warnings.append(_f("beat_long", "Câu này chứa hơn 2 câu nói; nên tách thành 2 cảnh.", b["id"]))
@@ -246,7 +258,8 @@ def revise(s: dict) -> dict:
 
 
 def load_context(proj: Path) -> dict:
-    """Confirmed brand facts, research text and the configured pause for projects/<slug> (repo root = two levels up)."""
+    """Confirmed brand facts, research text, the configured pause and the source store for projects/<slug>
+    (repo root = two levels up). An unreadable source index gives index None, so claims show as unchecked."""
     proj = Path(proj)
     root = proj.parent.parent
     cfg = load_json(root / "config.json")
@@ -254,10 +267,23 @@ def load_context(proj: Path) -> dict:
     sb = load_json(sb_path) if sb_path.is_file() else {}
     facts = root / "brands" / (sb.get("brand") or cfg["defaults"]["brand"]) / "facts.md"
     research = proj / "research.md"
+    try:
+        index = load_index(root)
+    except SourceError:
+        index = None
+
+    def text_of(source_id: str) -> str | None:
+        try:
+            return source_text(root, source_id)
+        except (SourceError, OSError, UnicodeDecodeError):
+            return None
+
     return {
         "confirmed": confirmed_lines(facts.read_text(encoding="utf-8")) if facts.is_file() else [],
         "research": research.read_text(encoding="utf-8") if research.is_file() else "",
         "pause": float((cfg.get("tts") or {}).get("pauseAfter", 0.3)),
+        "index": index,
+        "text_of": text_of,
     }
 
 

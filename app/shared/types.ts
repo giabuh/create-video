@@ -186,13 +186,21 @@ export type ScriptFile = {
   brief?: {audience?: string; need?: string; promise?: string; proof?: string[]; action?: string; targetSeconds?: number; format?: string};
   directions?: ScriptDirection[]; chosen?: string | null; framework?: string | null; throughline?: string; beats?: ScriptBeat[];
   review?: {by: string; fixed: number; hash: string}; approved?: {at: string; by: 'app' | 'cli'; hash: string};
+  sourcing?: ScriptSourcing;
 };
+/** A factual line's source: a quote checked against the saved text of library/sources/<source>/ (not in the approval hash). */
+export type ScriptClaim = {id: string; source: string; quote: string; text: string; where?: string | null; beats: string[]};
+export type ScriptSourcing = {sources?: string[]; claims?: ScriptClaim[]; labels?: Record<string, 'advice' | 'bridge'>};
+/** One entry of library/sources-index.json as the script view shows it. */
+export type SourceInfo = {title: string; url: string | null; publisher: string | null; kind: 'web' | 'pdf' | 'image' | 'text'; retrieved: string};
 export type ScriptFinding = {rule: string; beat: string | null; message: string};
 export type ScriptCheck = {errors: ScriptFinding[]; warnings: ScriptFinding[]; estimate: {beats: Record<string, number>; total: number}; hash: string; approved: boolean};
 /** GET /api/projects/:slug/script. script null + broken null = the project has no script.json. */
 export type ScriptPayload = {
   script: ScriptFile | null; check: ScriptCheck | null; rev: string | null; broken: string | null;
   titles: {roles: Record<string, string>; frameworks: Record<string, string>};
+  /** Every known source id the script names (sourcing.sources or a claim); unknown ids are left out. */
+  sources: Record<string, SourceInfo>;
 };
 
 export type WorkflowTask = {

@@ -11,7 +11,7 @@ playbook for its kind (`docs/style/playbooks/<kind>.md`), `brands/<brand>/taste.
 5. **By kind.**
    - ad: one promise; no guarantee wording; the closing action is a single step.
    - intro: answers for whom, what, how the class runs, what you can do afterwards, practical details.
-   - knowledge: advice is marked as advice; every factual sentence has a claim in `research.md`; the recap restates the idea.
+   - knowledge: advice is labelled `advice`; every factual sentence has a linked claim whose text says no more than its quote; the recap restates the idea.
 6. **Picture.** Do `throughline` and the per-beat `visual` ideas form one continuous picture, or unrelated cuts?
 7. **Warnings.** For each warning of the check, say whether bending the rule is justified here.
 8. **Owner's taste.** Does anything repeat a pattern the owner rejected in `taste.md` or the playbook's "Learned rules"?

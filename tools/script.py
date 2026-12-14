@@ -20,6 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from reel import script as S  # noqa: E402
+from reel.sourcing import cited  # noqa: E402
 from reel.config import load_json, write_json  # noqa: E402
 from reel.playbooks import ROLE_TITLES, playbook  # noqa: E402
 
@@ -32,10 +33,19 @@ def _titles(s: dict | None) -> dict:
     return {"roles": ROLE_TITLES, "frameworks": {**frameworks, "free": "Tự do"}}
 
 
+def _sources(s: dict | None, index: dict | None) -> dict:
+    """Title, url, publisher, kind and retrieved date of every known source the script names."""
+    if not s or not index:
+        return {}
+    return {i: {k: index[i].get(k) for k in ("title", "url", "publisher", "kind", "retrieved")}
+            for i in cited(s) if isinstance(index.get(i), dict)}
+
+
 def _payload(proj: Path, s: dict | None, broken: str | None = None) -> dict:
-    result = S.check(s, **S.load_context(proj)) if s is not None else None
+    ctx = S.load_context(proj) if s is not None else None
+    result = S.check(s, **ctx) if s is not None else None
     return {"ok": True, "script": s, "check": result, "rev": S.revision(s) if s is not None else None,
-            "broken": broken, "titles": _titles(s)}
+            "broken": broken, "titles": _titles(s), "sources": _sources(s, ctx and ctx["index"])}
 
 
 def _print(args, payload: dict) -> None:

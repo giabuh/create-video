@@ -31,6 +31,7 @@ def call(capsys, *args):
 def test_show_handles_missing_and_broken_files(proj, capsys):
     code, out = call(capsys, "show", str(proj))
     assert code == 0 and out["script"] is None and out["broken"] is None and out["titles"]["roles"]["hook"] == "Mở đầu"
+    assert out["sources"] == {}
     (proj / "script.json").write_text("{bad", encoding="utf-8")
     code, out = call(capsys, "show", str(proj))
     assert code == 0 and out["script"] is None and "không đọc được" in out["broken"]

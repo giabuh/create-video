@@ -28,6 +28,7 @@ from reel.facts import confirmed_lines  # noqa: E402
 from reel.workflow import draft_revision, revision  # noqa: E402
 from reel.review import publish, review_plan  # noqa: E402
 from reel.media_refs import media_uses  # noqa: E402
+from reel.sourcing import research_text  # noqa: E402
 
 
 def _precondition(msg: str) -> int:
@@ -177,6 +178,13 @@ def _audit(args, work: Path | None) -> int:
 
     research_path = proj / "research.md"
     research = research_path.read_text(encoding="utf-8") if research_path.is_file() else ""
+    script_path = proj / "script.json"
+    try:
+        script = load_json(script_path) if script_path.is_file() else {}
+    except (OSError, ValueError):
+        script = {}  # a broken script.json is the script gate's finding, not the audit's
+    claims_text = research_text(script) if isinstance(script, dict) else ""
+    research = "\n".join(x for x in (research, claims_text) if x)
 
     idx_path = root / "library" / "media-index.json"
     media_index = load_json(idx_path) if idx_path.is_file() else {}
