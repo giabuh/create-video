@@ -111,4 +111,11 @@ describe('GET /library/sources/:id/preview', () => {
       expect((await req(`/api/library/sources/${id}/preview`)).status, id).toBe(404);
     expect((await req(`/api/library/sources/${'a'.repeat(80)}/preview`)).status).toBe(404);
   });
+  it('serves an id of exactly 80 characters', async () => {
+    const root = await makeTestRoot();
+    const id = 'a'.repeat(80);
+    await mkdir(path.join(root, 'library/sources', id), {recursive: true});
+    await writeFile(path.join(root, 'library/sources', id, 'preview.jpg'), jpeg);
+    expect((await setup().req(`/api/library/sources/${id}/preview`)).status).toBe(200);
+  });
 });

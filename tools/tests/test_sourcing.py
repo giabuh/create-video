@@ -372,7 +372,7 @@ def test_script_show_payload_lists_named_sources(root, capsys):
     out = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert set(out["sources"]) == {"anh-chup-11111111", SRC}
     assert out["sources"][SRC] == {"title": "Báo cáo video", "url": "https://example.org/r", "publisher": "Example",
-                                   "kind": "web", "retrieved": "2026-12-14"}
+                                   "kind": "web", "retrieved": "2026-12-14", "addedBy": "assistant"}
     rules_found = rules(out["check"]["errors"]) + rules(out["check"]["warnings"])
     assert "sourcing" in rules_found and "quote_not_found" not in rules_found
     (root / INDEX).write_text("{bad", encoding="utf-8")  # unreadable index: show still works, claims unchecked
@@ -477,4 +477,4 @@ def test_script_show_sources_fill_missing_strings(root, capsys):
     put_script(root, {**knowledge(), "sourcing": {"sources": ["thin-33333333"]}})
     assert script_cli.main(["script.py", "show", str(root / "projects" / "p1"), "--json"]) == 0
     out = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
-    assert out["sources"] == {"thin-33333333": {"title": "", "publisher": "", "retrieved": "", "url": None, "kind": "pdf"}}
+    assert out["sources"] == {"thin-33333333": {"title": "", "publisher": "", "retrieved": "", "url": None, "kind": "pdf", "addedBy": "assistant"}}

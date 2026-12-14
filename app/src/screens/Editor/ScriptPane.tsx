@@ -33,7 +33,7 @@ function Findings({errors, warnings}: {errors: ScriptFinding[]; warnings: Script
 const number = (i: number) => String(i + 1).padStart(2, '0');
 
 const LABELS = {advice: 'Lời khuyên', bridge: 'Câu dẫn'} as const;
-const SUPPLIED: Record<string, string> = {creator: 'Bạn cung cấp', assistant: 'Trợ lý tìm'};
+const SUPPLIED: Record<SourceInfo['addedBy'], string> = {creator: 'Bạn cung cấp', assistant: 'Trợ lý tìm'};
 /** "2026-12-14" -> "14/12/2026"; anything else as written. */
 const day = (iso: string | null | undefined) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? '');
@@ -88,7 +88,7 @@ function SourceList({list}: {list: ReturnType<typeof scriptSources>}): React.JSX
         {list.map(src => {
           const title = fullTitle(src.title, src.id);
           const link = safeLink(src.url);
-          const by = SUPPLIED[(src as {addedBy?: unknown}).addedBy as string];
+          const by = SUPPLIED[src.addedBy];
           const meta = [src.publisher?.trim(), by].filter(Boolean).join(' · ');
           return (
             <li key={src.id}>

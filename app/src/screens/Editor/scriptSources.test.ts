@@ -2,8 +2,8 @@ import {describe, expect, it} from 'vitest';
 import type {ScriptFile, SourceInfo} from '../../../shared/types.ts';
 import {beatSources, chipTitle, safeLink, scriptSources} from './scriptView.ts';
 
-const src = (title: string, extra: Partial<SourceInfo> & {addedBy?: string} = {}): SourceInfo =>
-  ({title, url: 'https://example.org/a', publisher: 'Pub', kind: 'web', retrieved: '2026-12-14', ...extra}) as SourceInfo;
+const src = (title: string, extra: Partial<SourceInfo> = {}): SourceInfo =>
+  ({title, url: 'https://example.org/a', publisher: 'Pub', kind: 'web', retrieved: '2026-12-14', addedBy: 'assistant', ...extra});
 const base: ScriptFile = {version: 1, status: 'review', beats: [{id: 'b1', role: 'hook', text: 'x'}, {id: 'b2', role: 'proof', text: 'y'}, {id: 'b3', role: 'cta', text: 'z'}]};
 const claim = (id: string, source: string, beats: string[]) => ({id, source, quote: 'q'.repeat(20), text: 't', beats});
 
@@ -54,9 +54,15 @@ describe('scriptSources', () => {
     expect(out.map(s => s.id)).toEqual(['zz', 'aa', 'mm']);
   });
   it('puts creator-supplied sources first when the payload says who added them', () => {
-    const script = {...base, sourcing: {sources: ['a', 'b', 'c']}};
-    const out = scriptSources(script, {a: src('A', {addedBy: 'assistant'}), b: src('B', {addedBy: 'creator'}), c: src('C')});
-    expect(out.map(s => s.id)).toEqual(['b', 'a', 'c']);
+    const script = {...base, sourcing: {sources: ['a', 'b', 'c', 'd']}};
+    const out = scriptSources(script, {a: src('A'), b: src('B', {addedBy: 'creator'}), c: src('C'), d: src('Ă', {addedBy: 'creator'})});
+    expect(out.map(s => s.id)).toEqual(['d', 'b', 'a', 'c']);
+  });
+  it('sorts by the full title, not the shortened chip title', () => {
+    const head = 'Báo cáo thương mại điện tử 2';  // 28 characters shared by both titles
+    const script = {...base, sourcing: {sources: ['late', 'early']}};
+    const out = scriptSources(script, {late: src(head + '026 quý IV'), early: src(head + '026 quý I')});
+    expect(out.map(s => s.id)).toEqual(['early', 'late']);
   });
 });
 

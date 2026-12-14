@@ -34,12 +34,13 @@ def _titles(s: dict | None) -> dict:
 
 
 def _sources(s: dict | None, index: dict | None) -> dict:
-    """Title, url, publisher, kind and retrieved date of every known source the script names."""
+    """Title, url, publisher, kind, retrieved date and who added it, for every known source the script names."""
     if not s or not index:
         return {}
     def info(e: dict) -> dict:
         text = {k: e[k] if isinstance(e.get(k), str) else "" for k in ("title", "publisher", "retrieved")}
-        return {**text, "url": e["url"] if isinstance(e.get("url"), str) else None, "kind": e.get("kind")}
+        return {**text, "url": e["url"] if isinstance(e.get("url"), str) else None, "kind": e.get("kind"),
+                "addedBy": "creator" if e.get("addedBy") == "creator" else "assistant"}
 
     return {i: info(index[i]) for i in cited(s) if isinstance(index.get(i), dict)}
 

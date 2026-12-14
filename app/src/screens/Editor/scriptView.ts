@@ -55,22 +55,20 @@ export function beatSources(script: ScriptFile, sources: Record<string, SourceIn
   };
 }
 
-/** `addedBy` is in library/sources-index.json; the payload may not carry it yet. */
-type Supplied = SourceInfo & {addedBy?: unknown};
-
 /** Every known source the script names, with how many of its lines cite it; creator-supplied first, then by title. */
 export function scriptSources(script: ScriptFile, sources: Record<string, SourceInfo>): (SourceInfo & {id: string; claims: number})[] {
   const listed = script.sourcing?.sources;
   const claims = claimsOf(script);
   const ids = new Set([...(Array.isArray(listed) ? listed.filter(id => typeof id === 'string') : []), ...claims.map(c => c.source)]);
   const lines = new Set((script.beats ?? []).map(b => b.id));
-  const rank = (s: Supplied) => (s.addedBy === 'creator' ? 0 : 1);
+  const rank = (s: SourceInfo) => (s.addedBy === 'creator' ? 0 : 1);
+  const title = (s: SourceInfo & {id: string}) => (s.title ?? '').trim() || s.id;
   return [...ids].flatMap(id => {
     const info = sourceOf(sources, id);
     if (!info) return [];
     const cited = new Set(claims.filter(c => c.source === id).flatMap(c => c.beats.filter(b => lines.has(b))));
     return [{...info, id, claims: cited.size}];
-  }).sort((a, b) => rank(a) - rank(b) || chipTitle(a.title, a.id).localeCompare(chipTitle(b.title, b.id), 'vi'));
+  }).sort((a, b) => rank(a) - rank(b) || title(a).localeCompare(title(b), 'vi'));
 }
 
 /** Source title for a chip: the id when the title is blank, cut with an ellipsis past 28 characters. */
