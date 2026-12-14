@@ -105,6 +105,8 @@ export function useSceneDecision(): UseMutationResult<SceneTemplate, HttpError, 
   return useMutation({
     mutationFn: ({id, action, reason}) => api(`/scene-templates/${enc(id)}/${action}`, {method: 'POST', body: action === 'reject' ? {reason: reason ?? ''} : undefined}),
     onSuccess: (t) => qc.setQueryData<SceneTemplatesResponse>(qk.sceneTemplates, (d) => d && {...d, templates: d.templates.map((x) => (x.id === t.id ? t : x))}),
+    // the decision may have been recorded even though the reply failed (the list is re-read after the write): show what is on disk
+    onError: () => { void invalidate(qc, qk.sceneTemplates); },
   });
 }
 export const useRecipeLikes = () => useGet<RecipeLikes>(qk.recipeLikes, '/recipes/likes');
@@ -120,7 +122,8 @@ export function useSetRecipeLike(): UseMutationResult<RecipeLikes, HttpError, {i
     },
     onSuccess: (d) => qc.setQueryData(qk.recipeLikes, d),
     onError: (e, {liked}, ctx) => {
-      qc.setQueryData(qk.recipeLikes, ctx?.prev);
+      qc.setQueryData<RecipeLikes>(qk.recipeLikes, ctx?.prev ?? {liked: []});
+      void invalidate(qc, qk.recipeLikes);
       toast({title: liked ? 'Chưa lưu được lượt thích' : 'Chưa bỏ được lượt thích', description: e.message, tone: 'error'});
     },
   });
