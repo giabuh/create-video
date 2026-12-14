@@ -1,0 +1,40 @@
+{
+  "id": "ConceptNote",
+  "title": "Giải thích một thuật ngữ",
+  "ideaTypes": [
+    "concept"
+  ],
+  "useWhen": "Một thuật ngữ ngắn và một câu giải thích nó, có hình quay đi cùng.",
+  "avoidWhen": "Thuật ngữ dài hơn 4 từ, lời giải thích dài hơn 12 từ hoặc quá ba dòng; ý cần các bước hay so sánh.",
+  "needs": [
+    "footage"
+  ],
+  "formats": [
+    "doc",
+    "ngang"
+  ],
+  "seconds": [
+    4,
+    8
+  ],
+  "layouts": [
+    {
+      "id": "tag",
+      "title": "Nhãn thuật ngữ trên hình"
+    },
+    {
+      "id": "ring",
+      "title": "Khoanh thuật ngữ trên nền giấy"
+    }
+  ],
+  "example": {
+    "layout": "tag",
+    "term": "Tỉ lệ bản vẽ",
+    "lines": [
+      "Kích thước trên giấy",
+      "so với kích thước thật"
+    ],
+    "src": "@B",
+    "focusY": 0.45
+  }
+}
