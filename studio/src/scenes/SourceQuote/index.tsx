@@ -7,7 +7,7 @@ import {auditRole, enterAt, exitAt, itemTime, itemsAtShape, useKit, useSeconds} 
 import {choice, media, numDefault, optText, text, z, type MotionProps} from '../../motion/schema';
 import {useStyle} from '../../styles';
 import {defineScene} from '../define';
-import {Backdrop, LH, Marked, MediaCredit, displayType, emphasisType, firstMarked, splitMark, useFitLines, useSpringAt} from '../shared';
+import {Backdrop, LH, Marked, MediaCredit, PageFootage, displayType, firstMarked, markStroke, markedWords, runsOf, twoRowWidth, useFitLines, useSpringAt} from '../shared';
 
 const schema = z.object({
   layout: choice('Bố cục', ['bubble', 'page'], 'bubble', {bubble: 'Lời trích trên hình', page: 'Lời trích trên nền giấy'}),
@@ -36,13 +36,6 @@ const QuoteMark: React.FC<{d: number; pop: number}> = ({d, pop}) => {
       </svg>
     </div>
   );
-};
-
-/** Width (px at size, display face) of the longer row when the words are split over two rows as evenly as they go. */
-const twoRowWidth = (line: string, size: number, weight: number, family: string) => {
-  const words = line.split(/\s+/).filter(Boolean);
-  const w = (a: string[]) => widthOf(a.join(' '), size, weight, family);
-  return Math.min(...words.slice(1).map((_, i) => Math.max(w(words.slice(0, i + 1)), w(words.slice(i + 1)))), w(words));
 };
 
 const SRC_GAP = 0.4, DASH = 0.9; // source line: room above it and dash length, in em of the quote
@@ -158,9 +151,7 @@ const Page: React.FC<P> = ({lines: raw, mark, source, itemTimes, layerSeconds, a
   const starts = lines.map((l) => { const at = 0.35 + n * read; n += count(l); return at; });
   const lineAt = (i: number) => itemTime(itemTimes, i, starts[i]);
   const toks: Tok[][] = lines.map((line, i) => {
-    const parts = i === marked ? splitMark(line, mark) : null;
-    const segs: [string, boolean][] = parts ? [[parts[0], false], [parts[1], true], [parts[2], false]] : [[line, false]];
-    const words = segs.flatMap(([seg, hit]) => seg.split(/\s+/).filter(Boolean).map((w) => ({text: w, hit})));
+    const words = markedWords(line, i === marked ? mark : undefined);
     const step = i < lines.length - 1 ? Math.min(read, Math.max(0.02, (lineAt(i + 1) - lineAt(i)) / Math.max(1, words.length))) : read;
     return words.map((w, j) => ({...w, at: lineAt(i) + j * step}));
   });
@@ -169,33 +160,24 @@ const Page: React.FC<P> = ({lines: raw, mark, source, itemTimes, layerSeconds, a
   const out = exitAt(t, layerSeconds, K);
   const k = Math.min(1, t / Math.max(0.1, layerSeconds));
   const top = content.y + textH + pad;
-  const radius = s.shape.radius * 1.6;
   const word = (w: Tok, j: number) => {
     const p = enterAt(t, w.at, K, K.enter * 0.5);
     return <React.Fragment key={j}>{j > 0 ? ' ' : null}<span style={{display: 'inline-block', opacity: 0.2 + 0.8 * p, transform: 'translateY(' + Math.sin(p * Math.PI) * -0.07 + 'em)'}}>{w.text}</span></React.Fragment>;
   };
-  const row = (row: Tok[], i: number) => {
-    const runs = row.reduce<Tok[][]>((a, w) => { const r = a[a.length - 1]; if (r && r[0].hit === w.hit) r.push(w); else a.push([w]); return a; }, []);
-    return (
+  const row = (words: Tok[], i: number) => (
       <div key={i}>
-        {runs.map((run, r) => (
+        {runsOf(words).map((run, r) => (
           <React.Fragment key={r}>{r > 0 ? ' ' : null}
             {run[0].hit ? (
-              // the stroke under the emphasised phrase is a background, so the phrase can wrap like any other text
-              <span style={{...emphasisType(s), backgroundImage: 'linear-gradient(' + s.color.accent + ', ' + s.color.accent + ')', backgroundRepeat: 'no-repeat', backgroundPosition: '0 90%',
-                backgroundSize: enterAt(t, run[run.length - 1].at + K.enter * 0.4, K, K.enter * 1.2) * 100 + '% 0.2em'}}>{run.map(word)}</span>
+              <span style={markStroke(s, enterAt(t, run[run.length - 1].at + K.enter * 0.4, K, K.enter * 1.2))}>{run.map(word)}</span>
             ) : run.map(word)}
           </React.Fragment>
         ))}
       </div>
-    );
-  };
+  );
   return (
     <AbsoluteFill style={{background: s.color.ground}}>
-      {/* the footage runs to the frame's edges and through the caption band: captions are white and only footage may lie under them */}
-      <Backdrop src={src} from={from} focus={[focusX, focusY]} scale={1.1 - 0.06 * k}
-        style={{top, height: area.height - top, borderRadius: radius + 'px ' + radius + 'px 0 0'}} />
-      <MediaCredit src={src} at="top" style={{top: top + pad * 0.3, width: content.w - pad * 0.3}} />
+      <PageFootage src={src} from={from} focus={[focusX, focusY]} top={top} height={area.height - top} pad={pad} scale={1.1 - 0.06 * k} />
       <div style={{position: 'absolute', left: content.x, top: content.y, width: content.w, display: 'flex', flexDirection: wide ? 'row' : 'column', gap: (wide ? 0.4 : 0.22) + 'em',
         color: s.color.ink, opacity: out, ...displayType(s, size)}}>
         <div style={{marginTop: wide ? (LH - disc) / 2 + 'em' : 0}}><QuoteMark d={disc} pop={pop(0.05)} /></div>

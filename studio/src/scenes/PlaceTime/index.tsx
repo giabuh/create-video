@@ -6,7 +6,7 @@ import {Content, auditRole, enterAt, exitAt, itemTime, itemsAtShape, useKit, use
 import {choice, media, numDefault, optText, z, type MotionProps} from '../../motion/schema';
 import {useStyle} from '../../styles';
 import {defineScene} from '../define';
-import {Backdrop, LH, Marked, MediaCredit, displayType, firstMarked, useFitItems, useFitLines, useSpringAt} from '../shared';
+import {Backdrop, Chip, LH, Marked, MediaCredit, PageFootage, displayType, firstMarked, useFitItems, useFitLines, useLabelSize, useSpringAt} from '../shared';
 
 const schema = z.object({
   layout: choice('Bố cục', ['pin', 'sweep'], 'pin', {pin: 'Ghim trên hình', sweep: 'Kim quét trên nền giấy'}),
@@ -45,17 +45,6 @@ const Icon: React.FC<{kind: Kind; p: number}> = ({kind, p}) => (
   </svg>
 );
 
-/** The short lead-in above the rows ("Lịch khai giảng"): an accent chip that pops out of its left end. */
-const Chip: React.FC<{text: string; p: number; style?: React.CSSProperties}> = ({text, p, style}) => {
-  const s = useStyle();
-  const {short, floor} = useKit();
-  return (
-    <div style={{alignSelf: 'flex-start', width: 'fit-content', padding: '0.14em 0.5em', borderRadius: s.shape.radius * 0.4, background: s.color.accent, color: s.color.accentInk,
-      fontFamily: s.font.display, fontWeight: s.font.displayWeight, fontSize: Math.max(floor, short * 0.05), lineHeight: LH, letterSpacing: '-0.01em',
-      transform: `scale(${p})`, transformOrigin: 'left center', ...style}}>{s.font.upper ? text.toLocaleUpperCase('vi') : text}</div>
-  );
-};
-
 const BADGE = LH, IN = 0.2, GAP = 0.32, END = 0.46; // marker diameter (one text row), room before it, gap to the text and room after the text, in em
 
 const Pin: React.FC<P> = (props) => {
@@ -83,7 +72,7 @@ const Pin: React.FC<P> = (props) => {
       <Backdrop src={src} from={from} focus={[focusX, focusY]} origin={[focusX, 0]} scale={1.06 + 0.05 * k} />
       <MediaCredit src={src} at="bottom" />
       <Content style={{display: 'flex', flexDirection: 'column', alignItems: 'flex-start', ...displayType(s, size)}}>
-        {label?.trim() ? <Chip text={label.trim()} p={pop(0.1) * out} style={{marginBottom: size * 0.22}} /> : null}
+        {label?.trim() ? <Chip text={label.trim()} p={pop(0.1) * out} style={{alignSelf: 'flex-start', marginBottom: size * 0.22}} /> : null}
         <div style={{display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: size * 0.2}}>
           {rows.map((row, i) => {
             const land = pop(at(i));
@@ -120,11 +109,12 @@ const Sweep: React.FC<P> = (props) => {
   const {label, mark, itemTimes, layerSeconds, area, src, from, focusX, focusY} = props;
   const s = useStyle();
   const K = s.motion;
-  const {content, short, floor} = useKit();
+  const {content, short} = useKit();
   const t = useSeconds();
   const pop = useSpringAt();
   const wide = area.width > area.height;
   const rows = rowsOf(props);
+  const labelSize = useLabelSize();
   const texts = rows.length ? rows.map((r) => r.text) : [' '];
   const n = texts.length;
   const pad = short * 0.05, gutter = short * 0.04;
@@ -136,22 +126,19 @@ const Sweep: React.FC<P> = (props) => {
   const across = useFitItems(texts, colW, 2 * max * LH, max, BADGE + GAP, 0.6);
   const {size, shown, oneRow} = wide ? across : down;
   const marked = firstMarked(shown, mark);
-  const labelH = label?.trim() ? Math.max(floor, short * 0.05) * (LH + 0.28) + size * 0.24 : 0;
+  const labelH = label?.trim() ? labelSize * (LH + 0.28) + size * 0.24 : 0;
   const textH = wide ? (oneRow ? size : 2 * max) * LH : oneRow ? (n * LH + (n - 1) * ROW) * size : boxH;
   const at = (i: number) => itemTime(itemTimes, i, 0.4 + i * 0.9);
   const out = exitAt(t, layerSeconds, K);
   const k = Math.min(1, t / Math.max(0.1, layerSeconds));
   const top = content.y + labelH + textH + pad;
-  const radius = s.shape.radius * 1.6;
   const hand = s.shape.stroke * 0.6;
   return (
     <AbsoluteFill style={{background: s.color.ground}}>
-      {/* the footage runs to the frame's sides and bottom, caption band included: captions are white and only footage may lie under them.
-          It is already cropped by the page, so it barely moves */}
-      <Backdrop src={src} from={from} focus={[focusX, focusY]} scale={1 + 0.04 * k} style={{top, height: area.height - top, borderRadius: `${radius}px ${radius}px 0 0`}} />
-      <MediaCredit src={src} at="top" style={{top: top + pad * 0.3, width: content.w - pad * 0.3}} />
+      {/* already cropped by the page, so it barely moves */}
+      <PageFootage src={src} from={from} focus={[focusX, focusY]} top={top} height={area.height - top} pad={pad} scale={1 + 0.04 * k} />
       <div style={{position: 'absolute', left: content.x, top: content.y, width: content.w, display: 'flex', flexDirection: 'column', color: s.color.ink, opacity: out, ...displayType(s, size)}}>
-        {label?.trim() ? <Chip text={label.trim()} p={pop(0.1)} style={{marginBottom: size * 0.24}} /> : null}
+        {label?.trim() ? <Chip text={label.trim()} p={pop(0.1)} style={{alignSelf: 'flex-start', marginBottom: size * 0.24}} /> : null}
         <div style={{display: 'flex', flexDirection: wide ? 'row' : 'column', gap: wide ? gutter : `${ROW}em`}}>
           {rows.map((row, i) => {
             // a long hand turns round the marker from twelve o'clock, slows as it crosses the row and uncovers what it has passed

@@ -8,7 +8,7 @@ import {auditRole, enterAt, exitAt, itemTime, itemsAtShape, useKit, useSeconds} 
 import {choice, media, numDefault, optText, z, type MotionProps} from '../../motion/schema';
 import {useStyle} from '../../styles';
 import {defineScene} from '../define';
-import {Backdrop, LH, Marked, MediaCredit, displayType, firstMarked, useFitLines, useSpringAt} from '../shared';
+import {Backdrop, LH, Marked, MediaCredit, PageFootage, displayType, firstMarked, useFitLines, useSpringAt} from '../shared';
 
 const schema = z.object({
   layout: choice('Bố cục', ['roll', 'fill'], 'roll', {roll: 'Số lăn trên hình', fill: 'Số đổ đầy trên nền giấy'}),
@@ -130,13 +130,9 @@ const Fill: React.FC<P> = ({value, unit, label, mark, itemTimes, layerSeconds, a
   const out = exitAt(t, layerSeconds, K);
   const k = Math.min(1, t / Math.max(0.1, layerSeconds));
   const top = content.y + textH + pad;
-  const radius = s.shape.radius * 1.6;
   return (
     <AbsoluteFill style={{background: s.color.ground}}>
-      {/* the footage runs to the frame's edges and through the caption band: captions are white and only footage may lie under them */}
-      <Backdrop src={src} from={from} focus={[focusX, focusY]} scale={1.1 - 0.06 * k}
-        style={{top, height: area.height - top, borderRadius: radius + 'px ' + radius + 'px 0 0'}} />
-      <MediaCredit src={src} at="top" style={{top: top + pad * 0.3, width: content.w - pad * 0.3}} />
+      <PageFootage src={src} from={from} focus={[focusX, focusY]} top={top} height={area.height - top} pad={pad} scale={1.1 - 0.06 * k} />
       <div style={{position: 'absolute', left: content.x, top: content.y, width: content.w, display: 'flex', flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'center' : 'flex-start',
         gap: wide ? gutter : 0, color: s.color.ink, opacity: out}}>
         <div style={{position: 'relative', flex: 'none', whiteSpace: 'nowrap', ...displayType(s, num), lineHeight: NLH}}>

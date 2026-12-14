@@ -4,11 +4,11 @@
 import React from 'react';
 import {AbsoluteFill} from 'remotion';
 import {widthOf} from '../../fit';
-import {auditRole, enterAt, exitAt, itemTime, itemsAtShape, useKit, useSeconds} from '../../kit';
+import {auditRole, enterAt, exitAt, itemsAtShape, useKit, useSeconds} from '../../kit';
 import {choice, media, numDefault, text, z, type MotionProps} from '../../motion/schema';
 import {useStyle} from '../../styles';
 import {defineScene} from '../define';
-import {Backdrop, LH, MediaCredit, displayType, emphasisType, useFitLines, useSpringAt} from '../shared';
+import {Backdrop, LH, MediaCredit, PageFootage, displayType, emphasisType, spreadTimes, twoRowWidth, useFitLines, useSpringAt} from '../shared';
 
 // no mark here: the term is the one emphasised phrase of the scene
 const schema = z.object({
@@ -24,17 +24,7 @@ const schema = z.object({
 type P = MotionProps<typeof schema>;
 
 /** When each line of the meaning starts without voice timing: after the term, evenly, all in by about two thirds of the scene. */
-const useTimes = (n: number, itemTimes: number[] | undefined, layerSeconds: number) => {
-  const step = Math.min(1.1, Math.max(0.4, (layerSeconds - 2) / n));
-  return (i: number) => itemTime(itemTimes, i, 0.8 + i * step);
-};
-
-/** Width (px at size, display face) of the longer row when the words are split over two rows as evenly as they go. */
-const twoRowWidth = (line: string, size: number, weight: number, family: string) => {
-  const words = line.split(/\s+/).filter(Boolean);
-  const w = (a: string[]) => widthOf(a.join(' '), size, weight, family);
-  return Math.min(...words.slice(1).map((_, i) => Math.max(w(words.slice(0, i + 1)), w(words.slice(i + 1)))), w(words));
-};
+const timesOf = (n: number, itemTimes: number[] | undefined, layerSeconds: number) => spreadTimes(n, itemTimes, layerSeconds, {start: 0.8, reserve: 2, min: 0.4, max: 1.1});
 
 const TAG = 0.36, PANEL = 0.56; // tag: side padding of the term tag and of the panel (its brackets stand in that padding), in em
 
@@ -51,7 +41,7 @@ const Tag: React.FC<P> = ({term, lines: raw, itemTimes, layerSeconds, area, src,
   const lines = body.shown;
   // a meaning on two rows gets a panel as wide as its longer row, not a slab across the frame
   const panelW = wide && !body.oneRow ? Math.min(content.w, twoRowWidth(body.shown[0], body.size, s.font.displayWeight, s.font.display) * 1.04 + 2 * PANEL * body.size) : content.w;
-  const at = useTimes(raw.length, itemTimes, layerSeconds);
+  const at = timesOf(raw.length, itemTimes, layerSeconds);
   const tagAt = Math.max(0, Math.min(0.15, at(0) - 0.5));
   const p = swing(tagAt);
   const out = exitAt(t, layerSeconds, K, K.enter * 0.6);
@@ -137,19 +127,15 @@ const Ring: React.FC<P> = ({term, lines: raw, itemTimes, layerSeconds, area, src
   // a meaning on two rows is as wide as its longer row, so the bar wipes across the words and not across empty paper
   const rowW = wide && !body.oneRow ? Math.min(bodyW, twoRowWidth(lines[0], body.size, s.font.displayWeight, s.font.display) * 1.04) : bodyW;
   const textH = wide ? Math.max(ringH, bodyH) : ringH + gap + bodyH;
-  const at = useTimes(raw.length, itemTimes, layerSeconds);
+  const at = timesOf(raw.length, itemTimes, layerSeconds);
   const ringAt = Math.max(0, Math.min(0.2, at(0) - 0.55));
   const drawn = enterAt(t, ringAt + 0.1, K, K.enter * 1.3);
   const out = exitAt(t, layerSeconds, K);
   const k = Math.min(1, t / Math.max(0.1, layerSeconds));
   const top = content.y + textH + pad;
-  const radius = s.shape.radius * 1.6;
   return (
     <AbsoluteFill style={{background: s.color.ground}}>
-      {/* the footage runs to the frame's edges and through the caption band: captions are white and only footage may lie under them */}
-      <Backdrop src={src} from={from} focus={[focusX, focusY]} scale={1.1 - 0.06 * k}
-        style={{top, height: area.height - top, borderRadius: radius + 'px ' + radius + 'px 0 0'}} />
-      <MediaCredit src={src} at="top" style={{top: top + pad * 0.3, width: content.w - pad * 0.3}} />
+      <PageFootage src={src} from={from} focus={[focusX, focusY]} top={top} height={area.height - top} pad={pad} scale={1.1 - 0.06 * k} />
       <div style={{position: 'absolute', left: content.x, top: content.y, width: content.w, display: 'flex', flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'center' : 'flex-start', gap,
         height: wide ? textH : undefined, color: s.color.ink, opacity: out}}>
         <div style={{position: 'relative', flex: 'none', width: ringW, height: ringH, display: 'flex', alignItems: 'center', justifyContent: 'center', ...displayType(s, head.size)}}>

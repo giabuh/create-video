@@ -6,7 +6,7 @@ import {auditRole, enterAt, exitAt, itemTime, itemsAtShape, useKit, useSeconds} 
 import {choice, media, numDefault, optText, z, type MotionProps} from '../../motion/schema';
 import {useStyle} from '../../styles';
 import {defineScene} from '../define';
-import {Backdrop, LH, Marked, MediaCredit, displayType, firstMarked, useFitLines, useSpringAt} from '../shared';
+import {Backdrop, Chip, LH, Marked, MediaCredit, PageFootage, displayType, firstMarked, useFitLines, useLabelSize, useRows, useSpringAt} from '../shared';
 
 const schema = z.object({
   layout: choice('Bố cục', ['tag', 'burst'], 'tag', {tag: 'Thẻ treo trên hình', burst: 'Dấu quà tặng trên nền giấy'}),
@@ -21,27 +21,6 @@ const schema = z.object({
 });
 type P = MotionProps<typeof schema>;
 
-/** Size of the lead-in above the offer ("Ưu đãi tháng này"). */
-const useLabelSize = () => {
-  const {short, floor} = useKit();
-  return Math.max(floor, short * 0.05);
-};
-/** The lead-in: an accent chip. */
-const Chip: React.FC<{text: string; style?: React.CSSProperties}> = ({text, style}) => {
-  const s = useStyle();
-  return (
-    <div style={{width: 'fit-content', padding: '0.14em 0.5em', borderRadius: s.shape.radius * 0.4, background: s.color.accent, color: s.color.accentInk,
-      fontFamily: s.font.display, fontWeight: s.font.displayWeight, fontSize: useLabelSize(), lineHeight: LH, letterSpacing: '-0.01em', whiteSpace: 'nowrap', ...style}}>
-      {s.font.upper ? text.toLocaleUpperCase('vi') : text}
-    </div>
-  );
-};
-/** The author's lines as shown, and the rows they are fitted as: landscape sets them on one row, so the text uses the width. */
-const useRows = (raw: string[], wide: boolean) => {
-  const s = useStyle();
-  const lines = s.font.upper ? raw.map((l) => l.toLocaleUpperCase('vi')) : raw;
-  return {lines, rows: wide ? [lines.join(' ')] : lines};
-};
 
 const Tag: React.FC<P> = ({label, lines: raw, mark, itemTimes, layerSeconds, area, src, from, focusX, focusY}) => {
   const s = useStyle();
@@ -78,7 +57,7 @@ const Tag: React.FC<P> = ({label, lines: raw, mark, itemTimes, layerSeconds, are
           clipPath: `polygon(${cut}px 0, calc(100% - ${cut}px) 0, 100% ${cut}px, 100% 100%, 0 100%, 0 ${cut}px)`,
           WebkitMaskImage: `radial-gradient(circle at 50% ${head / 2}px, transparent ${hole}px, black ${hole + 1.5}px)`,
           maskImage: `radial-gradient(circle at 50% ${head / 2}px, transparent ${hole}px, black ${hole + 1.5}px)`, ...displayType(s, size)}}>
-          {label?.trim() ? <Chip text={label.trim()} style={{marginBottom: size * 0.24}} /> : null}
+          {label?.trim() ? <Chip text={label.trim()} style={{whiteSpace: 'nowrap', marginBottom: size * 0.24}} /> : null}
           <div style={{whiteSpace: oneRow ? 'nowrap' : undefined}}>
             {lines.map((line, i) => (
               // a line is printed pale and darkens when it is said
@@ -125,13 +104,10 @@ const Burst: React.FC<P> = ({label, lines: raw, mark, itemTimes, layerSeconds, a
   const out = exitAt(t, layerSeconds, K);
   const k = Math.min(1, t / Math.max(0.1, layerSeconds));
   const top = content.y + seal + gap + textH + pad;
-  const radius = s.shape.radius * 1.6;
   return (
     <AbsoluteFill style={{background: s.color.ground}}>
-      {/* the footage runs to the frame's sides and bottom, caption band included: captions are white and only footage may lie under them.
-          It is already cropped by the page, so it barely moves */}
-      <Backdrop src={src} from={from} focus={[focusX, focusY]} scale={1 + 0.04 * k} style={{top, height: area.height - top, borderRadius: `${radius}px ${radius}px 0 0`}} />
-      <MediaCredit src={src} at="top" style={{top: top + pad * 0.3, width: content.w - pad * 0.3}} />
+      {/* already cropped by the page, so it barely moves */}
+      <PageFootage src={src} from={from} focus={[focusX, focusY]} top={top} height={area.height - top} pad={pad} scale={1 + 0.04 * k} />
       <div style={{position: 'absolute', left: content.x, top: content.y, width: content.w, color: s.color.ink, opacity: out, ...displayType(s, size)}}>
         <div style={{display: 'flex', alignItems: 'center', gap: labelSize * 0.4, marginBottom: gap}}>
           {/* the seal spins in and keeps turning slowly; the gift in it stays upright */}
@@ -145,7 +121,7 @@ const Burst: React.FC<P> = ({label, lines: raw, mark, itemTimes, layerSeconds, a
               <path d="M12 7.2v13.3M12 7.2c-1.2-3.6-5.6-4-5.6-1.6 0 1.5 2.6 1.6 5.6 1.6zM12 7.2c1.2-3.6 5.6-4 5.6-1.6 0 1.5-2.6 1.6-5.6 1.6z" />
             </svg>
           </div>
-          {label?.trim() ? <Chip text={label.trim()} style={{transform: `scale(${pop(0.3)})`, transformOrigin: 'left center'}} /> : null}
+          {label?.trim() ? <Chip text={label.trim()} p={pop(0.3)} style={{whiteSpace: 'nowrap'}} /> : null}
         </div>
         <div style={{whiteSpace: oneRow ? 'nowrap' : undefined}}>
           {lines.map((line, i) => {

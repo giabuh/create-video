@@ -6,7 +6,7 @@ import {Content, auditRole, enterAt, exitAt, itemTime, itemsAtShape, useKit, use
 import {choice, media, numDefault, optText, z, type MotionProps} from '../../motion/schema';
 import {useStyle} from '../../styles';
 import {defineScene} from '../define';
-import {Backdrop, LH, Marked, MediaCredit, displayType, firstMarked, useFitItems, useFitLines, useSpringAt} from '../shared';
+import {Backdrop, LH, Marked, MediaCredit, displayType, firstMarked, spreadTimes, useFitItems, useFitLines, useSpringAt} from '../shared';
 
 const schema = z.object({
   layout: choice('Bố cục', ['flip', 'path'], 'flip', {flip: 'Lật từng bước', path: 'Lộ trình trên nền giấy'}),
@@ -96,8 +96,7 @@ const Path: React.FC<P> = ({items, mark, itemTimes, layerSeconds, area, src, fro
   const marked = firstMarked(shown, mark);
   const stop = wide ? 0.8 : STOP; // landscape: smaller stops and a tight rail leave the footage about two thirds of the frame
   const textH = wide ? (stop + 0.14) * size + (oneRow ? size * LH : 2 * base * LH) : oneRow ? (n * LH + (n - 1) * ROW) * size : boxH;
-  const step = Math.min(1.4, Math.max(0.4, (layerSeconds - 1.2) / n));
-  const at = (i: number) => itemTime(itemTimes, i, 0.4 + i * step);
+  const at = spreadTimes(n, itemTimes, layerSeconds, {start: 0.4, reserve: 1.2, min: 0.4, max: 1.4});
   const out = exitAt(t, layerSeconds, K);
   const k = Math.min(1, t / Math.max(0.1, layerSeconds));
   const top = content.y + textH + pad * (wide ? 0.7 : 1);

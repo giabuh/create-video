@@ -6,7 +6,7 @@ import {auditRole, enterAt, exitAt, itemTime, itemsAtShape, useKit, useSeconds} 
 import {choice, lines, media, numDefault, optText, z, type MotionProps} from '../../motion/schema';
 import {useStyle} from '../../styles';
 import {defineScene} from '../define';
-import {Backdrop, MediaCredit, displayType, emphasisType, splitMark, useFitLines} from '../shared';
+import {Backdrop, MediaCredit, displayType, emphasisType, markStroke, markedWords, runsOf, useFitLines, useRows} from '../shared';
 
 const schema = z.object({
   layout: choice('Bố cục', ['band', 'sheet'], 'band', {band: 'Dải chữ ngang hình', sheet: 'Chữ trên nền giấy'}),
@@ -22,24 +22,8 @@ type P = MotionProps<typeof schema>;
 
 type Tok = {text: string; hit: boolean; line: number; at: number};
 /** Every word with the line it came from, whether it is in the emphasised phrase, and when it appears (`step` seconds after the word before it). */
-const tokensOf = (rows: string[], mark: string | undefined, lineAt: (i: number) => number, step: number): Tok[][] => rows.map((row, line) => {
-  const parts = splitMark(row, mark);
-  const segs: [string, boolean][] = parts ? [[parts[0], false], [parts[1], true], [parts[2], false]] : [[row, false]];
-  const words = segs.flatMap(([text, hit]) => text.split(/\s+/).filter(Boolean).map((w) => ({text: w, hit})));
-  return words.map((w, n) => ({...w, line, at: lineAt(line) + n * step}));
-});
-/** Runs of consecutive words that share "emphasised or not" (and, with byLine, the source line). */
-const runsOf = (toks: Tok[], byLine = false): Tok[][] => toks.reduce<Tok[][]>((runs, tok) => {
-  const run = runs[runs.length - 1];
-  if (run && run[0].hit === tok.hit && (!byLine || run[0].line === tok.line)) run.push(tok); else runs.push([tok]);
-  return runs;
-}, []);
-/** Vertical: the author's lines. Landscape: one row, so the text uses the width instead of the height. */
-const useRows = (raw: string[], wide: boolean) => {
-  const s = useStyle();
-  const lines = s.font.upper ? raw.map((l) => l.toLocaleUpperCase('vi')) : raw;
-  return {lines, rows: wide ? [lines.join(' ')] : lines};
-};
+const tokensOf = (rows: string[], mark: string | undefined, lineAt: (i: number) => number, step: number): Tok[][] =>
+  rows.map((row, line) => markedWords(row, mark).map((w, n) => ({...w, line, at: lineAt(line) + n * step})));
 
 const Band: React.FC<P> = ({lines: raw, mark, itemTimes, layerSeconds, area, src, from, focusX, focusY}) => {
   const s = useStyle();
@@ -128,9 +112,7 @@ const Sheet: React.FC<P> = ({lines: raw, mark, itemTimes, layerSeconds, area, sr
             {runsOf(row, true).map((run, r) => {
               // each source line comes into focus at its own time, also when landscape sets them on one row
               const q = enterAt(t, run[0].at, K, K.enter * 1.3);
-              // the stroke under the emphasised phrase is a background, so the phrase can wrap like any other text
-              const stroke: React.CSSProperties = run[0].hit ? {...emphasisType(s), backgroundImage: `linear-gradient(${s.color.accent}, ${s.color.accent})`,
-                backgroundRepeat: 'no-repeat', backgroundPosition: '0 90%', backgroundSize: `${enterAt(t, lineAt(lines.length - 1) + K.enter, K, K.enter * 1.2) * 100}% 0.2em`} : {};
+              const stroke: React.CSSProperties = run[0].hit ? markStroke(s, enterAt(t, lineAt(lines.length - 1) + K.enter, K, K.enter * 1.2)) : {};
               return (
                 <React.Fragment key={r}>{r > 0 ? ' ' : null}
                   <span style={{display: oneRow ? 'inline-block' : 'inline', opacity: q, filter: q < 1 ? `blur(${(1 - q) * size * 0.16}px)` : undefined,

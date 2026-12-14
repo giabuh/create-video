@@ -2,11 +2,11 @@
 // ticks: a paper page; each point gets a box that fills and a check drawn in it; the footage rises from the bottom edge below.
 import React from 'react';
 import {AbsoluteFill} from 'remotion';
-import {Content, auditRole, enterAt, exitAt, itemTime, itemsAtShape, useKit, useSeconds} from '../../kit';
+import {Content, auditRole, enterAt, exitAt, itemsAtShape, useKit, useSeconds} from '../../kit';
 import {choice, media, numDefault, optText, z, type MotionProps} from '../../motion/schema';
 import {useStyle} from '../../styles';
 import {defineScene} from '../define';
-import {Backdrop, LH, Marked, MediaCredit, displayType, firstMarked, useFitItems, useFitLines, useSpringAt} from '../shared';
+import {Backdrop, LH, Marked, MediaCredit, PageFootage, displayType, firstMarked, spreadTimes, useFitItems, useFitLines, useSpringAt} from '../shared';
 
 const schema = z.object({
   layout: choice('Bố cục', ['deal', 'ticks'], 'deal', {deal: 'Thẻ chia trên hình', ticks: 'Đánh dấu trên nền giấy'}),
@@ -21,10 +21,7 @@ const schema = z.object({
 type P = MotionProps<typeof schema>;
 
 /** When each point appears without voice timing: evenly, all in by about two thirds of the scene. */
-const useTimes = (n: number, itemTimes: number[] | undefined, layerSeconds: number) => {
-  const step = Math.min(1.1, Math.max(0.3, (layerSeconds - 1.4) / n));
-  return (i: number) => itemTime(itemTimes, i, 0.3 + i * step);
-};
+const timesOf = (n: number, itemTimes: number[] | undefined, layerSeconds: number) => spreadTimes(n, itemTimes, layerSeconds, {start: 0.3, reserve: 1.4, min: 0.3, max: 1.1});
 
 const TAB = 0.28, PAD = 0.36, GAP = 0.2; // deal: accent tab width, card side padding and gap between cards, in em
 
@@ -44,7 +41,7 @@ const Deal: React.FC<P> = ({items, mark, itemTimes, layerSeconds, area, src, fro
   const cols = useFitItems(items, colW, 2 * base * LH, max, TAB + 2 * PAD, 0.85);
   const {size, shown, oneRow} = wide ? cols : rows;
   const marked = firstMarked(shown, mark);
-  const at = useTimes(n, itemTimes, layerSeconds);
+  const at = timesOf(n, itemTimes, layerSeconds);
   const out = exitAt(t, layerSeconds, K, K.enter * 0.6);
   const k = Math.min(1, t / Math.max(0.1, layerSeconds));
   return (
@@ -89,17 +86,13 @@ const Ticks: React.FC<P> = ({items, mark, itemTimes, layerSeconds, area, src, fr
   const {size, shown, oneRow} = wide ? cols : rows;
   const marked = firstMarked(shown, mark);
   const textH = wide ? (oneRow ? size * LH : 2 * base * LH) : oneRow ? (n * LH + (n - 1) * ROW) * size : boxH;
-  const at = useTimes(n, itemTimes, layerSeconds);
+  const at = timesOf(n, itemTimes, layerSeconds);
   const out = exitAt(t, layerSeconds, K);
   const k = Math.min(1, t / Math.max(0.1, layerSeconds));
   const top = content.y + textH + pad;
-  const radius = s.shape.radius * 1.6;
   return (
     <AbsoluteFill style={{background: s.color.ground}}>
-      {/* the footage runs to the frame's edges and through the caption band: captions are white and only footage may lie under them */}
-      <Backdrop src={src} from={from} focus={[focusX, focusY]} scale={1.1 - 0.06 * k}
-        style={{top, height: area.height - top, borderRadius: `${radius}px ${radius}px 0 0`}} />
-      <MediaCredit src={src} at="top" style={{top: top + pad * 0.3, width: content.w - pad * 0.3}} />
+      <PageFootage src={src} from={from} focus={[focusX, focusY]} top={top} height={area.height - top} pad={pad} scale={1.1 - 0.06 * k} />
       <div style={{position: 'absolute', left: content.x, top: content.y, width: content.w, display: 'flex', flexDirection: wide ? 'row' : 'column', gap: wide ? gutter : `${ROW}em`,
         color: s.color.ink, opacity: out, ...displayType(s, size)}}>
         {shown.map((text, i) => {

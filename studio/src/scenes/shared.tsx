@@ -2,8 +2,8 @@
 // Not a scene template itself (no meta.json). Look comes from useStyle() only, as in every index.tsx.
 import React from 'react';
 import {AbsoluteFill, spring, useVideoConfig} from 'remotion';
-import {fitFontSize, useFontsLoaded} from '../fit';
-import {Credit, Footage, useKit, useSeconds} from '../kit';
+import {fitFontSize, useFontsLoaded, widthOf} from '../fit';
+import {Credit, Footage, itemTime, useKit, useSeconds} from '../kit';
 import {useStyle, type VideoStyle} from '../styles';
 
 /** Line height of display text: the bundled fonts need about 1.28em for stacked Vietnamese diacritics; 1.2 plus mask padding keeps them. */
@@ -45,6 +45,28 @@ export const useFitItems = (items: string[], width: number, height: number, max:
   return {size: Math.max(whole, wrapped), shown, oneRow: whole >= wrapped || 2 * wrapped * LH > height + 0.5};
 };
 
+/** Vertical: the author's lines (upper-cased when the style says so). Landscape: one row, so the text uses the width instead of the height. */
+export const useRows = (raw: string[], wide: boolean) => {
+  const s = useStyle();
+  const lines = s.font.upper ? raw.map((l) => l.toLocaleUpperCase('vi')) : raw;
+  return {lines, rows: wide ? [lines.join(' ')] : lines};
+};
+
+/** Width (px at size, in the given face) of the longer row when the words are split over two rows as evenly as they go. */
+export const twoRowWidth = (line: string, size: number, weight: number, family: string) => {
+  const words = line.split(/\s+/).filter(Boolean);
+  const w = (a: string[]) => widthOf(a.join(' '), size, weight, family);
+  return Math.min(...words.slice(1).map((_, i) => Math.max(w(words.slice(0, i + 1)), w(words.slice(i + 1)))), w(words));
+};
+
+/** When item i starts: its voice time, else `start` seconds and then evenly, (layerSeconds - reserve) / n apart, kept within [min, max]. */
+export const spreadTimes = (n: number, itemTimes: number[] | undefined, layerSeconds: number, o: {start: number; reserve: number; min: number; max: number}) => {
+  const step = Math.min(o.max, Math.max(o.min, (layerSeconds - o.reserve) / n));
+  return (i: number) => itemTime(itemTimes, i, o.start + i * step);
+};
+
+export const clamp = (v: number) => Math.min(1, Math.max(0, v));
+
 /** [before, phrase, after] when the line contains the emphasised phrase (case-insensitive), else null. */
 export const splitMark = (line: string, mark?: string): [string, string, string] | null => {
   const m = mark?.trim();
@@ -62,6 +84,25 @@ export const emphasisType = (s: VideoStyle): React.CSSProperties => ({
   fontSize: '1.06em', letterSpacing: '-0.01em',
 });
 
+/** The stroke under the emphasised phrase, drawn left to right as `drawn` goes 0 -> 1: a background, so the phrase can wrap like any other text. */
+export const markStroke = (s: VideoStyle, drawn: number, color = s.color.accent): React.CSSProperties => ({
+  ...emphasisType(s), backgroundImage: `linear-gradient(${color}, ${color})`, backgroundRepeat: 'no-repeat',
+  backgroundPosition: '0 90%', backgroundSize: `${drawn * 100}% 0.2em`,
+});
+
+/** The words of a line, each marked when it is part of the emphasised phrase. */
+export const markedWords = (line: string, mark?: string): {text: string; hit: boolean}[] => {
+  const parts = splitMark(line, mark);
+  const segs: [string, boolean][] = parts ? [[parts[0], false], [parts[1], true], [parts[2], false]] : [[line, false]];
+  return segs.flatMap(([seg, hit]) => seg.split(/\s+/).filter(Boolean).map((text) => ({text, hit})));
+};
+/** Runs of consecutive words that share "emphasised or not" (and, with byLine, the source line). */
+export const runsOf = <T extends {hit: boolean; line?: number}>(words: T[], byLine = false): T[][] => words.reduce<T[][]>((runs, w) => {
+  const run = runs[runs.length - 1];
+  if (run && run[0].hit === w.hit && (!byLine || run[0].line === w.line)) run.push(w); else runs.push([w]);
+  return runs;
+}, []);
+
 /** Index of the first item that contains the emphasised phrase (-1 when none): only that item is emphasised. */
 export const firstMarked = (items: string[], mark?: string) => items.findIndex((l) => splitMark(l, mark) !== null);
 
@@ -70,12 +111,8 @@ export const Marked: React.FC<{text: string; mark?: string; drawn: number; strok
   const s = useStyle();
   const parts = splitMark(text, mark);
   if (!parts) return <>{text}</>;
-  const c = stroke ?? s.color.accent; // on an accent fill the caller passes another light colour
-  return (
-    <>{parts[0]}
-      <span style={{...emphasisType(s), backgroundImage: `linear-gradient(${c}, ${c})`, backgroundRepeat: 'no-repeat',
-        backgroundPosition: '0 90%', backgroundSize: `${drawn * 100}% 0.2em`}}>{parts[1]}</span>{parts[2]}</>
-  );
+  // on an accent fill the caller passes another light colour
+  return <>{parts[0]}<span style={markStroke(s, drawn, stroke)}>{parts[1]}</span>{parts[2]}</>;
 };
 
 /** 0 -> 1 with the style's spring (a small overshoot), starting at `at` seconds. */
@@ -106,5 +143,35 @@ export const MediaCredit: React.FC<{src: string; at: 'top' | 'bottom'; style?: R
       justifyContent: 'flex-end', alignItems: at === 'top' ? 'flex-start' : 'flex-end', ...style}}>
       <Credit src={src} style={{background: s.color.surface, color: s.color.ink, fontFamily: s.font.body}} />
     </div>
+  );
+};
+
+/** Size of a lead-in label ("Lịch khai giảng"): a twentieth of the short side, never under the floor. */
+export const useLabelSize = () => {
+  const {short, floor} = useKit();
+  return Math.max(floor, short * 0.05);
+};
+
+/** A lead-in label on an accent chip; with `p` it pops out of its left end as p goes 0 -> 1. */
+export const Chip: React.FC<{text: string; p?: number; style?: React.CSSProperties}> = ({text, p, style}) => {
+  const s = useStyle();
+  return (
+    <div style={{width: 'fit-content', padding: '0.14em 0.5em', borderRadius: s.shape.radius * 0.4, background: s.color.accent, color: s.color.accentInk,
+      fontFamily: s.font.display, fontWeight: s.font.displayWeight, fontSize: useLabelSize(), lineHeight: LH, letterSpacing: '-0.01em',
+      ...(p === undefined ? {} : {transform: `scale(${p})`, transformOrigin: 'left center'}), ...style}}>{s.font.upper ? text.toLocaleUpperCase('vi') : text}</div>
+  );
+};
+
+/** The footage under a paper page: from `top` to the frame's sides and bottom with rounded top corners, so it runs through the caption band
+ *  (captions are white and only footage may lie under them), with its credit in the top right corner, `pad` in. */
+export const PageFootage: React.FC<{src: string; from?: number; focus: [number, number]; top: number; height: number; pad: number; scale: number}> = ({src, from, focus, top, height, pad, scale}) => {
+  const s = useStyle();
+  const {content} = useKit();
+  const radius = s.shape.radius * 1.6;
+  return (
+    <>
+      <Backdrop src={src} from={from} focus={focus} scale={scale} style={{top, height, borderRadius: `${radius}px ${radius}px 0 0`}} />
+      <MediaCredit src={src} at="top" style={{top: top + pad * 0.3, width: content.w - pad * 0.3}} />
+    </>
   );
 };

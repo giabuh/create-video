@@ -6,7 +6,7 @@ import {Content, auditRole, enterAt, exitAt, useKit, useSeconds} from '../../kit
 import {choice, media, numDefault, optText, z, type MotionProps} from '../../motion/schema';
 import {useStyle} from '../../styles';
 import {defineScene} from '../define';
-import {Backdrop, Marked, MediaCredit, displayType, emphasisType, splitMark, useFitLines, useSpringAt} from '../shared';
+import {Backdrop, clamp, Marked, MediaCredit, displayType, emphasisType, splitMark, useFitLines, useSpringAt} from '../shared';
 
 const schema = z.object({
   layout: choice('Bố cục', ['stamp', 'typed'], 'stamp', {stamp: 'Nhãn đóng dấu', typed: 'Chú thích gõ chữ'}),
@@ -18,8 +18,6 @@ const schema = z.object({
   focusY: numDefault('Tâm hình dọc', 0.5, {min: 0, max: 1, step: 0.05}),
 });
 type P = MotionProps<typeof schema>;
-
-const clamp = (v: number) => Math.min(1, Math.max(0, v));
 
 const PAD = 0.42, TILT = -2.5; // stamp: label side padding in em, tilt in degrees
 const HIT_AT = 0.35, FALL = 0.2; // the label starts to fall, and lands FALL seconds later

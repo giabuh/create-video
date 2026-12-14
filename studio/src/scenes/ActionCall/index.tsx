@@ -6,7 +6,7 @@ import {Content, auditRole, enterAt, exitAt, useKit, useSeconds} from '../../kit
 import {choice, media, numDefault, optText, z, type MotionProps} from '../../motion/schema';
 import {useStyle} from '../../styles';
 import {defineScene} from '../define';
-import {Backdrop, Marked, MediaCredit, displayType, useFitLines, useSpringAt} from '../shared';
+import {Backdrop, clamp, Marked, MediaCredit, displayType, useFitLines, useSpringAt} from '../shared';
 
 const schema = z.object({
   layout: choice('Bố cục', ['pill', 'page'], 'pill', {pill: 'Nút trên hình', page: 'Trang kết màu nhấn'}),
@@ -18,8 +18,6 @@ const schema = z.object({
   focusY: numDefault('Tâm hình dọc', 0.5, {min: 0, max: 1, step: 0.05}),
 });
 type P = MotionProps<typeof schema>;
-
-const clamp = (v: number) => Math.min(1, Math.max(0, v));
 
 /** An arrow whose line is drawn by `drawn` (0 -> 1); sized by its box. */
 const Arrow: React.FC<{color: string; drawn: number; style?: React.CSSProperties}> = ({color, drawn, style}) => (
