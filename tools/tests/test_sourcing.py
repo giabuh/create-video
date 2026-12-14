@@ -83,6 +83,8 @@ def test_claims_and_labels_cover_beats():
     ({"claims": [claim(), claim()]}, "c1 bị trùng"),
     ({"claims": [claim(source="khong-co-00000000")]}, "không có nguồn mã khong-co-00000000"),
     ({"claims": [claim(beats=("b9",))]}, "câu b9 không có"),
+    ({"claims": [{**claim(), "beats": [["x"], {}]}]}, "danh sách mã câu"),
+    ({"claims": [{**claim(), "beats": "reason"}]}, "danh sách mã câu"),
     ({"claims": [{**claim(), "id": ""}]}, "thiếu mã"),
     ({"claims": [claim(quote="quá ngắn")]}, "20 đến 300"),
     ({"claims": [claim(quote="x" * 301)]}, "20 đến 300"),
@@ -293,6 +295,34 @@ def test_cli_claim_refusals_leave_the_file_alone(root, monkeypatch, capsys):
     for argv, needle in ((["link", proj, "c1", "hook"], "c1"), (["label", proj, "b9", "advice"], "b9")):
         assert cli.main(argv) == 1 and needle in capsys.readouterr().err
     assert (root / "projects" / "p1" / "script.json").read_bytes() == before
+
+
+def test_cli_claim_with_a_hyphenated_line_break_passes_the_check_too(root, monkeypatch, capsys):
+    cli = sources_cli(monkeypatch, root)
+    put_source(root, "pdf-22222222", "Buyers want clear infor-\nmation about the product before they pay.")
+    s = knowledge()
+    s["sourcing"] = {"labels": labelled_all(s)}
+    put_script(root, s)
+    proj = root / "projects" / "p1"
+    quote = "want clear infor-\nmation about the product"
+    assert cli.main(["claim", str(proj), "--source", "pdf-22222222", "--quote", quote, "--text", "Người mua muốn thông tin rõ."]) == 0
+    assert script_of(root)["sourcing"]["claims"][0]["quote"] == quote
+    res = S.check(script_of(root), **S.load_context(proj))
+    assert res["errors"] == [] and "quote_unchecked" not in rules(res["warnings"])
+
+
+def test_index_entry_that_is_not_an_object_is_unchecked_not_a_crash():
+    s = knowledge()
+    s["sourcing"] = {"claims": [claim()], "labels": labelled_all(s, except_=("reason",))}
+    res = run(s, index={SRC: "junk"})
+    assert res["errors"] == [] and rules(res["warnings"]) == ["quote_unchecked"]
+
+
+def test_link_ignores_malformed_existing_beats():
+    s = knowledge()
+    s["sourcing"] = {"claims": [{**claim(), "beats": [["x"], "reason"]}]}
+    SG.link(s, "c1", ["proof"])
+    assert s["sourcing"]["claims"][0]["beats"] == ["reason", "proof"]
 
 
 def test_cli_unchecked_claim_and_missing_files(root, monkeypatch, capsys):

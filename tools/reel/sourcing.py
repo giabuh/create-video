@@ -35,7 +35,8 @@ def _beat_ids(script: dict) -> list[str]:
 
 
 def _str_len(value, lo: int, hi: int) -> bool:
-    return isinstance(value, str) and lo <= len(value.strip()) <= hi
+    """A string whose length, with runs of whitespace counted once, is within [lo, hi]."""
+    return isinstance(value, str) and lo <= len(" ".join(value.split())) <= hi
 
 
 def cited(script: dict) -> list[str]:
@@ -123,8 +124,9 @@ def findings(script: dict, index: dict | None, text_of: Callable[[str], str | No
             if not (isinstance(c.get("id"), str) and isinstance(sid, str) and sid in lookup and _str_len(quote, *QUOTE_LEN)):
                 continue  # already reported by the shape check
             linked = c.get("beats") if isinstance(c.get("beats"), list) else []
-            beat = next((b for b in linked if b in known), None)
+            beat = next((b for b in linked if isinstance(b, str) and b in known), None)
             entry = index.get(sid) if index is not None else None
+            entry = entry if isinstance(entry, dict) else None
             text = text_of(sid) if entry is not None and entry.get("textLayer") is not False else None
             if text is None:
                 if knowledge:
@@ -168,9 +170,9 @@ def _need_beats(script: dict, beats: list[str]) -> None:
 
 def validate_claim(quote: str, text: str, where: str | None = None) -> None:
     """Raises SourceError when a claim's quote, text or place is outside its length limits."""
-    if not _str_len(" ".join(quote.split()), *QUOTE_LEN):
+    if not _str_len(quote, *QUOTE_LEN):
         raise SourceError(f"Đoạn trích cần dài {QUOTE_LEN[0]} đến {QUOTE_LEN[1]} ký tự.")
-    if not _str_len(" ".join(text.split()), *TEXT_LEN):
+    if not _str_len(text, *TEXT_LEN):
         raise SourceError(f"Nội dung nhận định cần dài {TEXT_LEN[0]} đến {TEXT_LEN[1]} ký tự.")
     if where is not None and not _str_len(where, 0, WHERE_MAX):
         raise SourceError(f"Vị trí (where) tối đa {WHERE_MAX} ký tự.")
@@ -180,7 +182,8 @@ def add_claim(script: dict, *, source: str, quote: str, text: str, beats: list[s
     """Appends a claim and returns its new id (c1, c2, ...). The caller has already checked the quote against the source."""
     sourcing = _sourcing_for_write(script)
     validate_claim(quote, text, where)
-    quote, text = " ".join(quote.split()), " ".join(text.split())
+    # The quote is kept as given (a line break can join a hyphenated word in matching); the claim text is one line.
+    quote, text = quote.strip(), " ".join(text.split())
     _need_beats(script, beats)
     items = sourcing.setdefault("claims", [])
     n = max((int(m.group(1)) for c in items if isinstance(c, dict) and isinstance(c.get("id"), str)
@@ -200,7 +203,7 @@ def link(script: dict, claim_id: str, beats: list[str]) -> None:
     if claim is None:
         raise SourceError(f"Không có nhận định {claim_id}.")
     _need_beats(script, beats)
-    current = claim["beats"] if isinstance(claim.get("beats"), list) else []
+    current = [b for b in claim["beats"] if isinstance(b, str)] if isinstance(claim.get("beats"), list) else []
     claim["beats"] = list(dict.fromkeys(current + beats))
 
 
