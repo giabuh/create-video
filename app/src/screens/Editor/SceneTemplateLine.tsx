@@ -22,6 +22,8 @@ export function SceneTemplateLine({scene, index, onForm}: {scene: SceneSpec; ind
   const [sending, setSending] = useState(false);
   const t = use && library.data?.templates.find((x) => x.id === use.id);
   const formOpen = asking && !!t && t.status !== 'rejected';
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => { if (formOpen) formRef.current?.scrollIntoView?.({block: 'nearest'}); }, [formOpen]); // its buttons too, not only the focused field
   const onFormRef = useRef(onForm);
   onFormRef.current = onForm;
   useEffect(() => (formOpen ? () => onFormRef.current?.(false) : undefined), [formOpen]);
@@ -57,7 +59,7 @@ export function SceneTemplateLine({scene, index, onForm}: {scene: SceneSpec; ind
           : <Button size="sm" loading={sending} loadingText="Đang gửi…" onClick={() => askRedo(t.reason)}>Nhờ trợ lý dựng lại cảnh</Button>
       ) : !asking && <Button size="sm" onClick={() => { onForm?.(true); setAsking(true); setFailed(false); }}>Loại mẫu này</Button>}
       {formOpen && (
-        <form className={s.form} onSubmit={(e) => { e.preventDefault(); reject(); }}>
+        <form ref={formRef} className={s.form} onSubmit={(e) => { e.preventDefault(); reject(); }}>
           <p>Mẫu sẽ không được gợi ý cho video sau, và trợ lý dựng lại cảnh này bằng mẫu khác.</p>
           <label htmlFor="draft-reject-reason">Lý do loại (không bắt buộc)</label>
           <Input id="draft-reject-reason" autoFocus maxLength={200} placeholder="Ví dụ: chữ quá nhỏ, khó đọc" value={reason} onChange={(e) => setReason(e.target.value)} />

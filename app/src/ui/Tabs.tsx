@@ -9,6 +9,7 @@ export function Tabs<T extends string>({value, onChange, tabs, ...aria}: {
   const [box, setBox] = useState<{x: number; w: number} | null>(null);
   // a strip wider than the screen scrolls: the active tab is brought into view, and a faded edge shows there is more
   const [more, setMore] = useState({start: false, end: false});
+  const scrolledTo = useRef<T | null>(null); // callers pass a fresh tabs array each render: scroll only when the tab changes
   useLayoutEffect(() => {
     const r = list.current;
     if (!r) return;
@@ -22,7 +23,8 @@ export function Tabs<T extends string>({value, onChange, tabs, ...aria}: {
       edges();
     };
     const el = r.querySelector<HTMLElement>('[data-state="active"]');
-    if (el && r.scrollWidth > r.clientWidth) {
+    if (el && scrolledTo.current !== value && r.scrollWidth > r.clientWidth) {
+      scrolledTo.current = value;
       const pad = 24; // keep a little of the neighbour visible, so the strip still reads as scrollable
       if (el.offsetLeft < r.scrollLeft) r.scrollLeft = Math.max(0, el.offsetLeft - pad);
       else if (el.offsetLeft + el.offsetWidth > r.scrollLeft + r.clientWidth) r.scrollLeft = el.offsetLeft + el.offsetWidth - r.clientWidth + pad;

@@ -95,3 +95,32 @@ it('keeps the voice question when scenes still need a voice', async () => {
   click('Huỷ');
   expect(start).not.toHaveBeenCalled();
 });
+
+it('never starts by itself once the creator is deciding: retry that finds nothing new, or a list that empties', async () => {
+  let fail = true;
+  reply = async () => (fail ? Response.json({error: 'x'}, {status: 500}) : Response.json({templates: [template('accepted')], styles: [], ideaTypes: []}));
+  show(withTemplate);
+  await settle();
+  click('Bấm render');
+  expect(text()).toContain('Chưa tải được danh sách');
+  fail = false;
+  click('Thử lại');
+  await settle();
+  expect(start).not.toHaveBeenCalled();
+  expect(text()).toContain('Render video này?');
+  click('Render');
+  expect(start).toHaveBeenCalledTimes(1);
+});
+
+it('a list that empties while the dialog is open does not start the export', async () => {
+  let status = 'pending';
+  reply = async () => Response.json({templates: [template(status)], styles: [], ideaTypes: []});
+  show(withTemplate);
+  await settle();
+  click('Bấm render');
+  expect(text()).toContain('Câu mở đầu trên hình quay');
+  status = 'accepted';
+  await act(async () => { await qc.invalidateQueries(); await new Promise(resolve => setTimeout(resolve, 15)); });
+  expect(start).not.toHaveBeenCalled();
+  expect(text()).toContain('Render video này?');
+});

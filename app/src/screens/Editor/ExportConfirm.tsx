@@ -33,20 +33,22 @@ export function useExportConfirm({storyboard, stale, start}: {storyboard: Storyb
   ask(): void; dialog: React.JSX.Element;
 } {
   const pending = usePendingTemplates(storyboard);
-  const [asked, setAsked] = useState(false);
+  // 'wait': clicked while the list was loading with nothing else to ask; 'ask': the creator decides in the dialog
+  const [asked, setAsked] = useState<false | 'wait' | 'ask'>(false);
   const needed = stale.length > 0 || pending.state === 'loading' || pending.state === 'failed' || pending.list.length > 0;
   const startRef = useRef(start);
   startRef.current = start;
-  // asked while the list was loading, and it holds nothing to show: go on as the click meant
+  // only the click that waited for the list goes on by itself, and only when the list holds nothing new
   useEffect(() => {
-    if (!asked || needed) return;
+    if (asked !== 'wait' || pending.state === 'loading') return;
+    if (needed) { setAsked('ask'); return; }
     setAsked(false);
     startRef.current();
-  }, [asked, needed]);
+  }, [asked, pending.state, needed]);
   const go = () => { setAsked(false); start(); };
   const n = pending.list.length;
   const dialog = (
-    <Dialog open={asked && needed} onOpenChange={(o) => { if (!o) setAsked(false); }} size="sm"
+    <Dialog open={!!asked} onOpenChange={(o) => { if (!o) setAsked(false); }} size="sm"
       title={stale.length ? 'Tạo giọng trước khi render?' : n ? 'Render với mẫu cảnh mới?' : 'Render video này?'}
       description={stale.length ? `Hệ thống sẽ tạo giọng cho ${stale.length} cảnh rồi xuất một bản video mới. Mở Bản render để xem video sau khi hoàn tất.`
         : n ? `Video này dùng ${n} mẫu cảnh mới.` : undefined}
@@ -65,5 +67,9 @@ export function useExportConfirm({storyboard, stale, start}: {storyboard: Storyb
       {n > 0 && <FreshTemplates list={pending.list} lead={stale.length > 0} />}
     </Dialog>
   );
-  return {ask: () => (needed ? setAsked(true) : start()), dialog};
+  const ask = () => {
+    if (!needed) start();
+    else setAsked(pending.state === 'loading' && !stale.length ? 'wait' : 'ask');
+  };
+  return {ask, dialog};
 }

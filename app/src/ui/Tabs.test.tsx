@@ -46,6 +46,13 @@ it('scrolls an off-screen active tab into view and marks the edge that has more 
   expect(list().hasAttribute('data-more-end')).toBe(true);
 });
 
+it('a re-render with a fresh tabs array leaves a strip the creator scrolled alone', () => {
+  show('d');
+  list().scrollLeft = 10; // the creator scrolled back a little
+  act(() => root.render(<Tabs aria-label="Thư viện" value="d" onChange={() => {}} tabs={[...tabs]} />));
+  expect(list().scrollLeft).toBe(10);
+});
+
 it('a strip that fits does not scroll and shows no cue', () => {
   listWidth = TAB * tabs.length;
   show('d');
