@@ -15,6 +15,9 @@ SILENCE_DB_MAX = -40  # never call anything louder than this "silence"
 
 
 def load_model():
+    # Leave cores available for the editor while CUDA runs inference.
+    os.environ.setdefault("OMP_NUM_THREADS", "2")
+    os.environ.setdefault("MKL_NUM_THREADS", "2")
     from vieneu import Vieneu  # GPU -> PyTorch, CPU -> ONNX (auto)
     return Vieneu()
 

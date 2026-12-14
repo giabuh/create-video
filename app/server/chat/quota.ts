@@ -7,6 +7,7 @@ import type {ChatQuota, QuotaWindow} from '../../shared/types.ts';
 import {childEnv, claudeHome, listAccounts, type Account} from './accounts.ts';
 import {claudeBin, codexBin} from './runner.ts';
 import {repoRoot} from '../paths.ts';
+import {background} from '../resources.ts';
 
 const run = promisify(execFile);
 const ttl = 180_000;
@@ -70,6 +71,7 @@ export function codexQuota(raw: unknown): ChatQuota | null {
 // A read-only account RPC. No thread or inference turn is created.
 async function readCodex(account: Account): Promise<ChatQuota | null> {
   const child = spawn(codexBin(), ['app-server'], {cwd: repoRoot(), env: childEnv(account), stdio: ['pipe', 'pipe', 'ignore']});
+  background(child.pid);
   const lines = createInterface({input: child.stdout});
   const stop = () => {
     lines.close();

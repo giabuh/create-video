@@ -3,6 +3,7 @@ import {spawn} from 'node:child_process';
 import {createInterface} from 'node:readline';
 import type {ChatAnswer, ChatEvent, LimitInfo} from '../../shared/types.ts';
 import {repoRoot} from '../paths.ts';
+import {background} from '../resources.ts';
 import {childEnv} from './accounts.ts';
 import {shellCommand} from './codexStream.ts';
 import type {ProviderTurn} from './provider.ts';
@@ -138,6 +139,7 @@ export async function runCodex(o: ProviderTurn): Promise<void> {
 async function runServer(o: ProviderTurn): Promise<Terminal> {
   const started = Date.now(), cwd = repoRoot();
   const child = spawn(codexBin(), ['app-server'], {cwd, env: childEnv(o.account), stdio: 'pipe'});
+  background(child.pid);
   const exited = new Promise<void>(resolve => child.once('close', () => resolve()));
   const lines = createInterface({input: child.stdout});
   const outputs = new Map<string, string>();

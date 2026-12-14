@@ -12,10 +12,12 @@ export function SystemStats(): React.JSX.Element | null {
   const {data} = useQuery({queryKey: ['system'], queryFn: ({signal}) => api<Stats>('/system', {signal}), refetchInterval: 2000});
   if (!data) return null;
   const rows: [string, number, string][] = [
-    ['CPU', data.cpu, `CPU ${data.cpu}%`],
+    ['CPU', data.cpu, `CPU ${data.cpu}%` + (data.ioWait != null ? ` · Chờ I/O ${data.ioWait}%` : '')],
     ['RAM', pct(data.ram.usedMiB, data.ram.totalMiB), `RAM ${gb(data.ram.usedMiB)} / ${gb(data.ram.totalMiB)} GB`],
     ...(data.gpu ? [
-      ['GPU', data.gpu.percent, `GPU ${data.gpu.percent}% · ${data.gpu.name}`],
+      ['GPU', data.gpu.percent, [`GPU ${data.gpu.percent}%`, data.gpu.name,
+        data.gpu.encoder != null && `Mã hóa ${data.gpu.encoder}%`,
+        data.gpu.decoder != null && `Giải mã ${data.gpu.decoder}%`].filter(Boolean).join(' · ')],
       ['VRAM', pct(data.gpu.usedMiB, data.gpu.totalMiB), `VRAM ${gb(data.gpu.usedMiB)} / ${gb(data.gpu.totalMiB)} GB`],
     ] as [string, number, string][] : []),
   ];

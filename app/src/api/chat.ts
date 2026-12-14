@@ -94,7 +94,8 @@ const emit = () => subs.forEach(f => f());
 // Keep the full stream, but notify React once per burst of CLI tokens.
 let streamTimer: ReturnType<typeof setTimeout> | undefined;
 function emitStream() {
-  streamTimer ??= setTimeout(() => { streamTimer = undefined; emit(); }, 40);
+  const interval = typeof document !== 'undefined' && document.hidden ? 1000 : 100;
+  streamTimer ??= setTimeout(() => { streamTimer = undefined; emit(); }, interval);
 }
 
 export function onChatEvent(ev: Extract<ServerEvent, {type: 'chat' | 'chatBusy' | 'chatChanged'}>, qc: QueryClient): void {

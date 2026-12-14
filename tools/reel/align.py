@@ -186,9 +186,10 @@ def whisper_words(root: Path, cfg: dict, wav: Path) -> list[dict]:
     with tempfile.TemporaryDirectory() as tmp:
         w16 = Path(tmp) / "in.wav"
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(wav), "-ar", "16000", "-ac", "1", str(w16)], check=True)
-        out = subprocess.run(["node", str(root / "tools/whisper/words.mjs"), str(w16), a.get("model", "large-v3-turbo"),
+        # Remotion writes tmp.json in cwd. Isolate concurrent app and terminal jobs.
+        out = subprocess.run(["node", str(root.resolve() / "tools/whisper/words.mjs"), str(w16), a.get("model", "large-v3-turbo"),
                               a.get("version", "1.9.5"), a.get("language", "vi")],
-                             cwd=root, capture_output=True, text=True, check=True).stdout
+                             cwd=tmp, capture_output=True, text=True, check=True).stdout
     return json.loads(out.strip().splitlines()[-1])
 
 

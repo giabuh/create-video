@@ -7,6 +7,7 @@ Usage: VieNeu-TTS/.venv/bin/python tools/prepare.py projects/<slug> [--preview] 
   --json     print one JSON result line instead of the human summary
 """
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -52,4 +53,6 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    if sys.platform == "linux" and os.nice(0) < 8:
+        os.setpriority(os.PRIO_PROCESS, 0, 8)
     sys.exit(main(sys.argv))

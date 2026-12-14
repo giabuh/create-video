@@ -5,7 +5,6 @@ import {EventBus} from './events.ts';
 import {JobQueue} from './jobs.ts';
 import {openFolder} from './procs.ts';
 import {resetInterruptedUploads} from './publish.ts';
-import {prewarmServeUrl} from './render.ts';
 import {repoRoot} from './paths.ts';
 import {sweepTempRenders} from './sweep.ts';
 import path from 'node:path';
@@ -24,19 +23,11 @@ const worker = new VoiceWorker(bus);
 const chat = new ChatService(bus);
 worker.start();
 const stopWatcher = startWatcher(bus);
-// pre-warm the last video's Remotion bundle so its next render does not pay for it (cached by slug and studio/src mtimes)
-let prewarm: NodeJS.Timeout | undefined;
-bus.subscribe(e => {
-  if (e.type !== 'changed' || !e.path.startsWith('studio/src/')) return;
-  if (jobs.running().some(j => j.kind === 'render')) return; // re-bundling deletes the bundle a running render reads
-  clearTimeout(prewarm);
-  prewarm = setTimeout(() => { prewarmServeUrl().catch(err => console.error('prewarm failed:', err instanceof Error ? err.message : err)); }, 3000);
-});
 const server = serve({fetch: createApp({bus, jobs, worker, ports: [API_PORT, UI_PORT, ...EXTRA_PORTS], chat}).fetch, hostname: '127.0.0.1', port: API_PORT});
 console.log(`Reel Studio: http://127.0.0.1:${UI_PORT}`);
 
 for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, async () => {
-  stopWatcher(); clearTimeout(prewarm); jobs.abortAll();
+  stopWatcher(); jobs.abortAll();
   for (let i = 0; i < 30 && jobs.running().length; i++) await new Promise(r => setTimeout(r, 100)); // let aborted jobs clean their temp files
   worker.stop(); chat.stopAll(); server.close(); process.exit(0);
 });

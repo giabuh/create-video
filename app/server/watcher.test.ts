@@ -40,16 +40,21 @@ describe('watcher', () => {
     expect(paths).toContain('projects/p1/storyboard.json');
     expect(paths).toContain('config.json');
   });
-  it('ignores tmp, preview and uploads', async () => {
+  it('ignores scratch audio, measurements, tmp, preview and uploads', async () => {
     const {dir, paths} = await setup();
     await mkdir(path.join(dir, 'projects/p1/preview'), {recursive: true});
     await mkdir(path.join(dir, 'voices/_uploads'), {recursive: true});
     await sleep(300); paths.length = 0;
     await writeFile(path.join(dir, 'projects/p1/x.json.tmp'), '{}');
     await writeFile(path.join(dir, 'projects/p1/preview/a.png'), 'x');
+    await mkdir(path.join(dir, 'projects/p1/audio'), {recursive: true});
+    await writeFile(path.join(dir, 'projects/p1/audio/a.raw.json'), '{}');
+    await writeFile(path.join(dir, 'projects/p1/audit-measure.json'), '{}');
     await writeFile(path.join(dir, 'voices/_uploads/a.wav'), 'x');
     await sleep(500);
     expect(paths).toEqual([]);
+    await writeFile(path.join(dir, 'projects/p1/render-props.json'), '{}');
+    await expect.poll(() => paths).toContain('projects/p1/render-props.json');
   });
   it('keeps emitting for a file replaced by rename (atomic writes), and for new dirs', async () => {
     const {dir, paths} = await setup();

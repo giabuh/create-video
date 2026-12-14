@@ -3,6 +3,7 @@ import {readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {renderFrames, selectComposition} from '@remotion/renderer';
 import {CHROMIUM_OPTIONS, getServeUrl} from './render.ts';
+import {background, draftTabs} from './resources.ts';
 
 const PREFIX = '__AUDIT__';
 
@@ -43,6 +44,7 @@ function parseArgs(argv: string[]): {projectDir: string; step: number; review?: 
 }
 
 async function main() {
+  background(process.pid);
   const {projectDir, step, review} = parseArgs(process.argv.slice(2));
   const propsPath = path.join(projectDir, 'render-props.json');
   if (!existsSync(propsPath)) fail(`render-props.json missing in ${projectDir}: run tools/prepare.py again`);
@@ -65,6 +67,7 @@ async function main() {
   for (let f = 0; f < composition.durationInFrames; f += step) samples.add(f);
   const expected = [...samples].sort((a, b) => a - b);
   await renderFrames({
+    concurrency: draftTabs,
     composition,
     serveUrl,
     inputProps,

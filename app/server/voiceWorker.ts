@@ -4,6 +4,7 @@ import readline from 'node:readline';
 import path from 'node:path';
 import type {EventBus} from './events.ts';
 import {repoRoot} from './paths.ts';
+import {background} from './resources.ts';
 import type {Json, WorkerStatus} from '../shared/types.ts';
 
 export type WorkerReply = Json & {ok: boolean; errors?: string[]};
@@ -36,6 +37,7 @@ export class VoiceWorker {
     this.#stderr = [];
     this.#setStatus({state: 'starting'});
     const proc = spawn(command, args, {cwd, stdio: ['pipe', 'pipe', 'pipe']});
+    background(proc.pid);
     this.#proc = proc;
     let gone = false;
     const gotGone = (why: string, asError: boolean) => {

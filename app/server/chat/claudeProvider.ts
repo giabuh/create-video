@@ -3,6 +3,7 @@ import {randomUUID} from 'node:crypto';
 import readline from 'node:readline';
 import type {ChatAnswer, ChatEvent, ChatQuestion} from '../../shared/types.ts';
 import {repoRoot} from '../paths.ts';
+import {background} from '../resources.ts';
 import {childEnv} from './accounts.ts';
 import {promptWithImages} from './images.ts';
 import type {ProviderTurn} from './provider.ts';
@@ -182,6 +183,7 @@ export async function runClaude(o: ProviderTurn): Promise<void> {
   try {
     // Each app turn owns a short-lived CLI process. Detached tasks are killed when it exits.
     child = spawn(claudeBin(), args(o), {cwd: repoRoot(), env: {...childEnv(o.account), CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'}});
+    background(child.pid);
   } catch (err) {
     return o.onEvent({kind: 'error', message: `Không chạy được Claude: ${err}`});
   }

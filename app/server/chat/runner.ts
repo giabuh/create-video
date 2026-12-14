@@ -2,6 +2,7 @@ import {spawn} from 'node:child_process';
 import readline from 'node:readline';
 import type {ChatEvent, LimitInfo} from '../../shared/types.ts';
 import {repoRoot} from '../paths.ts';
+import {background} from '../resources.ts';
 import {childEnv, type Account} from './accounts.ts';
 import {parseCodexLine} from './codexStream.ts';
 import {parseLine} from './stream.ts';
@@ -41,6 +42,7 @@ export function runTurn(o: TurnOpts): Promise<void> {
     try { p = spawn(codex ? codexBin() : claudeBin(), codex ? codexArgs(o) : turnArgs(o), {cwd: repoRoot(), env: childEnv(o.account), stdio: ['pipe', 'pipe', 'pipe']}); } catch (err) { // e.g. NUL in argv throws synchronously
       end({kind: 'error', message: String(err)}); resolve(); return;
     }
+    background(p.pid);
     let killTimer: ReturnType<typeof setTimeout> | undefined;
     const onAbort = () => { p.kill('SIGTERM'); killTimer = setTimeout(() => p.kill('SIGKILL'), 3000); };
     o.signal.addEventListener('abort', onAbort, {once: true});

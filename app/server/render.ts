@@ -10,6 +10,7 @@ import {checkExport, recordExport} from './workflow.ts';
 import {limiterArgs} from './limiter.ts';
 import {readJson} from './store.ts';
 import {repoRoot, safeJoin} from './paths.ts';
+import {exportChunks, hasNvidia, splitExport, tabsPerChunk} from './resources.ts';
 import {withSlugLock} from './slugLock.ts';
 import {nextVersion, recordRender} from './versions.ts';
 import type {VoiceWorker} from './voiceWorker.ts';
@@ -18,21 +19,13 @@ import type {Json, RenderProps} from '../shared/types.ts';
 // NVENC (GPU) encode when an NVIDIA driver is loaded: at 12 Mbps even the worst frame of the busiest stretch beats
 // x264 veryfast/CRF 16 (8 Mbps did not), same speed, and it frees the CPU for Chrome. Remotion only checks that its
 // bundled ffmpeg lists h264_nvenc (it always does), so check the driver here.
-const NVENC = existsSync('/dev/nvidiactl');
-const ENCODE = NVENC
+const ENCODE = hasNvidia
   ? {hardwareAcceleration: 'required', videoBitrate: '12M'} as const
   : {x264Preset: 'veryfast', crf: 16} as const; // same SSIM as medium/CRF 18, ~26% faster
-// One browser serializes its tabs through its shared GPU/browser processes: 3 browsers x 2 tabs render a 3-min reel
-// ~30% faster than 1 x 4. Measured with NVENC; with x264 the CPU is already saturated, so x264 stays single.
-const CHUNKS = NVENC ? 3 : 1;
 const execFileP = promisify(execFile);
-// 3 render browsers take ~2.6 GB of VRAM (4 GB GTX 1650; peak 3.5 GB with the TTS model resident): split only with room.
-const vramFreeMiB = () => execFileP('nvidia-smi', ['--query-gpu=memory.free', '--format=csv,noheader,nounits'])
-  .then(r => Number.parseInt(r.stdout, 10) || 0, () => 0);
 
 const cached = new Map<string, {key: string; serveUrl: string}>(); // by slug
 let bundleChain: Promise<unknown> = Promise.resolve();
-let lastSlug: string | null = null;
 const MAX_BUNDLES = 3;
 
 /** The generated per-slug index (tools/reel/videos_index.py) the bundle aliases videos/index to; null = full index. */
@@ -54,7 +47,6 @@ export const CHROMIUM_OPTIONS = {gl: 'vulkan'} as const;
 
 /** Bundle with only this video's components (studio CLI keeps the full videos/index.ts); cached per slug. */
 export function getServeUrl(slug: string, onProgress?: (pct: number) => void): Promise<string> {
-  lastSlug = slug;
   const run = async () => {
     const key = await bundleKey(slug);
     const hit = cached.get(slug);
@@ -79,9 +71,6 @@ export function getServeUrl(slug: string, onProgress?: (pct: number) => void): P
   bundleChain = p.catch(() => {});
   return p;
 }
-
-/** Re-bundle the most recently used video after studio/src changes; nothing before the first render. */
-export const prewarmServeUrl = (): Promise<unknown> => lastSlug ? getServeUrl(lastSlug) : Promise.resolve();
 
 export async function renderVersion(slug: string, ctx: JobCtx, worker: VoiceWorker, reviewedRevision?: string): Promise<Json> {
   const sbPath = safeJoin('projects', slug, 'storyboard.json');
@@ -130,7 +119,7 @@ export async function renderVersion(slug: string, ctx: JobCtx, worker: VoiceWork
     const composition = await selectComposition({serveUrl, id: 'Reel', inputProps, onBrowserDownload, chromiumOptions, timeoutInMilliseconds: TIMEOUT});
     tmp = safeJoin('projects', slug, `${name}.tmp.mp4`);
     const opts: Chunkable = {composition, serveUrl, codec: 'h264', inputProps, onBrowserDownload, cancelSignal, chromiumOptions, timeoutInMilliseconds: TIMEOUT, ...ENCODE};
-    if (CHUNKS > 1 && composition.durationInFrames >= 300 && await vramFreeMiB() >= 3000) await renderChunked(opts, tmp, cancel, ctx);
+    if (await splitExport(composition.durationInFrames)) await renderChunked(opts, tmp, cancel, ctx);
     else await renderMedia({
       ...opts, outputLocation: tmp,
       onProgress: ({progress, renderedFrames, stitchStage}) =>
@@ -177,8 +166,9 @@ export const chunkRanges = (total: number, n: number): [number, number][] => {
   return Array.from({length: Math.ceil(total / per)}, (_, i) => [i * per, Math.min(total, (i + 1) * per) - 1]);
 };
 
+// Measured on a 3-min reel with NVENC: 3 browsers x 2 tabs were ~30% faster than 1 x 4.
 async function renderChunked(opts: Chunkable, out: string, cancel: () => void, ctx: JobCtx): Promise<void> {
-  const total = opts.composition.durationInFrames, ranges = chunkRanges(total, CHUNKS), per = ranges[0][1] + 1;
+  const total = opts.composition.durationInFrames, ranges = chunkRanges(total, exportChunks), per = ranges[0][1] + 1;
   const parts = ranges.map((frameRange, i) => ({frameRange, video: `${out}.${i}.mp4`, audio: `${out}.${i}.aac`, done: 0}));
   const report = () => {
     const n = Math.min(total, parts.reduce((sum, p) => sum + p.done, 0));
@@ -186,7 +176,7 @@ async function renderChunked(opts: Chunkable, out: string, cancel: () => void, c
   };
   try {
     const results = await Promise.allSettled(parts.map(p => renderMedia({
-      ...opts, concurrency: 2, frameRange: p.frameRange, outputLocation: p.video, separateAudioTo: p.audio, forSeamlessAacConcatenation: true,
+      ...opts, concurrency: tabsPerChunk, frameRange: p.frameRange, outputLocation: p.video, separateAudioTo: p.audio, forSeamlessAacConcatenation: true,
       onProgress: ({renderedFrames}) => { p.done = renderedFrames; report(); },
     }).catch((e: unknown) => { cancel(); throw e; }))); // one failed chunk stops the others
     const failed = results.find(r => r.status === 'rejected');

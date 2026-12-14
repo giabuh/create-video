@@ -8,7 +8,9 @@ const WATCH_DIRS = ['projects', 'library', 'music', 'sfx', 'brands', 'voices', '
 
 function ignored(relPath: string): boolean {
   if (IGNORE_SUFFIX.some(s => relPath.endsWith(s))) return true;
-  return /^projects\/[^/]+\/preview(\/|$)/.test(relPath) || /^voices\/_uploads(\/|$)/.test(relPath);
+  // The player reads the finished timings/render-props. Intermediate audio and
+  // measurements otherwise make every open tab refetch the whole project.
+  return /^projects\/[^/]+\/(?:(?:preview|audio)(?:\/|$)|audit-measure\.json$)/.test(relPath) || /^voices\/_uploads(\/|$)/.test(relPath);
 }
 
 export function startWatcher(bus: EventBus): () => void {
