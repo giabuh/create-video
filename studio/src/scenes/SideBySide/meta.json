@@ -1,0 +1,41 @@
+{
+  "id": "SideBySide",
+  "title": "Hai vế đặt cạnh nhau",
+  "ideaTypes": [
+    "compare"
+  ],
+  "useWhen": "Hai trạng thái đối nhau (trước và sau, sai và đúng), mỗi vế một cụm ngắn và một hình quay riêng; vế sau là vế được nhấn.",
+  "avoidWhen": "Hơn hai vế, một vế dài hơn 7 từ, hoặc chỉ có một hình quay (dùng cùng một đoạn ở hai thời điểm khác nhau thì được).",
+  "needs": [
+    "footage"
+  ],
+  "formats": [
+    "doc",
+    "ngang"
+  ],
+  "seconds": [
+    4,
+    8
+  ],
+  "layouts": [
+    {
+      "id": "seam",
+      "title": "Hai hình ghép mép"
+    },
+    {
+      "id": "paper",
+      "title": "Hai hình trên nền giấy"
+    }
+  ],
+  "example": {
+    "layout": "seam",
+    "before": "Tự mò cả buổi",
+    "after": "Có thầy sửa ngay",
+    "mark": "sửa ngay",
+    "src": "@A",
+    "src2": "@B",
+    "focusX": 1,
+    "focusY": 0.6,
+    "focus2Y": 0.75
+  }
+}

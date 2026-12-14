@@ -1,0 +1,42 @@
+{
+  "id": "BigNumber",
+  "title": "Con số lớn",
+  "ideaTypes": [
+    "number"
+  ],
+  "useWhen": "Một con số là nhân vật chính của câu, kèm một dòng nói con số ấy là gì, có hình quay đi cùng.",
+  "avoidWhen": "Câu có hai con số trở lên, con số dài hơn 10 ký tự, hoặc lời giải thích dài hơn hai dòng ngắn.",
+  "needs": [
+    "footage"
+  ],
+  "formats": [
+    "doc",
+    "ngang"
+  ],
+  "seconds": [
+    3,
+    6
+  ],
+  "layouts": [
+    {
+      "id": "roll",
+      "title": "Số lăn trên hình"
+    },
+    {
+      "id": "fill",
+      "title": "Số đổ đầy trên nền giấy"
+    }
+  ],
+  "example": {
+    "layout": "roll",
+    "value": "90",
+    "unit": "độ",
+    "label": [
+      "là số đo của",
+      "một góc vuông"
+    ],
+    "mark": "góc vuông",
+    "src": "@B",
+    "focusY": 0.75
+  }
+}
