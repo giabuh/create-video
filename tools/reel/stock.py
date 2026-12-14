@@ -194,7 +194,7 @@ def commons_rows(data: dict, kind: str) -> tuple[list[dict], int]:
             continue
         dur = info.get("duration")
         rows.append(_row("commons", p["pageid"], kind, info.get("width"), info.get("height"),
-                         round(float(dur), 2) if dur else None, author, lic, _meta(em, "LicenseUrl") or None,
+                         round(float(dur), 2) if dur else None, author, clip(lic), _meta(em, "LicenseUrl") or None,
                          info.get("descriptionurl"), info.get("thumburl"), info.get("url")))
     return rows, dropped
 
@@ -206,7 +206,7 @@ MAPPERS = {"pexels": pexels_rows, "pixabay": pixabay_rows, "commons": commons_ro
 
 def request_for(source: str, query: str, kind: str, orientation: str | None, limit: int, key: str | None):
     if source == "pexels":
-        base = "https://api.pexels.com/videos/search" if kind == "video" else "https://api.pexels.com/v1/search"
+        base = "https://api.pexels.com/v1/videos/search" if kind == "video" else "https://api.pexels.com/v1/search"
         q = {"query": query, "per_page": min(max(limit, 1), 80)}
         if orientation:
             q["orientation"] = orientation
@@ -216,7 +216,7 @@ def request_for(source: str, query: str, kind: str, orientation: str | None, lim
         q = {"key": key, "q": query[:100], "per_page": min(max(limit, 3), 200), "safesearch": "true"}
         if kind == "image":
             q["image_type"] = "photo"
-        if orientation:
+        if orientation and kind == "image":  # the video endpoint has no orientation parameter
             q["orientation"] = {"portrait": "vertical", "landscape": "horizontal"}[orientation]
         return f"{base}?{urllib.parse.urlencode(q)}", {}
     q = {"action": "query", "format": "json", "generator": "search", "gsrnamespace": 6,
@@ -297,6 +297,8 @@ def search(query: str, *, kind: str = "image", sources=SOURCES, orientation: str
             url, headers = request_for(src, query, kind, orientation, limit, key)
             try:
                 data = fetch_json(url, headers)
+                if not isinstance(data, dict) or data.get("error"):  # MediaWiki reports errors with HTTP 200
+                    raise FetchError(None, "API error")
             except FetchError as e:
                 skipped.append({"source": src, "reason": _reason(src, e)})
                 continue

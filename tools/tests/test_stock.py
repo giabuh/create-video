@@ -88,6 +88,12 @@ def test_commons_mapping_drops_unaccepted_licences():
 def test_text_fields_cut_to_120_chars():
     r = S.pexels_rows(fx("pexels_photos"), "image")[0][0]
     assert len(r["author"]) <= 120 and r["author"].startswith("Fox X")
+    data = fx("commons_images")
+    em = data["query"]["pages"]["113138149"]["imageinfo"][0]["extmetadata"]
+    em["LicenseShortName"]["value"] = "CC0 " + "y" * 300
+    em["Artist"]["value"] = "<b>" + "z" * 300 + "</b>"
+    c = next(r for r in S.commons_rows(data, "image")[0] if r["ref"] == "commons:113138149")
+    assert len(c["license"]) <= 120 and len(c["author"]) <= 120 and c["license"].startswith("CC0 y")
 
 
 def test_search_without_key_skips_source_and_others_answer(net, tmp_path):
@@ -116,6 +122,27 @@ def test_keys_never_in_output_or_cache(net, tmp_path):
     blob = json.dumps(out) + "".join(p.read_text() for p in tmp_path.rglob("*.json"))
     assert "SECRET" not in blob
     assert ("https://api.pexels.com/v1/search?query=q&per_page=12", {"Authorization": "PX-SECRET"}) in net.calls
+
+
+def test_request_urls():
+    url, h = S.request_for("pexels", "a b", "video", "portrait", 5, "K")
+    assert url.startswith("https://api.pexels.com/v1/videos/search?") and h == {"Authorization": "K"}
+    url, _ = S.request_for("pixabay", "a", "video", "portrait", 5, "K")
+    assert url.startswith("https://pixabay.com/api/videos/?") and "orientation" not in url
+    url, _ = S.request_for("pixabay", "a", "image", "portrait", 5, "K")
+    assert "orientation=vertical" in url and "image_type=photo" in url
+
+
+def test_commons_api_error_is_skipped_not_cached(net, tmp_path):
+    net.answers[("commons", "image")] = {"error": {"code": "badvalue", "info": "x"}}
+    out = S.search("q", sources=["commons"], cache_dir=tmp_path, keys={})
+    assert out["skipped"][0]["source"] == "commons" and not (tmp_path / "search").exists()
+
+
+def test_redirect_to_foreign_host_refused():
+    guard = S._HostGuard(S.HOSTS["pexels"])
+    with pytest.raises(S.StockError):
+        guard.redirect_request(None, None, 302, "Found", {}, "https://evil.example/x.jpg")
 
 
 def test_search_cached_for_24_hours(net, tmp_path):
