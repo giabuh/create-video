@@ -1,0 +1,41 @@
+{
+  "id": "StepFlow",
+  "title": "Các bước theo thứ tự",
+  "ideaTypes": [
+    "steps"
+  ],
+  "useWhen": "Hai đến bốn bước ngắn nối tiếp nhau, mỗi bước một cụm từ, có hình quay đi cùng.",
+  "avoidWhen": "Hơn bốn bước, hoặc một bước dài hơn 6 từ; các mục ngang hàng không có thứ tự (dùng danh sách).",
+  "needs": [
+    "footage"
+  ],
+  "formats": [
+    "doc",
+    "ngang"
+  ],
+  "seconds": [
+    5,
+    10
+  ],
+  "layouts": [
+    {
+      "id": "flip",
+      "title": "Lật từng bước"
+    },
+    {
+      "id": "path",
+      "title": "Lộ trình trên nền giấy"
+    }
+  ],
+  "example": {
+    "layout": "flip",
+    "items": [
+      "Xem thầy làm mẫu",
+      "Tự vẽ lại trên máy",
+      "Sửa lỗi ngay tại lớp"
+    ],
+    "mark": "Tự vẽ lại",
+    "src": "@B",
+    "focusY": 0.75
+  }
+}

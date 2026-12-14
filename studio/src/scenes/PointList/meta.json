@@ -1,0 +1,41 @@
+{
+  "id": "PointList",
+  "title": "Danh sách các ý",
+  "ideaTypes": [
+    "list"
+  ],
+  "useWhen": "Hai đến bốn mục ngang hàng, mỗi mục một cụm từ ngắn, có hình quay đi cùng.",
+  "avoidWhen": "Hơn bốn mục, hoặc một mục dài hơn 6 từ; các bước có thứ tự (dùng các bước).",
+  "needs": [
+    "footage"
+  ],
+  "formats": [
+    "doc",
+    "ngang"
+  ],
+  "seconds": [
+    4,
+    9
+  ],
+  "layouts": [
+    {
+      "id": "deal",
+      "title": "Thẻ chia trên hình"
+    },
+    {
+      "id": "ticks",
+      "title": "Đánh dấu trên nền giấy"
+    }
+  ],
+  "example": {
+    "layout": "deal",
+    "items": [
+      "Vẽ hình cơ bản",
+      "Ghi kích thước",
+      "In bản vẽ đúng tỉ lệ"
+    ],
+    "mark": "đúng tỉ lệ",
+    "src": "@B",
+    "focusY": 0.75
+  }
+}

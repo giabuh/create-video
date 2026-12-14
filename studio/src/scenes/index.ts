@@ -4,8 +4,14 @@ import v0 from './KeyStatement';
 import m0 from './KeyStatement/meta.json';
 import v1 from './OpeningLine';
 import m1 from './OpeningLine/meta.json';
+import v2 from './PointList';
+import m2 from './PointList/meta.json';
+import v3 from './StepFlow';
+import m3 from './StepFlow/meta.json';
 
 export const SCENES: Record<string, MotionDef> = {
   'scene/KeyStatement': {...v0, title: m0.title, description: m0.useWhen},
   'scene/OpeningLine': {...v1, title: m1.title, description: m1.useWhen},
+  'scene/PointList': {...v2, title: m2.title, description: m2.useWhen},
+  'scene/StepFlow': {...v3, title: m3.title, description: m3.useWhen},
 };

@@ -428,5 +428,15 @@
   "name": "OpeningLine",
   "ownsExit": true,
   "slug": "scene"
+ },
+ {
+  "name": "PointList",
+  "ownsExit": true,
+  "slug": "scene"
+ },
+ {
+  "name": "StepFlow",
+  "ownsExit": true,
+  "slug": "scene"
  }
 ]
