@@ -58,7 +58,7 @@ Terms: `GLOSSARY.md`. Related: `docs/superpowers/specs/2026-12-11-video-quality-
 - Pending scene templates must not be workspace decisions: `workspace_gate` (`tools/reel/script.py:284`) blocks production while decisions are open, and the creator checks in rarely.
 - Existing projects are out of scope (roadmap, 2026-12-11): no migration.
 - Implementation runs on its own branch and worktree; the sources-and-claims session works on `main`. Shared files: `app/src/screens/Library/Library.tsx`, `.claude/skills/make-reel/SKILL.md`, `CLAUDE.md`, `docs/style/knowledge-video.md`, `GLOSSARY.md`.
-- Committed on the feature branch `worktree-scene-template-library` (2026-12-14); nothing is pushed.
+- Built on the feature branch `worktree-scene-template-library` and merged to `main` (2026-12-14).
 
 
 ## UI brief (impeccable shape, 2026-12-14) — waiting for the creator's confirmation
