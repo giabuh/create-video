@@ -39,3 +39,9 @@ Agent: worker-opus (security-sensitive: permissions of the chat engines)
 - Report: what you built, the test command and its last lines, anything from the ticket you did not do and why, and end with `TASK: <NN>`, `STATUS: DONE | BLOCKED`, `TESTS: <pass/fail counts>`.
 
 ## Comments
+
+2026-12-14 · Requirements added during implementation after automated security findings (sent to the implementer; binding for review):
+- The research command policy is scoped to the turn: it receives the turn's slug and research request. `claim`, `claims` and `list` with a project argument accept only `projects/<slug>` of this turn, on both engines.
+- Validation is per subcommand (positional arguments and flags each accepts in a research turn). `..` segments and absolute paths are refused, except that `add` accepts a local path only when it equals one of this turn's `research.files`; any other `add` target must be an `http` or `https` URL. `--unchecked` is refused. `link`, `label`, `unlink` are refused. `node` and every other program are refused.
+- `tools/sources.py` itself refuses a project path that is not a direct child of `<repo>/projects`.
+- Each of the above has a test, including: another project's path refused, a local path outside `research.files` refused, a `file:` URL refused, a discovered `https` URL accepted.
