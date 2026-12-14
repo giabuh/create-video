@@ -36,6 +36,7 @@
     "src2": "@B",
     "focusX": 1,
     "focusY": 0.6,
+    "focus2X": 0,
     "focus2Y": 0.75
   }
 }
