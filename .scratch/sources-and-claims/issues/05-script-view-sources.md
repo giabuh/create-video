@@ -1,6 +1,6 @@
 # 05: Sources in the script view
 
-Status: ready-for-agent
+Status: resolved
 Agent: worker-opus (creator's instruction: opus in place of sonnet)
 
 **What to build:** spec section 4: source chips under each beat and the source list, from the existing script payload.

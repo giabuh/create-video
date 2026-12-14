@@ -1,6 +1,6 @@
 # 03: Sourcing in the script
 
-Status: ready-for-agent
+Status: resolved
 Agent: worker-opus (changes the shared script contract and the approval gate)
 
 **What to build:** spec section 3, plus the guidance that changes with it.

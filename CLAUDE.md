@@ -16,7 +16,8 @@ Do not log questions as work. Show the checked draft and wait for the owner's ex
   `python3 tools/sources.py add <url|path> [--by creator|assistant] [--title T] [--refresh]`, `list [projects/<slug>]`,
   `find <id> "<phrase>"`, `show <id> [--page N] [--from N]`; claims in `script.json` `sourcing`:
   `claim projects/<slug> --source <id> --quote "..." --text "..." [--where "..."] [--beat <id>]... [--unchecked]`,
-  `claims projects/<slug>`, `link|unlink projects/<slug> <claim> <beat>...`, `label projects/<slug> <beat> advice|bridge|none`.
+  `claims projects/<slug>`, `link|unlink projects/<slug> <claim> <beat>...`, `label projects/<slug> <beat> advice|bridge|none`;
+  cited screenshot: `shot <id> --quote "..." [--page N] [--rect x,y,w,h]` (writes `inbox/<id>-<n>.png` + `Quotation` sidecar; then Ingest; show with `<SourceShot>`).
 - Library search (accent-insensitive, top 8 unless `--all`): `node tools/media.mjs "<query>" [--type image|video] [--orientation portrait|landscape|square] [--all]`.
 - Stock media: `python3 tools/stock.py search "<query>" [--type image|video] [--source pexels,pixabay,commons] [--orientation portrait|landscape] [--limit N]`,
   then `python3 tools/stock.py get <source>:<id>` (file + `.license.json` into `inbox/`; then Ingest). Keys: `PEXELS_API_KEY` / `PIXABAY_API_KEY` or `~/.config/reel-studio/keys.json`.

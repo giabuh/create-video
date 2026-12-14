@@ -1,6 +1,6 @@
 # 02: Source store
 
-Status: ready-for-agent
+Status: resolved
 Agent: worker-opus (network-facing capture, address filtering)
 
 **What to build:** spec section 1: the shared store and `tools/sources.py add | list | find | show`.

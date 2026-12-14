@@ -1,6 +1,6 @@
 # 07: Stock media
 
-Status: ready-for-agent
+Status: resolved
 Agent: worker-opus (creator's instruction: opus in place of sonnet)
 
 **What to build:** spec section 6: search and download from Pexels, Pixabay and Wikimedia Commons with the sidecar written from provider data.

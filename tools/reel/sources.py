@@ -581,8 +581,14 @@ def shot(root: Path, source_id: str, quote: str, *, page: int | None = None,
         with _locked(root):
             name = _next_name(root, source_id)
             # the sidecar goes first, so an ingest running now never sees the image without its licence
-            (inbox / f"{name}.license.json").write_text(json.dumps(sidecar, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-            out.rename(inbox / name)
+            side = inbox / f"{name}.license.json"
+            try:
+                side.write_text(json.dumps(sidecar, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                shutil.move(out, inbox / name)  # a rename, or a copy when inbox/ is on another disk
+            except OSError:
+                side.unlink(missing_ok=True)
+                (inbox / name).unlink(missing_ok=True)
+                raise SourceError(f"Không ghi được ảnh chụp nguồn {source_id} vào inbox/.") from None
         return name
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

@@ -1,6 +1,6 @@
 # Sources, claims and media search (roadmap sub-project 2)
 
-Status: ready-for-agent
+Status: resolved
 
 Design approved by the creator in chat on 2026-12-14 ("ok làm lẹ đi") after a plain-language summary. Roadmap: `docs/superpowers/specs/2026-12-11-video-quality-roadmap.md`, row 2. Tickets: `issues/`. Plan: `plan.md`.
 

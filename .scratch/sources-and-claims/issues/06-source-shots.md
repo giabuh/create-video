@@ -1,6 +1,6 @@
 # 06: Source shots
 
-Status: ready-for-agent
+Status: resolved
 Agent: worker-opus (spans tools, ingest, audit and the scene kit)
 
 **What to build:** spec section 5: a cited screenshot of the quoted passage, usable on screen with a credit, and only where the script cites that source.

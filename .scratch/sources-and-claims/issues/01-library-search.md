@@ -1,6 +1,6 @@
 # 01: Library search
 
-Status: ready-for-agent
+Status: resolved
 Agent: worker-opus (creator's instruction: opus in place of sonnet)
 
 **What to build:** spec section 7. One accent-insensitive matcher used by the Library media tab and by a command assistants call.

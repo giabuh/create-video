@@ -1,6 +1,6 @@
 # 04: Research turn
 
-Status: ready-for-agent
+Status: resolved
 Agent: worker-opus (security-sensitive: permissions of the chat engines)
 
 **What to build:** spec section 2: a server-chosen `research` access mode, enforced per engine, run in its own session, requested through the `studio` block.
