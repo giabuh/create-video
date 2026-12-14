@@ -1,6 +1,8 @@
 import type {ScriptDirection} from './types.ts';
 import type {BrandPage} from './pages.ts';
 
+export const variantCommand = /^\/bien-the(?:\s+|$)/i;
+
 export const modes = {quick: 'Nhanh', creative: 'Sáng tạo', fresh: 'Hoàn toàn mới'};
 export type VariantMode = keyof typeof modes;
 export type Variant = {slug: string; name: string; pageIds: string[]; mode?: VariantMode; source?: string};

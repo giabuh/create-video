@@ -195,7 +195,7 @@ function EditorBody({sender}:{sender:React.MutableRefObject<ProjectSender|null>}
             }}
           />
           {narrow && <Button size="sm" variant="ghost" icon={<PanelRightClose size={16} />} onClick={() => setMobileChat(false)}>Về {overview?'tổng quan':pane === 'script' ? 'kịch bản' : 'video'}</Button>}
-          <EditorChat onVariantRequest={(text,clear)=>variantActions.current?.request(text,clear)??false} sender={sender} projectRoot={group?.root} overview={overview}
+          <EditorChat onVariantRequest={(text,clear,files)=>variantActions.current?.request(text,clear,files)??false} sender={sender} projectRoot={group?.root} overview={overview}
            variantNames={group&&group.variants.length>1 ? Object.fromEntries(group.variants.map(v=>[v.slug,variantLabel(group,v)])) : undefined} active={visible} autoFocus={false} onPane={jump} />
         </aside>
       </div>

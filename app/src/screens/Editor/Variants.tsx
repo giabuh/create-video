@@ -6,7 +6,7 @@ import {api} from '../../api/client.ts';
 import {BrandPages} from '../Settings/BrandPages.tsx';
 import {qk, useBrands, useWorkflow} from '../../api/hooks.ts';
 import {Button, Dialog, Field, Input, Select, VideoThumb, toast} from '../../ui/index.ts';
-import {modes, type VariantGroup, type VariantMode, type VariantView} from '../../../shared/variants.ts';
+import {modes, variantCommand, type VariantGroup, type VariantMode, type VariantView} from '../../../shared/variants.ts';
 import type {ProjectSender} from '../../shell/ChatBody.tsx';
 import {useEditor} from './EditorContext.tsx';
 import {VariantBatch} from './VariantBatch.tsx';
@@ -41,11 +41,13 @@ type Intent = {
   action: 'assign' | 'create' | 'split' | 'post';
   page?: string;
   prompt?: string;
+  mode?: VariantMode;
+  attachments?: File[];
   choose?: boolean;
   fromToolbar?: boolean;
   clear?(): void;
 };
-export type VariantActions = {request(text: string, clear: () => void): boolean};
+export type VariantActions = {request(text: string, clear: () => void, attachments: File[]): boolean};
 type Sender = RefObject<ProjectSender | null>;
 const pageNames = (g: VariantGroup, v: VariantView) => g.pages.filter((p) => v.pageIds.includes(p.id)).map((p) => p.name);
 export function variantLabel(g: VariantGroup, v: VariantView) {
@@ -58,6 +60,7 @@ export function variantLabel(g: VariantGroup, v: VariantView) {
 type ActionProps = {g: VariantGroup; intent: Intent; close(): void; done(slugs: string[]): void; update(next: Intent): void};
 function ActionDialog({g, intent, close, done, update}: ActionProps) {
   const {action, source, page} = intent;
+  const brief = intent.prompt?.replace(variantCommand, '');
   const creating = action === 'create',
     splitting = action === 'split',
     posting = action === 'post';
@@ -80,7 +83,7 @@ function ActionDialog({g, intent, close, done, update}: ActionProps) {
   const [version, setVersion] = useState(source.versions[0]);
   const [date, setDate] = useState(() => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10));
   const [link, setLink] = useState('');
-  const [mode, setMode] = useState<VariantMode>(splitting ? 'quick' : 'creative');
+  const [mode, setMode] = useState<VariantMode>(splitting ? 'quick' : (intent.mode ?? 'creative'));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [revision] = useState(g.revision);
@@ -168,7 +171,7 @@ function ActionDialog({g, intent, close, done, update}: ActionProps) {
             {creating ? 'Dùng chung video' : 'Tạo biến thể'}
           </Button>
         )}
-        {intent.prompt && <p>Yêu cầu cho bản mới — {intent.prompt}</p>}
+        {brief && <p>Yêu cầu cho bản mới — {brief}</p>}
         {creating && (
           <Field label="Tên biến thể">
             <Input maxLength={100} placeholder={fallback} value={name} onChange={(e) => setName(e.target.value)} />
@@ -570,7 +573,7 @@ export function VariantWorkspace({
       .catch((e) => toast({title: e.message, tone: 'error'}));
   };
   useImperativeHandle(actions, () => ({
-    request(text, clear) {
+    request(text, clear, attachments) {
       const normalized = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replaceAll('đ', 'd');
       const pageNumber = normalized.match(/\bpage\s*(?:thu\s*)?(\d+)\b/);
       const matches = g.pages
@@ -580,9 +583,12 @@ export function VariantWorkspace({
         (p) => !matches.some((x) => x !== p && x.name.length > p.name.length && x.name.toLowerCase().includes(p.name.toLowerCase())),
       );
       const page = named.length === 1 ? named[0] : named.length === 0 && pageNumber ? g.pages[Number(pageNumber[1]) - 1] : undefined;
-      const newVideo = /\b(?:tao|lam|dung|viet)\b.*\b(?:bien the|ban khac|ban moi|them.*(?:video|ban|page)|video.*page thu)\b/.test(
-        normalized,
-      );
+      const command = variantCommand.test(text);
+      const modeHint = normalized.replace(variantCommand, '');
+      const mode = /^nhanh\b/.test(modeHint) ? 'quick' : /^(?:hoan toan moi|moi)\b/.test(modeHint) ? 'fresh' : 'creative';
+      const newVideo =
+        command ||
+        /\b(?:tao|lam|dung|viet)\b.*\b(?:bien the|ban khac|ban moi|them.*(?:video|ban|page)|video.*page thu)\b/.test(normalized);
       const pageEdit =
         !newVideo &&
         /\b(?:sua|doi|thay|cap nhat|tach)\b/.test(normalized) &&
@@ -613,6 +619,8 @@ export function VariantWorkspace({
         source,
         choose: sources.length > 1 && (overview || (!!page && g.variants.filter((v) => v.pageIds.includes(page.id)).length > 1)),
         action: split ? 'split' : 'create',
+        mode: command ? mode : undefined,
+        attachments,
         page: page?.id,
         prompt: text,
         clear,
@@ -740,7 +748,14 @@ export function VariantWorkspace({
                   !chat?.ready ||
                   !(await chat.sendTo(
                     id,
-                    'Biến thể đã được tạo. Chỉ thực hiện phần nội dung trên bản mới này. Yêu cầu ban đầu của tôi: ' + intent.prompt,
+                    variantCommand.test(intent.prompt)
+                      ? '/bien-the Bản mới đã được tạo tại projects/' +
+                          id +
+                          '. Chỉ làm trên bản này theo lựa chọn đã xác nhận. ' +
+                          (intent.prompt.replace(variantCommand, '') || 'Đề xuất hướng phù hợp cho bản này.')
+                      : 'Biến thể đã được tạo. Chỉ thực hiện phần nội dung trên bản mới này. Yêu cầu ban đầu của tôi: ' +
+                          intent.prompt,
+                    intent.attachments,
                   ))
                 ) {
                   toast({title: 'Đã tạo bản riêng. Chưa gửi được yêu cầu cho trợ lý.', tone: 'error'});

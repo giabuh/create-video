@@ -34,9 +34,10 @@ export function suggestions(text: string, skills: SkillItem[], references: Sugge
   if (ref) return references.filter(r => (r.name + ' ' + r.description).toLowerCase().includes(ref[1].toLowerCase())).slice(0, 60);
   const all = [
     ...skills.filter(k => k.name === 'make-reel'),
+    ...skills.filter(k => k.name === 'bien-the'),
     ...Object.entries(actions).map(([name, description]) => ({name, description})),
     ...Object.entries(prompts).map(([name, description]) => ({name, description})),
-    ...skills.filter(k => k.name !== 'make-reel'),
+    ...skills.filter(k => k.name !== 'make-reel' && k.name !== 'bien-the'),
   ];
   return matchSkills(text, all) ?? [];
 }

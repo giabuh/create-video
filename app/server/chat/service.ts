@@ -14,6 +14,7 @@ import {repoRoot} from '../paths.ts';
 import {videoWorkflow} from './videoWorkflow.ts';
 import {variantInstructions, variantRoot} from '../variants.ts';
 import {addSuggestions, projectInstructions, studioResponse, updateWorkspace} from '../workspace.ts';
+import {variantCommand} from '../../shared/variants.ts';
 import {codexPrompt, listSkills} from './skills.ts';
 import {appendEvent, readEvents, readIndex, updateIndex} from './store.ts';
 
@@ -318,8 +319,10 @@ export class ChatService {
     };
     const current = this.#runs.get(id);
     const codex = chat.engine === 'codex';
-    const text =
-      codex && m.text.startsWith('/')
+    // Claude's streamed input and resumed threads can receive a slash command as plain text.
+    const text = variantCommand.test(m.text)
+      ? 'Đọc ' + (codex ? '.agents' : '.claude') + '/skills/bien-the/SKILL.md và làm theo. ' + m.text.replace(variantCommand, '')
+      : codex && m.text.startsWith('/')
         ? codexPrompt(
             m.text,
             (await listSkills(repoRoot())).map(k => k.name),

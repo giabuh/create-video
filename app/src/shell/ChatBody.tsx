@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import {Link, matchPath, useLocation} from 'react-router';
+import {variantCommand} from '../../shared/variants.ts';
 import type {AccessMode, ChatEvent, ChatMeta, Engine} from '../../shared/types.ts';
 import {Button, ConfirmDialog, Dialog, DropdownMenu, IconButton, Select, Spinner, Textarea, toast} from '../ui/index.ts';
 import {
@@ -107,7 +108,7 @@ export type ProjectSender = {
   ready: boolean;
   chatId:string|null;
   send(text:string, files?:File[], requestId?:string,noteIds?:string[]):Promise<string | undefined>;
-  sendTo(targetSlug: string, text: string): Promise<string | undefined>;
+  sendTo(targetSlug: string, text: string, attachments?: File[]): Promise<string | undefined>;
 };
 
 export function ChatBody({
@@ -126,7 +127,7 @@ export function ChatBody({
   projectRoot?: string;
   overview?: boolean;
   variantNames?: Record<string, string>;
-  onVariantRequest?(text: string, clear: () => void): boolean;
+  onVariantRequest?(text: string, clear: () => void, attachments: File[]): boolean;
   onPane?: (pane: 'script' | 'video',id?:string) => void;
 }) {
   const {pathname} = useLocation();
@@ -398,11 +399,16 @@ export function ChatBody({
     target?: {slug: string; chatId: string | null}) {
     if (lock.current || !acct || (!direct && !canSend)) return;
     const t = (direct ?? text).trim();
-    if (!direct && !files.length && onVariantRequest?.(t, () => {
+    const variant = !direct && variantCommand.test(t);
+    if (!direct && (!files.length || variant) && onVariantRequest?.(t, () => {
       // The confirmation can outlive this view or create the first chat in the project.
       if (stored(key, '') === text) keep(key, '');
-      write(cur => cur.text === text && (cur.key === key || !chatId) ? {...cur, text: ''} : cur);
-    })) return;
+      write(cur => cur.text === text && (cur.key === key || !chatId) ? {...cur, text: '', files: []} : cur);
+    }, files)) return;
+    if (variant) {
+      toast({title: 'Mở video nguồn trong trình dựng rồi gửi lại /bien-the.', tone: 'info'});
+      return;
+    }
     const match = /^\/([\w-]+)(?:\s+([\s\S]*))?$/.exec(t);
     if (!direct && match && !match[2] && exec(match[1])) return;
     if (match?.[1] === 'plan' && running && directReady && !queue) {
@@ -477,7 +483,7 @@ export function ChatBody({
       slug, engine, ready, chatId,
       send:(message, images=[], requestId,noteIds) =>
         ready ? submit(true, message, images, requestId,noteIds) : Promise.resolve(undefined),
-      async sendTo(targetSlug, message) {
+      async sendTo(targetSlug, message, attachments = []) {
         if (!ready) return;
         const previous = assigned.get(targetSlug);
         const parallel = !previous && batchChatId && assigned.size % 2 === 1;
@@ -490,7 +496,7 @@ export function ChatBody({
           } catch (e) { report(e); return; }
         }
         const targetId=previous ?? (parallel ? parallelId! : batchChatId);
-        const id = await submit(true, message, [], undefined, undefined, {slug: targetSlug, chatId: targetId});
+        const id = await submit(true, message, attachments, undefined, undefined, {slug: targetSlug, chatId: targetId});
         if (id) {
           batchChatId ??= id;
           assigned.set(targetSlug,id);
@@ -786,7 +792,8 @@ export function ChatBody({
                 }
                 if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) {
                   e.preventDefault();
-                  choose(options[activeIndex]);
+                  if (e.key === 'Enter' && variantCommand.test(text)) void submit();
+                  else choose(options[activeIndex]);
                   return;
                 }
               }
