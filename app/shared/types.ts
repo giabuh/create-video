@@ -180,7 +180,7 @@ export type SamplesResponse = {items: SampleItem[]; missing?: true};
 /** projects/<slug>/script.json (contract: docs/superpowers/specs/2026-12-11-script-gate-and-playbooks-design.md). */
 export type ScriptStatus = 'brief' | 'directions' | 'writing' | 'review' | 'approved';
 export type ScriptDirection = {id: string; framework: string; title?: string; hook: string; premise: string; why?: string};
-export type ScriptBeat = {id: string; role: string; section?: string | null; text: string; onScreen?: string; visual?: string};
+export type ScriptBeat = {id: string; role: string; section?: string | null; text: string; onScreen?: string; visual?: string; idea?: string};
 export type ScriptFile = {
   version: 1; status: ScriptStatus; kind?: 'ad' | 'intro' | 'knowledge'; form?: 'short' | 'long'; derivedFrom?: string | null;
   brief?: {audience?: string; need?: string; promise?: string; proof?: string[]; action?: string; targetSeconds?: number; format?: string};

@@ -10,7 +10,10 @@ import {useScript, useScriptAction, type ScriptAction} from '../../api/script.ts
 import {Button, Chip, ErrorState, IconButton, Popover, Skeleton, toast} from '../../ui/index.ts';
 import type {ScriptBeat, ScriptFinding} from '../../../shared/types.ts';
 import {APPROVE_MESSAGE, STATUS_TEXT, canApprove, chooseMessage, findingsFor, searchable} from './scriptView.ts';
+import ideaTypes from '../../../../studio/src/scenes/idea-types.json';
 import s from './ScriptPane.module.css';
+
+const IDEA_TITLES = new Map((ideaTypes as {id: string; title: string}[]).map(t => [t.id, t.title]));
 
 const BRIEF_ROWS: [key: 'audience' | 'need' | 'promise' | 'action', label: string][] = [
   ['audience', 'Người xem'], ['need', 'Điều họ đang gặp'], ['promise', 'Lời hứa'], ['action', 'Hành động cuối video'],
@@ -39,7 +42,8 @@ function ScriptOutline({beats, role, selected, onJump}: {
   const [query, setQuery] = useState('');
   const term = searchable(query.trim());
   const matches = outline ? beats.flatMap((beat, i) => {
-    const title = `${number(i)} · ${role(beat.role)}`;
+    const idea = beat.idea ? IDEA_TITLES.get(beat.idea) : undefined;
+    const title = `${number(i)} · ${role(beat.role)}${idea ? ` · ${idea}` : ''}`;
     const line = [beat.text, beat.onScreen, beat.visual, beat.section].find(text => text && searchable(text).includes(term));
     if (!line && !searchable(title).includes(term)) return [];
     return [{beat, i, title, preview: line ?? beat.text}];

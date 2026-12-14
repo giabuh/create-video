@@ -20,7 +20,18 @@ HASHED = ("kind", "form", "brief", "framework", "throughline", "beats")  # what 
 RATE = 3.6  # caption tokens per second, measured 2026-12-11 over 154 voiced scenes (voice phuong)
 LENGTH_TOLERANCE = 0.15
 SENTENCE_MAX = 14
+IDEA_TYPES_FILE = Path("studio/src/scenes/idea-types.json")
 _SENTENCE = re.compile(r"(?<=[.!?…])\s+")
+
+
+def idea_types(root: Path | None = None) -> list[dict]:
+    """The idea types a beat can carry ({id, title, hint}), from studio/src/scenes/idea-types.json; [] when unreadable."""
+    base = Path(root) if root else Path(__file__).resolve().parents[2]
+    try:
+        data = json.loads((base / IDEA_TYPES_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [t for t in data if isinstance(t, dict) and isinstance(t.get("id"), str)] if isinstance(data, list) else []
 
 
 class ScriptError(Exception):
@@ -169,7 +180,13 @@ def _check_beats(s: dict, pb: dict, confirmed: list[str], research: str, est: di
     # confirmed in facts.md (the audit's rule). Knowledge videos cite research.md, and a missing source is a warning.
     knowledge = s.get("kind") == "knowledge"
     sources = confirmed + research.splitlines() if knowledge else confirmed
+    idea_ids = [t["id"] for t in idea_types()]
     for b in beats:
+        idea = b.get("idea")
+        if idea_ids and idea not in (None, "") and idea not in idea_ids:
+            errors.append(_f("bad_idea", f'Kiểu ý "{idea}" của câu này không có trong danh sách ({", ".join(idea_ids)}).', b["id"]))
+        elif idea_ids and idea in (None, ""):
+            warnings.append(_f("missing_idea", "Câu này chưa có kiểu ý (idea); cần đặt trước khi duyệt để chọn mẫu cảnh.", b["id"]))
         texts = [(b["text"], b["id"], 0.0)]
         if isinstance(b.get("onScreen"), str):
             texts.append((b["onScreen"], b["id"], 0.0))

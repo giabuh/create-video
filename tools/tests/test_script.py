@@ -14,6 +14,7 @@ BEATS = [
     ("offer", "Đăng ký trong tháng này để nhận ưu đãi học phí."),
     ("cta", "Nhắn tin cho trung tâm ngay hôm nay để biết lịch khai giảng."),
 ]
+IDEAS = {"hook": "opening", "pain": "statement", "reason": "statement", "solution": "concept", "proof": "proof", "offer": "offer", "cta": "cta"}
 CONFIRMED = ["- Giảm 35% học phí khi đăng ký trong tháng (status: đã xác nhận, source: user)"]
 
 
@@ -29,8 +30,36 @@ def base(status="writing"):
             {"id": "d2", "framework": "announce", "hook": "Khai giảng lớp quảng cáo", "premise": "Tin lớp mới", "why": "ngắn gọn"},
         ],
         "chosen": "d1", "framework": "pain-solution", "throughline": "Một bài đăng đi xuyên suốt video",
-        "beats": [{"id": role, "role": role, "text": text} for role, text in BEATS],
+        "beats": [{"id": role, "role": role, "text": text, "idea": IDEAS[role]} for role, text in BEATS],
     }
+
+
+def test_idea_type_is_validated_per_beat():
+    s = base()
+    for b in s["beats"]:
+        b["idea"] = "steps"
+    res = run(s)
+    assert "bad_idea" not in rules(res["errors"]) and "missing_idea" not in rules(res["warnings"])
+    s["beats"][2]["idea"] = "foo"
+    bad = [f for f in run(s)["errors"] if f["rule"] == "bad_idea"]
+    assert [f["beat"] for f in bad] == [s["beats"][2]["id"]]
+    s["beats"][2]["idea"] = ""
+    del s["beats"][3]["idea"]
+    res = run(s)
+    assert "bad_idea" not in rules(res["errors"])
+    assert sorted(f["beat"] for f in res["warnings"] if f["rule"] == "missing_idea") == sorted([s["beats"][2]["id"], s["beats"][3]["id"]])
+
+
+def test_hash_changes_when_idea_changes():
+    a, b = base(), base()
+    a["beats"][1]["idea"] = "number"
+    b["beats"][1]["idea"] = "compare"
+    assert S.content_hash(a) != S.content_hash(b)
+
+
+def test_idea_types_reads_the_shared_list():
+    ids = [t["id"] for t in S.idea_types()]
+    assert "steps" in ids and "cta" in ids and all(t["title"] for t in S.idea_types())
 
 
 def rules(findings):
@@ -140,8 +169,8 @@ def test_framework_order_and_hook_length_are_warnings():
 def test_free_framework_has_no_structure_rules():
     s = base()
     s["framework"] = "free"
-    s["beats"] = [{"id": "a", "role": "hook", "text": "Bạn đăng bài mỗi ngày mà vẫn vắng khách hỏi mua?"},
-                  {"id": "b", "role": "pain", "text": "Chuyện này rất nhiều người bán hàng gặp."}]
+    s["beats"] = [{"id": "a", "role": "hook", "text": "Bạn đăng bài mỗi ngày mà vẫn vắng khách hỏi mua?", "idea": "opening"},
+                  {"id": "b", "role": "pain", "text": "Chuyện này rất nhiều người bán hàng gặp.", "idea": "statement"}]
     s["brief"]["targetSeconds"] = 6
     res = run(s)
     assert res["errors"] == [] and rules(res["warnings"]) == ["length_range"]

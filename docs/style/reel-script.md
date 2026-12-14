@@ -22,6 +22,9 @@
      dictated script, transcribed faithfully) and `status: "writing"` yourself, with `directions: []`.
 4. **Script (second stop):** write `throughline` (one visual object or idea through the whole video) and `beats`
    (`id`, `role`, `text` in normal spelling, `onScreen`, `visual`; `section` for long forms). One idea per beat.
+   - Each beat carries `idea`, one id from `studio/src/scenes/idea-types.json` (the idea type that picks its scene
+     template). Set it before approval; `check` errors on an unknown id and warns when it is missing. Retagging a beat
+     changes the approval hash, so it needs renewed approval.
    - `python3 tools/script.py check projects/<slug>`: fix every error; fix or answer every warning.
    - Review the script yourself once against `docs/style/script-review.md`. Apply the findings together.
      Record the real reviewer and number of fixes via `python3 tools/script.py reviewed projects/<slug> --by <reviewer> --fixed <n>`
