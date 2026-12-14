@@ -4,6 +4,7 @@
 import React, {createContext, useContext, useMemo} from 'react';
 import type {MotionTokens} from '../kit/tokens';
 import {BRAND_COLOR_DEFAULTS, type Brand, type FullBrand} from '../types';
+import {giay} from './giay';
 import {sang} from './sang';
 
 export type VideoStyle = {
@@ -17,7 +18,7 @@ export type VideoStyle = {
 };
 export type StyleDef = (brand: FullBrand) => VideoStyle;
 
-export const STYLES: Record<string, StyleDef> = {sang};
+export const STYLES: Record<string, StyleDef> = {sang, giay};
 /** Style id used when the render props carry no videoStyle (every project made before video styles). */
 export const DEFAULT_STYLE = 'sang';
 

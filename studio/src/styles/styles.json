@@ -6,5 +6,13 @@
     "defaultFor": [
       "ad"
     ]
+  },
+  {
+    "id": "giay",
+    "title": "Trang giấy",
+    "description": "Chữ có chân đậm như tiêu đề báo, cụm từ nhấn bằng chữ không chân với màu cam đất; nền giấy kem, góc vuông, nét mảnh, chuyển động chậm và êm.",
+    "defaultFor": [
+      "knowledge"
+    ]
   }
 ]
