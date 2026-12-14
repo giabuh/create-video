@@ -150,9 +150,14 @@ def test_lint_scene_source_allows_style_tokens():
 
 
 def test_real_scene_templates_are_valid():
-    for m in load_scenes(REAL):
+    metas = load_scenes(REAL)
+    sources = sorted((REAL / "studio/src/scenes").glob("*/index.tsx"))
+    assert [f.parent.name for f in sources] == [m["id"] for m in metas]  # no component folder without a meta.json
+    for f in sources:
+        found = lint_scene_source(f.read_text(encoding="utf-8"))
+        assert found == [], f"scene template {f.parent.name}: {found}"
+    for m in metas:
         src = (REAL / "studio/src/scenes" / m["id"] / "index.tsx").read_text(encoding="utf-8")
-        assert lint_scene_source(src) == [], f"scene template {m['id']}: {lint_scene_source(src)}"
         for lay in m["layouts"]:  # the zod layout choice covers every layout id of meta.json
             assert f"'{lay['id']}'" in src, f"scene template {m['id']}: layout {lay['id']} missing from index.tsx"
     assert json.loads((REAL / "scene-library.json").read_text()).keys() == {"templates", "likedRecipes"}
